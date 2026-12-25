@@ -22,6 +22,9 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Something familiar from the old game dropped or changed without a word (tap to look closer, recipe bars) | Compare each step with the old game. Keep what is familiar, or say what differs when delivering | By hand against the old game; tools/look.mjs taps the stall |
 | Coming closer only made the same pixels bigger | Nearer and bigger screens bring new detail: art is drawn finer, in the same places | Screenshots at all three sizes, looked at before sending |
 | A tap works with a mouse but not on a phone | Phaser takes no input; the page reads taps | tools/look.mjs taps by touch on the phone sizes |
+| One view approved, the other left in old art | Both views use the same painters at their own fineness. There is no second set of art | Screenshots of far and near, looked at before sending |
+| A tap felt slow on a phone | Paint what the next tap needs ahead of time, a piece each frame | Time the tap with the processor slowed to phone speed |
+| Things appear in a hand from nowhere | Show where each thing comes from and goes: the cup is filled, handed over and handed back | Film a pour and look at the frames |
 | Picture left at its old size on some screens | Set Phaser's zoom after its size: resize alone skips the screen size when zoom is exactly 1 | tools/look.mjs fails if the picture does not fill its space |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).
