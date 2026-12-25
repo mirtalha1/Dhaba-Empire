@@ -8,7 +8,7 @@ import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, lookFor, type Look, type Pose } from './paint/people.ts';
 import { SUN, paintFineLand, paintFineSky, paintFineSun } from './paint/fine/ground.ts';
 import { paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
-import { paintFineStall, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCup, paintFineStall, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
 
@@ -23,7 +23,16 @@ interface Actor {
   dir: 1 | -1;
   /** The chai a woman carries away. */
   flask?: Phaser.GameObjects.Image;
+  /** What they were doing when last looked at, and the chai on its way from the table to their hand. */
+  was?: Customer['stage'];
+  taking?: Flight | null;
 }
+
+/** A glass or flask moving between the table and a hand. */
+interface Flight { image: Phaser.GameObjects.Image; texture: (d: number) => string; from: Spot; to: Spot; t: number }
+
+/** How long a glass takes to change hands, in seconds. */
+const HANDOVER = 0.6;
 
 interface Vehicle { sprite: Phaser.GameObjects.Image; ride: Ride; x: number; dir: 1 | -1 }
 
@@ -38,6 +47,9 @@ export class Street extends Phaser.Scene {
   private vehicles: Vehicle[] = [];
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
+  /** The glass or flask standing where the chai is poured. */
+  private cup: Phaser.GameObjects.Image | null = null;
+  private flights: Flight[] = [];
   private nextRide = { far: 2, near: 5 };
   private weather: Weather = 'clear';
   private sun: Phaser.GameObjects.Image | null = null;
@@ -193,6 +205,10 @@ export class Street extends Phaser.Scene {
     for (const v of this.vehicles) v.sprite.destroy();
     this.vehicles = [];
     this.steam?.destroy();
+    this.cup?.destroy();
+    this.cup = null;
+    for (const f of this.flights) f.image.destroy();
+    this.flights = [];
     this.keeper?.sprite.destroy();
     this.keeper?.shadow.destroy();
 
@@ -224,6 +240,50 @@ export class Street extends Phaser.Scene {
       g.fillStyle(0xcfe0f5, 0.55);
       for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect((i * 37 + Math.floor(this.clock * 30)) % l.w, (i * 53 + i * i + Math.floor(this.clock * 190)) % l.h, this.closer ? 0.4 : 0.6, 4);
     }
+  }
+
+  private glass(level: number, d: number): string {
+    return this.texture(`cup-${level}-${d}`, () => paintFineCup(d, level));
+  }
+
+  private flask(d: number): string {
+    return this.texture(`flask-${d}`, () => paintFineFlask(d));
+  }
+
+  /** Where the chai is poured: the right-hand end of the table, under the chai maker's hand. */
+  private fillSpot(woman: boolean): Spot {
+    const { stall } = this.place;
+    return { x: stall.x + 44.6, y: stall.base - (woman ? 16.4 : 15.1) };
+  }
+
+  private fly(texture: (d: number) => string, from: Spot, to: Spot): Flight {
+    const image = this.add.image(from.x, from.y, texture(this.fine)).setScale(1 / this.fine).setDepth(9000);
+    const flight = { image, texture, from, to, t: 0 };
+    this.flights.push(flight);
+    return flight;
+  }
+
+  private moveFlights(dt: number): void {
+    this.flights = this.flights.filter((f) => {
+      f.t += dt;
+      const k = Math.min(1, f.t / HANDOVER), ease = k * k * (3 - 2 * k);
+      const x = f.from.x + (f.to.x - f.from.x) * ease, y = f.from.y + (f.to.y - f.from.y) * ease - Math.sin(k * Math.PI) * 7;
+      f.image.setTexture(f.texture(this.fine)).setScale(1 / this.fine).setPosition(this.snap(x), this.snap(y));
+      if (k >= 1) f.image.destroy();
+      return k < 1;
+    });
+  }
+
+  /** The chai maker fills the measure, pours it into the glass, and the glass fills. */
+  private pourChai(): void {
+    const who = this.morning?.customers.find((c) => c.id === this.morning!.pouringId);
+    const t = who?.t ?? 0, pouring = t >= 0.5 && t < MORNING.pour - 0.5;
+    this.show(this.keeper, !who ? 'stand' : !pouring ? 'pawa' : Math.floor(this.clock * 7) % 2 ? 'pour' : 'pour2');
+    const level = !who || t < 0.5 ? 0 : Math.min(4, 1 + Math.floor(((t - 0.5) / (MORNING.pour - 1)) * 4));
+    const d = this.fine, woman = who?.woman ?? false, at = this.fillSpot(woman);
+    const key = woman ? this.flask(d) : this.glass(level, d);
+    this.cup ??= this.add.image(at.x, at.y, key).setDepth(this.place.stall.base + 3);
+    this.cup.setTexture(key).setScale(1 / d).setPosition(this.snap(at.x), this.snap(at.y));
   }
 
   private actor(name: string, look: Look, at: Spot): Actor {
@@ -268,9 +328,24 @@ export class Street extends Phaser.Scene {
 
   private stepCustomer(c: Customer, a: Actor, dt: number): void {
     const l = this.place;
-    const step = `walk${Math.floor(this.clock * 7 + c.id) % 4}` as Pose;
+    const frame = Math.floor(this.clock * 7 + c.id) % 4;
+    const step = `walk${frame}` as Pose;
     const edge = c.side < 0 ? l.edge.left : l.edge.right;
     let pose: Pose = 'stand';
+    // the chai just poured leaves the table for their hand, and a man's empty glass goes back when he is done
+    if (a.was === 'pouring' && c.stage !== 'pouring' && c.served) {
+      const to = c.woman ? { x: a.x + a.dir * 7, y: a.y - 9 } : { x: a.x + a.dir * 10.1, y: a.y - 14.5 };
+      a.taking = this.fly(c.woman ? (d) => this.flask(d) : (d) => this.glass(4, d), this.fillSpot(c.woman), to);
+    } else if (a.was === 'drinking' && c.stage === 'leaving' && !c.woman) {
+      this.fly((d) => this.glass(0, d), { x: a.x + a.dir * 10.1, y: a.y - 14.5 }, { x: l.stall.x + 40.6, y: l.stall.base - 15.1 });
+    }
+    a.was = c.stage;
+    if (a.taking && a.taking.t >= HANDOVER) a.taking = null;
+    if (a.taking) {
+      // they stand until it reaches them
+      this.show(a, 'stand');
+      return;
+    }
     if (c.stage === 'coming') {
       // walks from the edge to the front of the stall in exactly the time the rules allow
       const k = Math.min(1, c.t / MORNING.walkIn), stop = this.stopFor(c);
@@ -288,7 +363,7 @@ export class Street extends Phaser.Scene {
       if (!this.walk(a, c.woman ? spotFor(l, c.place!) : l.counter, dt)) pose = step;
       else a.dir = c.woman ? -1 : 1;
     } else if (c.stage === 'drinking') {
-      if (!this.walk(a, spotFor(l, c.place!), dt)) pose = step;
+      if (!this.walk(a, spotFor(l, c.place!), dt)) pose = `carry${frame}` as Pose;
       else {
         a.dir = a.x < l.keeper.x ? 1 : -1;
         pose = 'hold';
@@ -302,7 +377,7 @@ export class Street extends Phaser.Scene {
     a.sprite.setDepth(Math.round(a.y));
     a.shadow.setDepth(Math.round(a.y) - 0.5);
     if (c.woman && c.served) {
-      const d = this.fine, key = this.texture(`flask-${d}`, () => paintFineFlask(d));
+      const d = this.fine, key = this.flask(d);
       a.flask ??= this.add.image(a.x, a.y, key);
       a.flask.setTexture(key).setScale(1 / d).setPosition(this.snap(a.x) + a.dir * 7, this.snap(a.y) - 9).setDepth(Math.round(a.y) + 0.5);
     }
@@ -365,8 +440,8 @@ export class Street extends Phaser.Scene {
       this.remove(a);
       this.actors.delete(id);
     }
-    const pouring = this.morning?.pouringId != null;
-    this.show(this.keeper, pouring ? 'pour' : 'stand');
+    this.moveFlights(dt);
+    this.pourChai();
     // steam off the kettle
     this.steam.clear();
     const x0 = l.stall.x + 20, y0 = l.stall.base - 22;

@@ -127,8 +127,9 @@ function headwear(p: Pen, k: Look): void {
 }
 
 function figure(p: Pen, k: Look, pose: Pose): void {
-  const step = pose.startsWith('walk') ? Number(pose[4]) : 0;
-  const hold = pose === 'hold' || pose === 'sithold', pour = pose === 'pour';
+  const carry = pose.startsWith('carry');
+  const step = carry || pose.startsWith('walk') ? Number(pose.slice(-1)) : 0;
+  const hold = carry || pose === 'hold' || pose === 'sithold', pour = pose === 'pour' || pose === 'pour2';
   const top = k.top, dk = shade(top), lt = light(top);
   const sleeve = k.shawl || top;
   const hem = k.f ? -6 : -7.5;
@@ -185,16 +186,27 @@ function figure(p: Pen, k: Look, pose: Pose): void {
   headwear(p, k);
   // the near arm, in front of everything
   const swing = step === 1 ? -1.6 : step === 3 ? 1.6 : 0;
-  if (pour) {
-    // lifting the pan and pouring from a height, the way it is done
-    arm(p, [[4, -17.8], [9.4, -17.2], [11.4, -21]], sleeve, k.skin);
-    // the pan tipped over, its lip low, and the chai falling in a bend
-    p.poly([[6.4, -22.2], [9.8, -25.2], [12, -22.8], [8.6, -19.8]], '#aebbc3');
-    p.line([[6.6, -22.2], [9.8, -25]], 0.55, '#eef4f6');
-    p.line([[7, -22], [7.4, -23], [9.8, -24.6]], 0.6, C.tea);
-    p.line([[6.6, -21.8], [6, -20.2], [6.2, -17], [6.5, -12]], 0.95, C.tea);
-    p.line([[6.4, -20], [6.7, -13]], 0.3, '#e6bd8a');
-    for (const [x, y] of [[5.4, -13.4], [7.6, -14]]) p.oval(x, y, 0.4, 0.4, '#e6bd8a');
+  if (pose === 'pawa') {
+    // the measure lifted out full, held by its long handle
+    arm(p, [[4, -17.8], [9.6, -18], [11.4, -23]], sleeve, k.skin);
+    p.line([[12, -19.4], [12.4, -25.6], [11.2, -26.6]], 0.8, '#8697a2');
+    p.poly([[8.4, -20.8], [12.4, -20.8], [12, -16.4], [8.8, -16.4]], '#aebbc3');
+    p.oval(10.4, -20.8, 2, 0.6, '#eef4f6');
+    p.oval(10.4, -20.8, 1.4, 0.35, C.tea);
+    p.line([[9.2, -19.8], [9.4, -17.2]], 0.55, '#eef4f6');
+    p.line([[8.6, -18.4], [12.2, -18.4]], 0.3, '#8697a2');
+  } else if (pour) {
+    // poured from a height into the glass standing on the table, the way it is done
+    arm(p, [[4, -17.8], [9.8, -19.4], [12.2, -24.2]], sleeve, k.skin);
+    p.line([[11.4, -22.4], [13.2, -26.8], [12.2, -27.9]], 0.8, '#8697a2');
+    p.poly([[7.2, -20.6], [9.2, -24], [12.2, -22.2], [10.2, -18.8]], '#aebbc3');
+    p.line([[7.3, -20.7], [9.2, -23.8]], 0.55, '#eef4f6');
+    p.line([[9.8, -20.4], [11.2, -22.6]], 0.3, '#8697a2');
+    // the chai falls in a stream that never quite hangs still
+    const bend = pose === 'pour' ? 0.45 : -0.15;
+    p.line([[7.4, -20.6], [7.5 + bend, -17.6], [7.6, -13]], 0.95, C.tea);
+    p.line([[7.3 + bend, -19], [7.5 + bend, -15]], 0.3, '#e6bd8a');
+    for (const [x, y] of pose === 'pour' ? [[6.3, -14.4], [9, -15]] : [[6.6, -15.4], [8.8, -14]]) p.oval(x, y, 0.4, 0.4, '#e6bd8a');
   } else if (hold) {
     arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
     glass(p, 8.4, -16.8);

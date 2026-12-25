@@ -18,7 +18,8 @@ export interface Look {
   specs?: boolean;
 }
 
-export type Pose = 'stand' | 'walk0' | 'walk1' | 'walk2' | 'walk3' | 'sit' | 'hold' | 'sithold' | 'pour';
+/** 'carry' is walking with a glass in hand. 'pawa' is the chai maker with the full measure raised, 'pour' and 'pour2' tipping it. */
+export type Pose = 'stand' | 'walk0' | 'walk1' | 'walk2' | 'walk3' | 'carry0' | 'carry1' | 'carry2' | 'carry3' | 'sit' | 'hold' | 'sithold' | 'pawa' | 'pour' | 'pour2';
 
 export const SPRITE = { w: 36, h: 38, footX: 15, footY: 35 } as const;
 const KURTA = ['#e9e2cf', '#7fa6c9', '#5d8a62', '#b9a5d6', '#c98f4e', '#6d7886', '#d5c7a1', '#3f6d8c', '#d9738d', '#e2a23b'];

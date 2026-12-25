@@ -1,5 +1,5 @@
 // The first stall: one wooden table by the road, a gas cylinder, a kettle and a few glasses.
-import { C, mix, type Ctx } from '../draw.ts';
+import { C, mix, sheet, type Ctx } from '../draw.ts';
 import type { Layout } from '../../layout.ts';
 import { edged, Pen, type Pt } from './pen.ts';
 
@@ -101,20 +101,33 @@ export function paintFineStall(c: Ctx, l: Layout, d: number): void {
     for (const [x, y] of [[28.6, 2.2], [29.6, 1.2], [28.2, 0.9], [30, 2.4]]) p.rect(x0 + x, top - y, 0.3, 0.3, '#b9d4dc');
   });
 
-  // three glasses on a folded cloth, waiting to be filled
+  // glasses on a folded cloth, waiting to be filled. The one being filled stands beside them and is drawn by itself
   edged(c, d, (p) => {
     p.poly([[x0 + 34.4, top], [x0 + 46.8, top], [x0 + 46.4, top - 0.9], [x0 + 34.8, top - 0.9]], C.pink);
     for (let i = 0; i < 6; i++) p.rect(x0 + 35.4 + i * 2, top - 0.9, 0.5, 0.9, C.white);
   });
-  for (let i = 0; i < 3; i++) {
-    const x = x0 + 35 + i * 4;
-    edged(c, d, (p) => {
-      p.poly([[x, top - 5.4], [x + 3.2, top - 5.4], [x + 2.8, top - 0.9], [x + 0.4, top - 0.9]], mix('#e8f6f6', '#bfe0e4', 0.3));
-      p.line([[x + 0.3, top - 5], [x + 2.9, top - 5]], 0.35, '#ffffff');
-      p.line([[x + 0.8, top - 4.4], [x + 1, top - 1.6]], 0.4, '#ffffff');
-      p.line([[x + 2.3, top - 4.4], [x + 2.15, top - 1.6]], 0.25, '#9fc6cc');
-    }, 0, 0, '#5a7a86');
-  }
+  for (let i = 0; i < 2; i++) edged(c, d, (p) => emptyGlass(p, x0 + 35 + i * 4, top - 5.4), 0, 0, '#5a7a86');
+}
+
+function emptyGlass(p: Pen, x: number, y: number): void {
+  p.poly([[x, y], [x + 3.2, y], [x + 2.8, y + 4.5], [x + 0.4, y + 4.5]], mix('#e8f6f6', '#bfe0e4', 0.3));
+  p.line([[x + 0.3, y + 0.4], [x + 2.9, y + 0.4]], 0.35, '#ffffff');
+  p.line([[x + 0.8, y + 1], [x + 1, y + 3.8]], 0.4, '#ffffff');
+  p.line([[x + 2.3, y + 1], [x + 2.15, y + 3.8]], 0.25, '#9fc6cc');
+}
+
+/** One glass by itself, from empty (0) to full (4). */
+export function paintFineCup(d: number, level: number): HTMLCanvasElement {
+  const out = sheet(5 * d, 6 * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    emptyGlass(p, 0.9, 0.8);
+    if (!level) return;
+    const top = 0.8 + 4.2 - level * 0.8;
+    p.poly([[1.2 + (top - 0.8) * 0.08, top], [3.8 - (top - 0.8) * 0.08, top], [3.6, 5], [1.4, 5]], C.tea);
+    p.rect(1.4, top, 2.2, 0.45, '#e6bd8a');
+    p.line([[1.8, 1.8], [1.9, 4.6]], 0.35, '#ffffff');
+  }, 0, 0, '#5a7a86');
+  return out;
 }
 
 export function paintFineUmbrella(c: Ctx, l: Layout, d: number): void {
