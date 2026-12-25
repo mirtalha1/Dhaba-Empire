@@ -57,6 +57,23 @@ export const THINGS = [
   { id: 'bulbs', day: 29, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, above all at night.', more: 1.04, needs: 'roof' },
   { id: 'aina', day: 30, rupees: 700, name: 'A truck-art mirror', does: 'For a man to set his turban, or a woman her dupatta. A few more stop.', more: 1.03, needs: 'roof' },
   { id: 'lassi', day: 31, rupees: 2000, name: 'A lassi matka and dahi', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
+  // the second part of the climb: `after` is how many mornings into the chapter it comes on offer
+  { id: 'bashir', ch: 2, after: 0, rupees: 3000, name: 'Hire Bashir Chacha', does: 'An old chai ustaad. He pours faster than anyone, for Rs 300 a day.', pour: 1.1, more: 1.05, wage: 300 },
+  { id: 'pakka', ch: 2, after: 2, rupees: 15000, name: 'A brick room behind the stall', does: 'Walls, shelves and your own painted front. The khokha becomes a dhaba.', more: 1.1, patience: 6, rain: 1 },
+  { id: 'signboard', ch: 2, after: 4, rupees: 6000, name: 'A truck-art signboard', does: 'Peacocks and your name, made to be read from a moving bus.', more: 1.1 },
+  { id: 'guddu', ch: 2, after: 6, rupees: 4000, name: 'Hire Guddu', does: 'A quick boy to carry the glasses round. People wait happily and tip more, for Rs 250 a day.', patience: 8, tip: 0.04, wage: 250 },
+  { id: 'samovar', ch: 2, after: 9, rupees: 7000, name: 'A samovar', does: 'Pink Kashmiri chai with cream and nuts, for cold mornings and weddings.', kashmiri: 1, needs: 'pakka' },
+  { id: 'tv', ch: 2, after: 12, rupees: 9000, name: 'A TV', does: 'For cricket and the news. People stop, and stay.', more: 1.06, patience: 4, needs: 'pakka' },
+  { id: 'store', ch: 2, after: 15, rupees: 6000, name: 'A pantry', does: 'Room to buy wholesale: doodh, patti and cheeni cost a tenth less.', cheaper: 0.1, needs: 'pakka' },
+  { id: 'tandoor', ch: 2, after: 18, rupees: 20000, name: 'A clay tandoor', does: 'Hot naan from your own oven. The smell does half the selling.', naan: 1, more: 1.02, needs: 'pakka' },
+  { id: 'meter', ch: 2, after: 21, rupees: 10000, name: 'An electricity meter', does: 'Your own line, with lamps over the yard.', more: 1.04, needs: 'pakka' },
+  { id: 'fridge', ch: 2, after: 24, rupees: 14000, name: 'A fridge', does: 'No milk ever turns again.', sours: 0, needs: 'pakka' },
+  // and the third
+  { id: 'hall', ch: 3, after: 0, rupees: 40000, name: 'A family hall upstairs', does: 'Curtains, a view of the road, and whole families stopping for the evening.', more: 1.1, tip: 0.03, patience: 6, needs: 'pakka' },
+  { id: 'parking', ch: 3, after: 3, rupees: 25000, name: 'Truck parking', does: 'A place to pull in. The convoys have noticed.', more: 1.08 },
+  { id: 'billboard', ch: 3, after: 6, rupees: 15000, name: 'A board up the road', does: 'Two miles before they reach you, they are already thinking of chai.', more: 1.05 },
+  { id: 'mural', ch: 3, after: 9, rupees: 12000, name: 'A peacock on the wall', does: 'Ustaad work, and worth a photograph. People tip for it.', tip: 0.04, needs: 'pakka' },
+  { id: 'generator', ch: 3, after: 12, rupees: 18000, name: 'A generator', does: 'When the light goes, yours stays. Nobody leaves in the dark.', patience: 6, more: 1.03, needs: 'pakka' },
 ] as const;
 
 /**
@@ -78,6 +95,10 @@ export const SPICES = {
 
 /** A glass of lassi: what it sells for, what the dahi and sugar in it cost, and how many buyers take one too. */
 export const LASSI = { price: 90, cost: 40, odds: { clear: 0.1, fog: 0, rain: 0, heat: 0.6, dust: 0.25 } } as const;
+
+/** Pink chai from the samovar and naan from the tandoor: what is made on each, and how many buyers of chai take one. */
+export const KASHMIRI = { gain: 80, odds: { clear: 0.14, fog: 0.35, rain: 0.25, heat: 0, dust: 0.05 } } as const;
+export const NAAN = { gain: 45, odds: { clear: 0.22, fog: 0.26, rain: 0.24, heat: 0.14, dust: 0.14 } } as const;
 
 /** A rusk is sold for this and costs this from the baker. */
 export const RUSK = { price: 15, cost: 8 } as const;

@@ -4,6 +4,8 @@ import { GOODS, MORNING, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.t
 import { SPICE_IDS, comingNext, offered, perksOf, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
+import { CHAPTERS } from '../content/chapters.ts';
+import { canAdvance, chapterOf, goals, priceOfThing } from '../rules/game.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -52,7 +54,7 @@ function cards(v: View): string {
     const card = cardOf(who, g.people[who]);
     if (!card) return '';
     const buttons = card.ask
-      ? `<div class="answers"><button class="quiet" data-do="ans.${who}.yes"${g.cash >= card.ask.cost ? '' : ' disabled'}>${card.ask.yes} · ${rupees(card.ask.cost)}</button><button class="quiet" data-do="ans.${who}.no">${card.ask.no}</button></div>${g.cash >= card.ask.cost ? '' : '<p class="soft">Not enough in the box yet. This can wait.</p>'}`
+      ? `<div class="answers"><button class="quiet" data-do="ans.${who}.yes"${g.cash >= card.ask.cost ? '' : ' disabled'}>${card.ask.yes}${card.ask.cost ? ` · ${rupees(card.ask.cost)}` : ''}</button><button class="quiet" data-do="ans.${who}.no">${card.ask.no}</button></div>${g.cash >= card.ask.cost ? '' : '<p class="soft">Not enough in the box yet. This can wait.</p>'}`
       : `<button class="quiet" data-do="ans.${who}.ok">Go on</button>`;
     return `<div class="note story">${face(who)}<h3>${card.title}</h3><p>${card.text}</p>${card.quote ? `<p class="quote">${card.quote}</p>` : ''}${buttons}</div>`;
   }).join('');
@@ -79,7 +81,18 @@ function page(g: Game, who: Who): string {
     <button class="go" data-do="closepage">Done</button>`;
 }
 
-const thingRow = (g: Game, t: Thing): string => `<div class="shelf thing"><span>${t.name}<small>${t.does}</small></span><button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${t.rupees}"${g.cash >= t.rupees ? '' : ' disabled'}>Buy<small>${rupees(t.rupees)}</small></button></div>`;
+function thingRow(g: Game, t: Thing): string {
+  const cost = priceOfThing(g, t.id);
+  return `<div class="shelf thing"><span>${t.name}<small>${t.does}</small></span><button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}"${g.cash >= cost ? '' : ' disabled'}>Buy<small>${rupees(cost)}</small></button></div>`;
+}
+
+/** Where the climb stands: the chapter, what it still asks, and the step up once all of it is done. */
+function climb(g: Game): string {
+  const n = chapterOf(g), c = CHAPTERS[n - 1], all = goals(g);
+  const rows = all.map((x) => `<li class="${x.done ? 'done' : ''}"><span>${x.name}</span><span class="num">${x.need === 1 ? (x.done ? 'yes' : 'not yet') : `${(Math.floor(x.have * 10) / 10).toLocaleString('en-PK')} of ${x.need.toLocaleString('en-PK')}`}</span></li>`).join('');
+  const up = canAdvance(g) ? `<button class="rise" data-do="advance">${c.next}</button>` : '';
+  return `<div class="note climb${up ? ' ripe' : ''}"><h3>Chapter ${n} · ${c.name}</h3><ul>${rows}</ul>${up}</div>`;
+}
 
 function priceRow(price: number): string {
   const label = 'Price of a cup';
@@ -168,8 +181,11 @@ export function panelHtml(v: View): string {
       : sky === 'heat' && g.things.includes('lassi') ? 'Very hot. With lassi on the stall they still stop.'
       : sky !== 'clear' ? plain : g.day === 1 ? `${season.clear} Make the cup, name your price, and listen to what people say.` : season.clear;
     // one thing is kept in sight near the top; any others still waiting are further down
-    const [first, ...rest] = offered(g.things, g.day);
-    return `${away(g)}${cards(v)}<h2>${morningOf(g.day)} ${g.day} · ${name}</h2>
+    const [first, ...rest] = offered(g.things, g.day, g.since);
+    // the newest chapter opens with a word on what has changed
+    const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
+    const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${began.begins}</p></div>` : '';
+    return `${away(g)}${news}${canAdvance(g) ? climb(g) : ''}${cards(v)}<h2>${morningOf(g.day)} ${g.day} · ${name}</h2>
       <p class="soft intro">${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}</p>
       ${festive(g)}
       ${known(g)}
@@ -177,6 +193,7 @@ export function panelHtml(v: View): string {
       ${controls(g)}
       <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
       ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
+      ${g.day > 1 && !canAdvance(g) ? climb(g) : ''}
       <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>
       ${g.day > 1 ? (v.erasing ? '<div class="row"><button class="quiet" data-do="keep">Keep my stall</button><button class="link danger" data-do="erase-yes">Erase it and start again</button></div>' : '<button class="link" data-do="erase">Start over</button>') : ''}`;
   }
@@ -188,7 +205,7 @@ export function panelHtml(v: View): string {
       : `${head}<button class="quiet" data-do="change">Cup and price</button>`;
   }
   const r = g.report!;
-  const soon = comingNext(g.things, g.day);
+  const soon = comingNext(g.things, g.day, g.since);
   const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
   return `${away(g)}<h2>${morningOf(r.day)} ${r.day} is over · ${cups(r.sold)} sold</h2>
     <div class="result">
@@ -201,7 +218,9 @@ export function panelHtml(v: View): string {
       ${r.pakora ? row('Pakoray, after besan and oil', `+ ${rupees(r.pakora)}`) : ''}
       ${r.lassi ? row('Lassi, after dahi and sugar', `+ ${rupees(r.lassi)}`) : ''}
       ${r.festival && r.extra ? row(`${festivalById(r.festival).prep.row} sold`, `+ ${rupees(r.extra)}`) : ''}
-      ${r.wage ? row('Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
+      ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
+      ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}
+      ${r.wage ? row(g.things.includes('bashir') || g.things.includes('guddu') ? 'Wages' : 'Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
       ${row('Gas', `− ${rupees(r.gas)}`)}
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
@@ -209,7 +228,7 @@ export function panelHtml(v: View): string {
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
     ${cards(v)}
     <p><b>Tomorrow:</b> ${r.advice}</p>
-    ${soon ? `<p>New for your stall tomorrow: <b>${soon.name}</b>, ${rupees(soon.rupees)}.</p>` : ''}
+    ${soon ? `<p>New for your stall tomorrow: <b>${soon.name}</b>, ${rupees(priceOfThing(g, soon.id))}.</p>` : ''}
     <p class="soft">${r.soured ? `${amount('milk', r.soured)} of milk will have turned by morning. ` : ''}Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>
     <button class="go" data-do="next">Set up ${morningOf(g.day + 1).toLowerCase()} ${g.day + 1}</button>`;
 }

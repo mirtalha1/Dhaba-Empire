@@ -16,10 +16,14 @@ export function parse(text: string | null): Game | 'newer' | null {
     if (!(typeof g.cash === 'number' && typeof g.day === 'number' && g.shelf && g.settings)) return null;
     // a stall saved before the people with names keeps everything, and meets them from here
     g.people ??= blankMemories();
+    // and those who came into the story later are strangers still
+    g.people = { ...blankMemories(), ...g.people };
     // the price slate was once the only thing to buy
     const old = g as Game & { slate?: boolean };
     g.things ??= old.slate ? ['slate'] : [];
     delete old.slate;
+    // cups were not counted before the chapters: reckon what a stall of this age will have sold
+    g.served ??= (g.day - 1) * 38;
     if (g.morning) g.morning.perks ??= perksOf(g.things);
     g.v = VERSION;
     return g;

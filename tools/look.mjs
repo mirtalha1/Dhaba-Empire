@@ -171,6 +171,23 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(800);
   await shot('9f-things-done');
   await fits('things done');
+  // the climb: with every goal met the stall can become a dhaba, and the old ustaad can be hired
+  await page.evaluate(() => {
+    const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
+    g.saves += 5;
+    g.phase = 'before'; g.day = 32; g.cash = 90000; g.stars = 2.6; g.served = 1300; g.since = []; g.morning = null; g.report = null; g.away = null;
+    dispatchEvent(new StorageEvent('storage', { key: 'chai-dhaba-2', newValue: JSON.stringify(g) }));
+  });
+  await page.waitForTimeout(900);
+  await shot('9g-ready-to-climb');
+  await fits('ready to climb');
+  await page.click('[data-do="advance"]');
+  await page.waitForTimeout(700);
+  await shot('9h-second-chapter');
+  await page.click('[data-thing="bashir"]');
+  await page.waitForTimeout(700);
+  const up = await page.evaluate(() => window.chaiCheck.state().game);
+  if (up.since?.length !== 1 || !up.things.includes('bashir')) problems.push(`${name}: the second chapter did not begin: ${JSON.stringify(up.since)}`);
   // the two with names: a question, its answer, and a page with a cup of their own
   await page.evaluate(() => {
     const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));

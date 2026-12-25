@@ -37,12 +37,14 @@ export interface Guest {
 export interface GuestCup { who: Who; off: number; line: string }
 
 const blank = (): Memory => ({ met: 0, cups: 0, right: 0, wrongRun: 0, last: null, cup: null, scene: 0, sceneDay: 0, pending: false, answers: {} });
-export const blankMemories = (): Memories => ({ master: blank(), amma: blank() });
+export const blankMemories = (): Memories => Object.fromEntries(WHO.map((who) => [who, blank()])) as Memories;
 
-export function guestsFor(people: Memories, day: number, seed: number): Guest[] {
+export function guestsFor(people: Memories, day: number, seed: number, since: readonly number[] = []): Guest[] {
   return WHO.flatMap((who, i) => {
     const page = PEOPLE[who], m = people[who];
-    if (day < page.from) return [];
+    // those of a later chapter wait for it, and then come in their turn
+    const began = page.chapter ? since[page.chapter - 2] : 0;
+    if (began === undefined || day < began + page.from) return [];
     const random = makeRng(seed + day * 389 + i * 7919);
     const here = random();
     // until they are met they come every morning
@@ -88,6 +90,12 @@ export const told = (who: Who, m: Memory, id: string): boolean => PEOPLE[who].sc
 export const milkFactor = (p: Memories): number => (!told('amma', p.amma, 'calf') ? 1 : p.amma.answers.vet === 'yes' ? 0.9 : 0.95);
 /** What Master Akram reads out of the market page: which way these will go tomorrow. */
 export const marketPage = (p: Memories): readonly ('milk' | 'patti' | 'sugar')[] => (!told('master', p.master, 'school') ? [] : p.master.answers.slates === 'yes' ? ['milk', 'patti', 'sugar'] : ['patti', 'sugar']);
+/** What Ustaad Yaqub's friendship takes off the price of things for the dhaba. */
+export const thingFactor = (p: Memories): number => (!told('painter', p.painter, 'chainak') ? 1 : p.painter.answers.glasses === 'yes' ? 0.8 : 0.9);
+/** How many more stop because Baji Shabana and Bilal send them. */
+export const wordFactor = (p: Memories): number => (!told('shabana', p.shabana, 'drops') ? 1 : p.shabana.answers.team === 'yes' ? 1.06 : 1.03) * (!told('bilal', p.bilal, 'junction') ? 1 : p.bilal.answers.fee === 'yes' ? 1.06 : 1.03);
+/** What Gul Khan's sack from Peshawar takes off the price of patti. */
+export const pattiFactor = (p: Memories): number => (told('gul', p.gul, 'wedding') && p.gul.answers.bag === 'yes' ? 0.9 : 1);
 export const lessonOn = (p: Memories): boolean => told('master', p.master, 'lesson') && p.master.answers.slates === 'yes';
 
 export function feeling(m: Memory, woman: boolean): string {
@@ -100,6 +108,10 @@ export function feeling(m: Memory, woman: boolean): string {
 const REMEMBERED: Record<string, { yes: string; no: string }> = {
   slates: { yes: 'You bought the slates.', no: 'You did not want lessons at the stall.' },
   vet: { yes: 'You paid the vet.', no: 'You could only say you were sorry.' },
+  glasses: { yes: 'You bought the glasses.', no: 'You said the peacock looked fine.' },
+  team: { yes: 'You gave the team their chai.', no: 'Her table went to the post office.' },
+  bag: { yes: 'You kept the bag untouched.', no: 'You borrowed from what was left with you.' },
+  fee: { yes: 'You paid the exam fee.', no: 'You told him the roof comes first.' },
 };
 
 export function remembered(m: Memory, woman: boolean): string[] {

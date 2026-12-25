@@ -123,3 +123,11 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 .note.fest { border-color: #d98a0b; }
 .note.fest h3 { margin: 0 0 2px; }
 .note.fest .shelf { margin: 6px 0 0; }
+
+/* the climb from a khokha to a famous dhaba */
+.note.climb h3 { margin: 0; }
+.note.climb ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.note.climb li { display: flex; justify-content: space-between; gap: 8px; }
+.note.climb li.done { color: var(--gold); }
+.note.climb.ripe { border-color: var(--gold); }
+.note.climb .rise { background: var(--gold); color: #241a26; font-weight: 700; min-height: 44px; }

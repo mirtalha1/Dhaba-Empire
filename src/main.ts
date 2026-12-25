@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady } from './rules/game.ts';
+import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, advanceChapter } from './rules/game.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
 import type { Spice, ThingId } from './rules/things.ts';
@@ -52,11 +52,15 @@ const game = new Phaser.Game({
 
 // ---- the picture keeps whole pixels: each picture pixel is the same whole number of screen pixels
 let zoom = 1;
+/** How much of the street's height must fit: a hall upstairs needs more, so it is seen from a little further off. */
+let tallest: number = SMALLEST.h;
+const headroom = (): number => (g.things.includes('hall') ? 156 : SMALLEST.h);
 function fit(): void {
+  tallest = headroom();
   const { clientWidth: cw, clientHeight: ch } = scene;
   if (!cw || !ch) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const px = Math.max(1, Math.floor(Math.min((cw * dpr) / SMALLEST.w, (ch * dpr) / SMALLEST.h)));
+  const px = Math.max(1, Math.floor(Math.min((cw * dpr) / SMALLEST.w, (ch * dpr) / tallest)));
   const w = Math.ceil((cw * dpr) / px), h = Math.ceil((ch * dpr) / px);
   // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
   zoom = 1 / dpr;
@@ -88,6 +92,7 @@ function show(): void {
   const on = festivalOn(g.day);
   street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day);
   street.setThings(g.things);
+  if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
   // nobody holds a class out in the rain or a dust storm, or at iftar
   street.setLesson(lessonOn(g.people) && !['rain', 'dust'].includes(weatherOf(g)) && on?.festival.id !== 'ramzan', g.people.amma.met > 0);
@@ -192,7 +197,7 @@ panel.addEventListener('click', (e) => {
     buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         changing = false;
@@ -205,6 +210,7 @@ panel.addEventListener('click', (e) => {
     else if (act === 'stall') market = false;
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);
+    else if (act === 'advance') advanceChapter(g);
     else if (act === 'borrow') borrow(g);
     else if (act === 'page') person = about;
     else if (act === 'closepage') person = null;
@@ -229,7 +235,7 @@ panel.addEventListener('click', (e) => {
       clearOver();
     }
     changedAt = performance.now();
-    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage'].includes(act)) panel.scrollTop = 0;
+    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage', 'advance'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();

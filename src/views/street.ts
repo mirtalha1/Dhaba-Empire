@@ -5,6 +5,7 @@ import { spotOf, type Customer, type Morning } from '../rules/morning.ts';
 import { COTS, endFor } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
+import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { BULBS, paintFineBunting, paintFineGoat, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
@@ -70,6 +71,8 @@ interface Bar {
 /** Nasreen Apa, once she is frying beside the stall. */
 /** New clothes for Eid. */
 const EID_TOPS = ['#f4f1e8', '#8fd0c8', '#f2b8c6', '#c9d98a', '#ffd36b', '#b9a8f0'] as const;
+const BASHIR: Look = { skin: '#c98a5b', top: '#e9e2cf', vest: '#5d8a62', hat: 1, grey: true, beard: true };
+const GUDDU: Look = { skin: '#dda873', top: '#e2a23b', hat: 0 };
 const COOK: Look = { skin: '#c98a5b', top: '#b8485a', dup: '#e2a23b', f: true };
 const WALK_SPEED = 34;
 const KEEPER_SPEED = 62;
@@ -83,6 +86,8 @@ export class Street extends Phaser.Scene {
   private actors = new Map<number, Actor>();
   private keeper!: Actor;
   private cook: Actor | null = null;
+  /** The old ustaad and the boy, once they are hired. */
+  private hands: Actor[] = [];
   private vehicles: Vehicle[] = [];
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
@@ -172,7 +177,7 @@ export class Street extends Phaser.Scene {
   setThings(things: readonly string[]): void {
     if (things.join() === this.things.join()) return;
     this.things = [...things];
-    if (this.ready) { this.paintScene(); this.hireCook(); }
+    if (this.ready) { this.aim(); this.paintScene(); this.hireCook(); this.hireHands(); }
   }
 
   private hireCook(): void {
@@ -186,6 +191,21 @@ export class Street extends Phaser.Scene {
     this.cook.sprite.setDepth(stall.base - 3);
     this.cook.shadow.setDepth(stall.base - 3.5);
   }
+  private hireHands(): void {
+    for (const a of this.hands) { a.sprite.destroy(); a.shadow.destroy(); }
+    this.hands = [];
+    const { stall } = this.place;
+    for (const [id, look, dx] of [['bashir', BASHIR, 17], ['guddu', GUDDU, 56]] as const) {
+      if (!this.things.includes(id)) continue;
+      const a = this.actor(id, look, { x: stall.x + dx, y: stall.base - 5 });
+      if (id === 'guddu') a.dir = -1;
+      this.show(a, 'stand');
+      a.sprite.setDepth(stall.base - 5);
+      a.shadow.setVisible(false);
+      this.hands.push(a);
+    }
+  }
+
 
   setSlate(price: number | null): void {
     if (price === this.slate) return;
@@ -267,8 +287,10 @@ export class Street extends Phaser.Scene {
     const vw = (l.w * px) / unit, vh = (l.h * px) / unit;
     const within = (v: number, most: number) => Math.round(Math.min(most, Math.max(0, v)));
     if (focus === 'stone') return { x: within(l.stone.x + 4.5 - vw / 2, l.w - vw), y: within(l.stone.y - 8 - vh / 2, l.h - vh), unit };
-    // the table a little above the middle, without cutting off the maker's head
-    return { x: within(l.stall.x + 26 - vw / 2, l.w - vw), y: within(Math.min(b + 34 - vh, b - 46), l.h - vh), unit };
+    // the table a little above the middle, without cutting off the maker's head. With a hall upstairs as much of it
+    // is taken in as leaves the drinkers their feet
+    const usual = Math.min(b + 34 - vh, b - 46), top = this.things.includes('hall') ? Math.min(usual, Math.max(b - 80, b + 28 - vh)) : usual;
+    return { x: within(l.stall.x + 26 - vw / 2, l.w - vw), y: within(top, l.h - vh), unit };
   }
 
   private aim(): void {
@@ -309,13 +331,23 @@ export class Street extends Phaser.Scene {
       piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
     ];
-    const roof = this.things.includes('chhappar') || this.things.includes('tin'), tin = this.things.includes('tin');
-    if (this.things.includes('jhandi')) list.push(piece(roof ? 'jhandi-under' : 'jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d, roof)));
+    const has = (id: string) => this.things.includes(id);
+    // a brick room comes with a roof of its own, of tin
+    const tin = has('tin') || has('pakka'), roof = has('chhappar') || tin;
+    if (has('pakka')) {
+      list.push(piece(`room-${this.things.join('+')}`, l.stall.base - 12, (c) => paintFineRoom(c, l, d, has)));
+      list.push(piece(`upper-${this.things.join('+')}`, l.stall.base + 5.6, (c) => paintFineUpper(c, l, d, has)));
+    }
+    if (has('tandoor')) list.push(piece('tandoor', l.stall.base - 4, (c) => paintFineTandoor(c, l, d)));
+    if (has('parking')) list.push(piece('parking', l.road - 1, (c) => paintFineParking(c, l, d)));
+    if (has('billboard')) list.push(piece('billboard', 2.5, (c) => paintFineBillboard(c, l, d)));
+    if (this.things.includes('jhandi') && !has('pakka')) list.push(piece(roof ? 'jhandi-under' : 'jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d, roof)));
     if (this.things.includes('dari')) list.push(piece('dari', 3, (c) => paintFineDari(c, l, d)));
     if (roof) list.push(piece(tin ? 'tin' : 'thatch', l.stall.base + 5, (c) => paintFineRoof(c, l, d, tin)));
     else if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
-    const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => this.things.includes(id));
-    if (roof && hung.length) list.push(piece(`hung-${hung.join('+')}`, l.stall.base + 5.2, (c) => paintFineHanging(c, l, d, (id) => this.things.includes(id))));
+    // the brick room leaves no space for the clock
+    const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => this.things.includes(id) && !(id === 'ghari' && has('pakka')));
+    if (roof && hung.length) list.push(piece(`hung-${hung.join('+')}`, l.stall.base + 5.2, (c) => paintFineHanging(c, l, d, (id) => hung.includes(id))));
     const fest = this.festival;
     if (fest) list.push(piece('bunting', l.stall.base + 6, (c) => paintFineBunting(c, l, d, fest)));
     if (fest && this.prepared) list.push(piece('prep', l.stall.base + 6, (c) => paintFinePrep(c, l, d, fest)));
@@ -385,6 +417,7 @@ export class Street extends Phaser.Scene {
     this.hangSlate();
     this.seatClass();
     this.hireCook();
+    this.hireHands();
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
     this.kites?.destroy();
     this.kites = this.add.graphics().setDepth(1.5);
@@ -782,6 +815,8 @@ export class Street extends Phaser.Scene {
     const l = this.place;
     // she turns the pakoray over while the stall is open
     if (this.cook) this.show(this.cook, this.morning && !this.morning.done ? (Math.floor(this.clock * 3) % 2 ? 'wash' : 'wash2') : 'stand');
+    const open = !!this.morning && !this.morning.done, beat = Math.floor(this.clock * 2.6);
+    this.hands.forEach((a, i) => this.show(a, open && (beat + i * 3) % 7 < 3 ? ((beat % 2) ? 'wash' : 'wash2') : 'stand'));
     this.traffic(dt);
     this.sky();
     this.fly();

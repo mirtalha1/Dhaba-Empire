@@ -58,10 +58,13 @@ test('knowing someone by name lets them stand near you, and strangers still keep
   }
 });
 
+/** Those who come from the first chapter. */
+const EARLY = WHO.filter((who) => !PEOPLE[who].chapter);
+
 test('a player who listens reaches the lesson, the school and the calf', () => {
   for (let seed = 1; seed <= 5; seed++) {
     const { g, told } = friends(seed, 30, 'yes');
-    assert.equal(told.length, WHO.reduce((a, who) => a + PEOPLE[who].scenes.length, 0), told.map((t) => t.title).join(', '));
+    assert.equal(told.length, EARLY.reduce((a, who) => a + PEOPLE[who].scenes.length, 0), told.map((t) => t.title).join(', '));
     assert.ok(told.find((t) => t.title === 'The first lesson')!.day <= 20);
     assert.ok(lessonOn(g.people));
     assert.equal(milkFactor(g.people), 0.9);
@@ -80,7 +83,7 @@ test('saying no is remembered, and the story goes its other way', () => {
 test('with the same cup as everyone, they are met and nothing more', () => {
   const { g, told } = friends(1, 20, 'yes', false);
   assert.deepEqual(told.map((t) => t.who), ['master', 'amma']);
-  assert.ok(WHO.every((who) => g.people[who].wrongRun >= 3));
+  assert.ok(EARLY.every((who) => g.people[who].wrongRun >= 3));
 });
 
 /** A stall with his slates question waiting. */
@@ -116,4 +119,13 @@ test('a stall saved before the people with names keeps everything and meets them
   const g = parse(JSON.stringify({ ...before, v: 1 }));
   assert.ok(g && g !== 'newer');
   assert.deepEqual(g, now);
+});
+
+test('once the later chapters are reached, all six stories can be heard to their end, either way', () => {
+  for (const reply of ['yes', 'no'] as const) {
+    const { g, told, lowest } = friends(2, 60, reply, true, [1, 1]);
+    assert.equal(told.length, WHO.reduce((a, who) => a + PEOPLE[who].scenes.length, 0), told.map((t) => `${t.day} ${t.title}`).join(', '));
+    assert.ok(lowest >= 0);
+    assert.ok(WHO.every((who) => !g.people[who].pending));
+  }
 });

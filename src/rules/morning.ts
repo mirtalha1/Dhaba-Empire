@@ -1,7 +1,7 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { LASSI, MOOD, MORNING, PAKORA, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
 import { CUP_LINES, DEAR_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
@@ -74,6 +74,9 @@ export interface Tally {
   pakoras?: number;
   lassis?: number;
   extras?: number;
+  /** Cups of pink chai, and naan. */
+  pinks?: number;
+  naans?: number;
   /** Rupees of elaichi, adrak or gur used. */
   spice?: number;
 }
@@ -283,6 +286,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   if (m.perks.rusk && throwDie(m) < m.perks.rusk) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
   if (m.perks.pakora && throwDie(m) < PAKORA.odds[m.weather]) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
   if (m.perks.lassi && throwDie(m) < LASSI.odds[m.weather]) m.tally.lassis = (m.tally.lassis ?? 0) + 1;
+  if (m.perks.kashmiri && throwDie(m) < KASHMIRI.odds[m.weather]) m.tally.pinks = (m.tally.pinks ?? 0) + 1;
+  if (m.perks.naan && throwDie(m) < NAAN.odds[m.weather]) m.tally.naans = (m.tally.naans ?? 0) + 1;
   if (m.festival && m.ready && throwDie(m) < festivalById(m.festival).prep.odds) m.tally.extras = (m.tally.extras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
