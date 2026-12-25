@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import { spotOf, type Customer, type Morning } from '../rules/morning.ts';
-import { endFor } from '../rules/places.ts';
+import { COTS, endFor } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
@@ -10,7 +10,7 @@ import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/p
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
-import { paintFineCup, paintFineJhandi, paintFineMilkCan, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCharpai, paintFineCup, paintFineDari, paintFineJhandi, paintFineMilkCan, paintFineRoof, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
@@ -35,6 +35,8 @@ interface Actor {
   /** The chai a woman carries away. */
   flask?: Phaser.GameObjects.Image;
   brolly?: Phaser.GameObjects.Image;
+  /** The cot whose gate they have come through, while they are on its side of it. */
+  cot?: (typeof COTS)[number] | null;
   /** What they were doing when last looked at. */
   was?: Customer['stage'];
   /** Someone with a glass in hand that has to come back, and how long they have been putting it down. */
@@ -63,6 +65,8 @@ interface Bar {
   splash: Phaser.GameObjects.Graphics;
 }
 
+/** Nasreen Apa, once she is frying beside the stall. */
+const COOK: Look = { skin: '#c98a5b', top: '#b8485a', dup: '#e2a23b', f: true };
 const WALK_SPEED = 34;
 const KEEPER_SPEED = 62;
 /** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
@@ -74,6 +78,7 @@ export class Street extends Phaser.Scene {
   place: Layout = layout(195, 180);
   private actors = new Map<number, Actor>();
   private keeper!: Actor;
+  private cook: Actor | null = null;
   private vehicles: Vehicle[] = [];
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
@@ -149,7 +154,19 @@ export class Street extends Phaser.Scene {
   setThings(things: readonly string[]): void {
     if (things.join() === this.things.join()) return;
     this.things = [...things];
-    if (this.ready) this.paintScene();
+    if (this.ready) { this.paintScene(); this.hireCook(); }
+  }
+
+  private hireCook(): void {
+    this.cook?.sprite.destroy();
+    this.cook?.shadow.destroy();
+    this.cook = null;
+    if (!this.things.includes('nasreen')) return;
+    const { stall } = this.place;
+    this.cook = this.actor('cook', COOK, { x: stall.x - 36, y: stall.base - 3 });
+    this.show(this.cook, 'stand');
+    this.cook.sprite.setDepth(stall.base - 3);
+    this.cook.shadow.setDepth(stall.base - 3.5);
   }
 
   setSlate(price: number | null): void {
@@ -274,8 +291,13 @@ export class Street extends Phaser.Scene {
       piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
     ];
-    if (this.things.includes('jhandi')) list.push(piece('jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d)));
-    if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
+    const roof = this.things.includes('chhappar') || this.things.includes('tin'), tin = this.things.includes('tin');
+    if (this.things.includes('jhandi')) list.push(piece(roof ? 'jhandi-under' : 'jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d, roof)));
+    if (this.things.includes('dari')) list.push(piece('dari', 3, (c) => paintFineDari(c, l, d)));
+    if (roof) list.push(piece(tin ? 'tin' : 'thatch', l.stall.base + 5, (c) => paintFineRoof(c, l, d, tin)));
+    else if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
+    // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
+    for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d))); }
     return list;
   }
 
@@ -336,6 +358,7 @@ export class Street extends Phaser.Scene {
     this.slateSign = null;
     this.hangSlate();
     this.seatClass();
+    this.hireCook();
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
@@ -380,6 +403,12 @@ export class Street extends Phaser.Scene {
    * The chai maker's work and every glass in sight. A glass is taken from the clean ones, filled, carried along
    * the table and put into a hand; it comes back to the tub, is washed there and goes back with the clean ones.
    */
+  /** How many customers' feet are inside a cot's legs, for the check that nobody walks through one. */
+  inACot(): number {
+    const { x, base } = this.place.stall;
+    return COTS.filter((cot) => this.things.includes(cot.thing)).reduce((n, cot) => n + [...this.actors.values()].filter((a) => a.x > x + cot.from + 1 && a.x < x + cot.to - 1 && a.y > base + 17 && a.y < base + 21).length, 0);
+  }
+
   /** How many customers' feet are on the table's ground or behind it, for the check that nobody walks through it. */
   inTheTable(): number {
     const { x, width, base } = this.place.stall;
@@ -488,6 +517,26 @@ export class Street extends Phaser.Scene {
     }
   }
 
+  /** Which cot the person in this place sits on, if there is one there. */
+  private cotFor(c: Customer): (typeof COTS)[number] | null {
+    if (c.place?.kind !== 'stand') return null;
+    return COTS.find((cot) => this.things.includes(cot.thing) && (cot.spots as readonly number[]).includes(c.place!.index)) ?? null;
+  }
+
+  /** Walks there, going round the end of a cot to get onto it or off it. */
+  private go(a: Actor, to: Spot, cot: (typeof COTS)[number] | null, dt: number, speed = WALK_SPEED): boolean {
+    const gate = (at: (typeof COTS)[number]): Spot => ({ x: this.place.stall.x + at.gate.x, y: this.place.stall.base + at.gate.y });
+    if (a.cot && a.cot !== cot) {
+      if (this.walk(a, gate(a.cot), dt, speed)) a.cot = null;
+      return false;
+    }
+    if (cot && !a.cot) {
+      if (this.walk(a, gate(cot), dt, speed)) a.cot = cot;
+      return false;
+    }
+    return this.walk(a, to, dt, speed);
+  }
+
   private clearBar(): void {
     if (!this.bar) return;
     for (const o of [this.bar.held, this.bar.filling, this.bar.tub, this.bar.splash, ...this.bar.stack, ...this.bar.used]) o?.destroy();
@@ -565,30 +614,33 @@ export class Street extends Phaser.Scene {
     } else if (c.stage === 'thinking') {
       a.dir = c.side < 0 ? 1 : -1;
     } else if (c.stage === 'waiting') {
-      if (!this.walk(a, spotFor(l, c.place!), dt)) pose = step;
+      if (!this.go(a, spotFor(l, c.place!), null, dt)) pose = step;
       else a.dir = end === 'right' ? -1 : 1;
     } else if (c.stage === 'pouring') {
       // up to the front of the counter, at the end nearest them
-      if (!this.walk(a, l.ends[end], dt, WALK_SPEED * 1.3)) pose = step;
+      if (!this.go(a, l.ends[end], null, dt, WALK_SPEED * 1.3)) pose = step;
       else {
         a.dir = end === 'right' ? -1 : 1;
         // a hand goes out to meet what is handed over
         if (c.t >= 2.4) pose = 'give';
       }
     } else if (c.stage === 'drinking') {
-      const spot = spotFor(l, c.place!);
-      const soon = Math.hypot(spot.x - a.x, spot.y - a.y) / Math.max(0.3, MORNING.sips[0] - 0.3 - c.t);
-      if (!this.walk(a, spot, dt, c.t < MORNING.sips[0] ? Math.max(WALK_SPEED, soon) : WALK_SPEED)) pose = `carry${frame}` as Pose;
+      const spot = spotFor(l, c.place!), cot = this.cotFor(c);
+      const gate = cot && !a.cot ? { x: l.stall.x + cot.gate.x, y: l.stall.base + cot.gate.y } : null;
+      const far = gate ? Math.hypot(gate.x - a.x, gate.y - a.y) + Math.hypot(spot.x - gate.x, spot.y - gate.y) : Math.hypot(spot.x - a.x, spot.y - a.y);
+      const soon = far / Math.max(0.3, MORNING.sips[0] - 0.3 - c.t);
+      if (!this.go(a, spot, cot, dt, c.t < MORNING.sips[0] ? Math.max(WALK_SPEED, soon) : WALK_SPEED)) pose = `carry${frame}` as Pose;
       else {
         // turned to whoever they came with, or else to the stall
         const friend = this.morning!.customers.find((o) => o !== c && o.party === c.party && o.stage === 'drinking');
         const at = friend ? spotFor(l, friend.place!).x : l.keeper.x;
         a.dir = a.x < at ? 1 : -1;
-        pose = MORNING.sips.some((at) => c.t >= at && c.t < at + MORNING.sip) ? 'sip' : 'hold';
+        const sipping = MORNING.sips.some((at) => c.t >= at && c.t < at + MORNING.sip);
+        pose = cot ? (sipping ? 'sitsip' : 'sithold') : sipping ? 'sip' : 'hold';
       }
     } else if (c.stage === 'leaving' && a.glass) {
       // the empty one first: into the tub from the left, or down on the right-hand end of the table, from in front
-      if (!this.walk(a, { x: end === 'left' ? x0 - 7 : x0 + 57.7, y: l.ends[end].y }, dt, WALK_SPEED * 1.2)) pose = `carry${frame}` as Pose;
+      if (!this.go(a, { x: end === 'left' ? x0 - 7 : x0 + 57.7, y: l.ends[end].y }, null, dt, WALK_SPEED * (a.cot ? 1.8 : 1.2))) pose = `carry${frame}` as Pose;
       else {
         a.dir = end === 'left' ? 1 : -1;
         pose = 'hold';
@@ -597,8 +649,8 @@ export class Street extends Phaser.Scene {
       }
     } else if (c.stage === 'leaving') {
       // leaves by the side they came from, fast enough to be gone in time
-      const need = Math.abs(edge.x - a.x) / Math.max(0.5, MORNING.walkOut - c.t);
-      if (!this.walk(a, edge, dt, Math.max(WALK_SPEED, need))) pose = step;
+      const need = (Math.abs(edge.x - a.x) + (a.cot ? 20 : 0)) / Math.max(0.5, MORNING.walkOut - c.t);
+      if (!this.go(a, edge, null, dt, Math.max(WALK_SPEED, need))) pose = step;
     }
     this.show(a, pose);
     a.sprite.setDepth(Math.round(a.y));
@@ -658,6 +710,8 @@ export class Street extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     this.clock += dt;
     const l = this.place;
+    // she turns the pakoray over while the stall is open
+    if (this.cook) this.show(this.cook, this.morning && !this.morning.done ? (Math.floor(this.clock * 3) % 2 ? 'wash' : 'wash2') : 'stand');
     this.traffic(dt);
     this.sky();
     const people = this.morning?.customers ?? [];
@@ -670,6 +724,7 @@ export class Street extends Phaser.Scene {
         a = this.actor(wet ? `${name}+rain` : name, wet ? inRain(c.who ? { ...dry, ...PEOPLE[c.who].rain } : dry, c.look) : dry, at);
         a.glass = c.stage === 'drinking';
         a.was = c.stage;
+        if (c.stage === 'drinking') a.cot = this.cotFor(c);
         this.actors.set(c.id, a);
       }
       this.stepCustomer(c, a, dt);

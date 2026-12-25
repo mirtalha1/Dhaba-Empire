@@ -234,6 +234,33 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
     });
   }
 
+  // Nasreen Apa's clay stove, with the karahi on it and what she has fried on a tray
+  if (has('nasreen')) {
+    const x = x0 - 31;
+    shade(x + 4, 6);
+    edged(c, d, (p) => {
+      p.poly([[x, b], [x + 0.8, b - 6.6], [x + 8.2, b - 6.6], [x + 9, b]], '#b5673c');
+      p.poly([[x + 2.4, b], [x + 3, b - 3.6], [x + 6, b - 3.6], [x + 6.6, b]], '#3a2420');
+      for (let i = 0; i < 3; i++) p.poly([[x + 3 + i * 1.1, b - 0.4], [x + 3.6 + i * 1.1, b - 3 + (i % 2)], [x + 4.2 + i * 1.1, b - 0.4]], i % 2 ? '#ffd23c' : '#ff7a1f');
+      p.poly([[x - 0.8, b - 9.4], [x + 9.8, b - 9.4], [x + 8, b - 6.6], [x + 1, b - 6.6]], '#3a3038');
+      p.line([[x - 0.8, b - 9.4], [x + 9.8, b - 9.4]], 0.7, '#6a5c6a');
+      for (const [px, py] of [[1.6, 9.6], [3.6, 10], [5.8, 9.5], [7.6, 9.9]]) p.oval(x + px, b - py, 1, 0.75, '#e2a23b');
+    });
+  }
+
+  // a lantern hung from a hook on a stick, past the end of the table
+  if (has('laltain')) edged(c, d, (p) => {
+    const x = x0 - 2.6;
+    p.rect(x, b - 30, 0.9, 30, '#6b4526');
+    p.line([[x, b - 29.6], [x - 4, b - 29.6], [x - 4, b - 27.6]], 0.6, '#6b4526');
+    p.line([[x - 5.4, b - 25.4], [x - 4, b - 27.6], [x - 2.6, b - 25.4]], 0.4, '#3a3038');
+    p.rect(x - 6, b - 25.4, 4, 1, '#3a3038');
+    p.poly([[x - 5.6, b - 24.4], [x - 2.4, b - 24.4], [x - 2.8, b - 20.6], [x - 5.2, b - 20.6]], '#ffd95a');
+    p.rect(x - 4.3, b - 23.6, 0.7, 2.2, '#ff8a1f');
+    p.line([[x - 5.4, b - 24.4], [x - 5.2, b - 20.6]], 0.35, '#3a3038');
+    p.rect(x - 6, b - 20.6, 4, 1.2, '#3a3038');
+  });
+
   // CHAI on a board, on a bamboo post
   if (has('board')) edged(c, d, (p) => {
     // low enough to stay clear of the button in the corner of the picture
@@ -248,10 +275,12 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
 }
 
 /** Paper flags on a string between two bamboo sticks behind the stall, drawn behind whoever stands there. */
-export function paintFineJhandi(c: Ctx, l: Layout, d: number): void {
-  const { x: x0, base: b } = l.stall;
+export function paintFineJhandi(c: Ctx, l: Layout, d: number, under: boolean): void {
+  const { x: x0 } = l.stall;
+  // hung from under the eaves when there is a roof
+  const b = l.stall.base + (under ? 5 : 0);
   edged(c, d, (p) => {
-    for (const x of [x0 - 12.6, x0 + 58]) p.rect(x, b - 42, 0.9, 40, '#b98a48');
+    if (!under) for (const x of [x0 - 12.6, x0 + 58]) p.rect(x, b - 42, 0.9, 40, '#b98a48');
     const at = (t: number): Pt => [x0 - 12 + t * 70.4, b - 41.4 + Math.sin(t * Math.PI) * 4];
     const colours = [C.red, C.gold, C.teal, C.pink, C.green];
     for (let i = 0; i < 14; i++) {
@@ -353,3 +382,62 @@ export function paintFineUmbrella(c: Ctx, l: Layout, d: number): void {
     p.rect(x - 0.4, y - 9.5, 0.9, 2.8, '#3a2c3a');
   });
 }
+
+/** A charpai: a wooden frame laced with string, its seat six units off the ground. `front` is the line its front legs stand on. */
+export function paintFineCharpai(c: Ctx, x: number, width: number, front: number, d: number): void {
+  new Pen(c, d).oval(x + width / 2, front - 0.4, width / 2 + 1, 2, 'rgba(42,20,48,.28)');
+  edged(c, d, (p) => {
+    // the back legs and rail
+    for (const at of [x + 1.6, x + width - 3.2]) p.rect(at, front - 12, 1.6, 8, C.dwood);
+    p.rect(x + 1, front - 11.6, width - 2, 1.2, C.wood);
+    // the laced top, seen a little from above
+    p.poly([[x + 1.8, front - 10.6], [x + width - 1.8, front - 10.6], [x + width, front - 5.4], [x, front - 5.4]], '#d9bd84');
+    for (let i = 0; i < width - 5; i += 2) { p.line([[x + 2.4 + i, front - 10.4], [x + 4.4 + i, front - 5.6]], 0.3, '#a9854f'); p.line([[x + 4.4 + i, front - 10.4], [x + 2.4 + i, front - 5.6]], 0.3, '#f1dcab'); }
+    for (const [at, to] of [[x + 1.8, x], [x + width - 1.8, x + width]]) p.line([[at, front - 10.6], [to, front - 5.4]], 0.9, C.wood);
+    // the front rail, turned legs with painted rings
+    p.rect(x - 0.3, front - 5.6, width + 0.6, 1.5, C.lwood);
+    p.rect(x - 0.3, front - 4.4, width + 0.6, 0.5, C.dwood);
+    for (const at of [x, x + width - 2]) {
+      p.rect(at, front - 6, 2, 6, C.wood);
+      p.rect(at - 0.2, front - 3.6, 2.4, 0.9, C.red);
+      p.rect(at - 0.2, front - 2.3, 2.4, 0.6, C.gold);
+    }
+  });
+}
+
+/** A roof on four posts over the table: thatch, or tin sheets. */
+export function paintFineRoof(c: Ctx, l: Layout, d: number, tin: boolean): void {
+  const { x: x0, width: w, base: b } = l.stall;
+  const left = x0 - 17, right = x0 + w + 16;
+  edged(c, d, (p) => {
+    for (const x of [left + 4, right - 5.4]) { p.rect(x, b - 40, 1.6, 40, C.dwood); p.rect(x, b - 40, 0.5, 40, C.wood); }
+    for (const x of [left + 9, right - 10]) p.rect(x, b - 40, 1, 34, '#6b4526');
+    p.rect(left + 3, b - 40.6, right - left - 6, 1.2, C.wood);
+    if (tin) {
+      p.poly([[left + 4, b - 49], [right - 4, b - 49], [right + 1, b - 41], [left - 1, b - 41]], '#aebbc3');
+      for (let x = left + 1; x < right - 1; x += 3) { p.line([[x + 3.4, b - 48.6], [x, b - 41.2]], 0.7, '#8697a2'); p.line([[x + 4.4, b - 48.6], [x + 1, b - 41.2]], 0.4, '#eef4f6'); }
+      p.rect(left - 1, b - 41, right - left + 2, 1.4, C.red);
+      for (let x = left + 1; x < right; x += 4) p.oval(x, b - 40.3, 0.5, 0.5, C.gold);
+    } else {
+      p.poly([[left + 5, b - 49], [right - 5, b - 49], [right + 1, b - 40.6], [left - 1, b - 40.6]], '#c99a4a');
+      p.rect(left + 5, b - 49, right - left - 10, 1, '#e6c374');
+      for (let i = 0; i < (right - left) / 1.5; i++) {
+        const x = left + i * 1.5;
+        p.line([[x + 3, b - 48 + (i % 3)], [x + 0.6, b - 42 + (i % 2)]], 0.4, i % 2 ? '#9a6f2c' : '#e6c374');
+        p.line([[x, b - 40.8], [x - 0.3, b - 39 + (i % 3) * 0.5]], 0.6, i % 2 ? '#c99a4a' : '#a97c34');
+      }
+      p.line([[left + 1, b - 43.6], [right - 1, b - 43.6]], 0.6, '#7a5420');
+    }
+  });
+}
+
+/** A striped cotton mat laid on the ground in front of the table. It is flat, so people walk on it. */
+export function paintFineDari(c: Ctx, l: Layout, d: number): void {
+  const { x: x0, width: w, base: b } = l.stall;
+  edged(c, d, (p) => {
+    p.poly([[x0 + 3, b + 2], [x0 + w - 3, b + 2], [x0 + w + 1, b + 11], [x0 - 1, b + 11]], '#8e3b52');
+    for (const [y, col] of [[3.4, C.gold], [5, C.teal], [7.4, C.white], [9, C.gold]] as const) p.line([[x0 + 2.6 - (y - 2) * 0.42, b + y], [x0 + w - 2.6 + (y - 2) * 0.42, b + y]], 0.8, col);
+    for (let x = 0; x < w; x += 2.4) p.line([[x0 + x, b + 11], [x0 + x - 0.4, b + 12.2]], 0.35, '#e9e2cf');
+  });
+}
+

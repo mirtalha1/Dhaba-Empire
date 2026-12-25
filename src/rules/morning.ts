@@ -1,6 +1,6 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
-import { MOOD, MORNING, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { MOOD, MORNING, PAKORA, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
 import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
@@ -68,6 +68,8 @@ export interface Tally {
   guests?: GuestCup[];
   /** Buyers who added a rusk. */
   rusks?: number;
+  /** Plates of pakoray sold. */
+  pakoras?: number;
   /** Rupees of elaichi, adrak or gur used. */
   spice?: number;
 }
@@ -125,8 +127,8 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, more: number): Arrival[] {
-  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * WEATHER_PEOPLE[weather] * more);
+function arrivals(random: () => number, stars: number, weather: Weather, more: number, rain: number): Arrival[] {
+  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * (weather === 'rain' ? rain : WEATHER_PEOPLE[weather]) * more);
   const total = MORNING.rush.reduce((a, b) => a + b, 0);
   const slice = MORNING.seconds / MORNING.rush.length;
   // nobody sets out so late that the stall has shut before they get there
@@ -166,7 +168,7 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const due = arrivals(random, stall.stars, stall.weather, stall.perks.more);
+  const due = arrivals(random, stall.stars, stall.weather, stall.perks.more, stall.perks.rain);
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -267,6 +269,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
   // the dice are only thrown for a rusk when there is a jar to sell from
   if (m.perks.rusk && throwDie(m) < m.perks.rusk) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
+  if (m.perks.pakora && throwDie(m) < PAKORA.odds[m.weather]) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
     let part = 0;

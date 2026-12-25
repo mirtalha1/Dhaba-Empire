@@ -173,7 +173,28 @@ function shoppingBag(p: Pen, c: string, woman: boolean): void {
   p.line([[5.8, -28], [7, -25.4], [5.6, -25], [5, -27.8]], 0.5, c);
 }
 
+/** Sitting on the edge of a cot: thighs forward and shins down. How far the rest of them comes down is SAT. */
+function sittingLegs(p: Pen, k: Look): void {
+  const cloth = k.shal || mix(k.top, '#fff6dc', 0.22);
+  for (const [x, dim] of [[-1.4, 0.22], [1.2, 0.04]]) {
+    const col = shade(cloth, dim);
+    p.poly([[x - 2.4, -8.4], [x + 8.4, -8], [x + 8.6, -4.6], [x - 2.4, -4.8]], col);
+    p.poly([[x + 5.4, -6.4], [x + 8.6, -6.4], [x + 8.2, -1.4], [x + 6, -1.4]], col);
+    p.line([[x + 0.5, -6.6], [x + 6, -6.4]], 0.35, shade(col, 0.22));
+    p.poly([[x + 5.6, -1.6], [x + 8.6, -1.6], [x + 10, -0.7], [x + 9.8, 0.1], [x + 5.4, 0.1]], '#6e3a22');
+    p.line([[x + 5.4, -0.1], [x + 9.8, -0.1]], 0.4, '#3d1f14');
+  }
+}
+const SAT = 4;
+
 function figure(p: Pen, k: Look, pose: Pose): void {
+  const sits = pose === 'sit' || pose === 'sithold' || pose === 'sitsip';
+  if (!sits) { body(p, k, pose); return; }
+  sittingLegs(p, k);
+  p.shifted(0, SAT, () => body(p, k, pose === 'sitsip' ? 'sip' : pose, true));
+}
+
+function body(p: Pen, k: Look, pose: Pose, seated = false): void {
   const carry = pose.startsWith('carry');
   const step = carry || pose.startsWith('walk') ? Number(pose.slice(-1)) : 0;
   const hold = carry || pose === 'hold' || pose === 'sithold', pour = pose === 'pour' || pose === 'pour2';
@@ -198,7 +219,7 @@ function figure(p: Pen, k: Look, pose: Pose): void {
     for (const y of [-15.8, -14.4, -13, -11.8]) p.line([[-8.6, y + 0.5], [-5.2, y - 0.2]], 0.3, '#8a8494');
     p.line([[-8.8, -16.4], [-5.4, -17.1]], 0.7, '#4a4458');
   }
-  legs(p, k, step);
+  if (!seated) legs(p, k, step);
   // the kameez, falling from the shoulders
   p.poly([[-3, -20], [3.4, -20], [5.2, -18.4], [5, -12.5], [5.9, hem], [2, hem + 0.5], [-2, hem + 0.2], [-5.6, hem], [-4.8, -12.5], [-5.2, -18.4]], top);
   p.poly([[-5.2, -18.4], [-3.4, -19.2], [-2.8, -12.5], [-3.6, hem + 0.1], [-5.6, hem], [-4.8, -12.5]], dk);

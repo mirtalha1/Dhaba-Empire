@@ -188,7 +188,7 @@ test('nothing is written on a doubtful answer, or over a copy it cannot read', a
 test('a new stall: something new can be bought every morning, and there is always money for stock', () => {
   for (const settings of [{ recipe: [3, 4, 3], price: 55 }, { recipe: [3, 3, 3], price: 50 }] as Settings[]) {
     for (let seed = 0; seed < 12; seed++) {
-      const r = week(seed, settings, 15);
+      const r = week(seed, settings, 21);
       assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
       assert.ok(r.bought.every((got) => got.length >= 1), `seed ${seed}: ${JSON.stringify(r.bought)}`);
     }

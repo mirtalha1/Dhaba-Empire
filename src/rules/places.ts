@@ -7,7 +7,15 @@ export interface Spot { x: number; y: number }
 /** Where someone waits for their turn. The first four are to the left of the table, the rest to the right. */
 export const WAIT: readonly Spot[] = [{ x: -17, y: 9 }, { x: -28, y: 12 }, { x: -39, y: 9 }, { x: -50, y: 12 }, { x: 62, y: 9 }, { x: 75, y: 12 }, { x: 87, y: 7 }];
 /** Where someone stands to drink. There is nowhere to sit yet. */
-export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -13, y: 22 }, { x: 25, y: 23 }, { x: -31, y: 21 }, { x: 58, y: 21 }, { x: 74, y: 23 }];
+export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -13, y: 22 }, { x: 25, y: 23 }, { x: -31, y: 22 }, { x: 58, y: 22 }, { x: 74, y: 22 }];
+/**
+ * Once there is a charpai, the people at these standing spots sit on it. `gate` is the way round its end: nobody
+ * walks through a cot, they come to it past one end and along its front.
+ */
+export const COTS = [
+  { thing: 'charpai', spots: [3, 1], from: -38, to: -6, gate: { x: -2, y: 26 } },
+  { thing: 'charpai2', spots: [4, 5], from: 51, to: 81, gate: { x: 47, y: 26 } },
+] as const;
 /**
  * Where a customer stands to take a glass or a flask off the counter: in front of the table, at either end of it.
  * Every spot here is in front of the table's line, so that nobody's way goes through the table or behind it.

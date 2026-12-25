@@ -141,7 +141,8 @@ export function panelHtml(v: View): string {
   if (g.phase === 'before') {
     if (v.market) return market(v);
     if (v.person) return page(g, v.person);
-    const [name, about] = TODAY[weatherOf(g)], ready = cupsReady(g);
+    const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
+    const about = weatherOf(g) === 'rain' && g.things.includes('chhappar') ? 'Rain on the roof. A few will still stay at home.' : plain;
     // one thing is kept in sight near the top; any others still waiting are further down
     const [first, ...rest] = offered(g.things, g.day);
     return `${away(g)}${cards(v)}<h2>Morning ${g.day} · ${name}</h2>
@@ -172,6 +173,8 @@ export function panelHtml(v: View): string {
       ${r.tips ? row('Tips', `+ ${rupees(r.tips)}`) : ''}
       ${r.rusks ? row('Rusks, after the baker', `+ ${rupees(r.rusks)}`) : ''}
       ${r.spice ? row('For the pot', `− ${rupees(r.spice)}`) : ''}
+      ${r.pakora ? row('Pakoray, after besan and oil', `+ ${rupees(r.pakora)}`) : ''}
+      ${r.wage ? row('Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
       ${row('Gas', `− ${rupees(r.gas)}`)}
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}

@@ -41,7 +41,20 @@ export const THINGS = [
   { id: 'elaichi', day: 13, rupees: 300, name: 'Jar of elaichi', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
   { id: 'adrak', day: 14, rupees: 500, name: 'Basket of adrak', does: 'Ginger for the pot. It warms people up in fog and rain.' },
   { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery for the pot. Best on foggy mornings, and it costs more a cup.' },
+  { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest.', more: 1.06, tip: 0.04 },
+  { id: 'chhappar', day: 17, rupees: 2500, name: 'Thatch roof on four posts', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
+  { id: 'nasreen', day: 18, rupees: 1500, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 200 a morning. They sell best in rain and fog.', pakora: 1, more: 1.03 },
+  { id: 'laltain', day: 19, rupees: 900, name: 'A laltain on a stick', does: 'Lit before sunrise, so the early ones see you. More stop.', more: 1.03 },
+  { id: 'charpai2', day: 20, rupees: 1500, name: 'A second charpai', does: 'Room for two more to sit, and more stop.', more: 1.05, tip: 0.04 },
+  { id: 'dari', day: 21, rupees: 600, name: 'A striped dari', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
+  { id: 'tin', day: 22, rupees: 8000, name: 'Tin roof', does: 'Tin sheets in place of the thatch, worth saving for. Nothing drips, and more people stop.', rain: 1, more: 1.05 },
 ] as const;
+
+/**
+ * Pakoray: what a plate is sold for, what the besan and oil in it cost, how many buyers of chai take one in each
+ * weather, and what Nasreen Apa is paid for a morning.
+ */
+export const PAKORA = { price: 80, cost: 35, odds: { clear: 0.18, fog: 0.3, rain: 0.5 }, wage: 200 } as const;
 
 /**
  * What can go in the pot, one at a time. `cup` is what it adds to the cost of a cup. `love` is how much more the cup

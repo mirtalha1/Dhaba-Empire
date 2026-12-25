@@ -29,6 +29,15 @@ export class Pen {
     b[3] = Math.max(b[3], y + h);
   }
 
+  /** Draws what `draw` draws this far over from where it would have been. */
+  shifted(dx: number, dy: number, draw: () => void): void {
+    this.ox += dx;
+    this.oy += dy;
+    draw();
+    this.ox -= dx;
+    this.oy -= dy;
+  }
+
   private span(x0: number, x1: number, y: number): void {
     const a = Math.round(x0), b = Math.round(x1);
     if (b > a) this.fill(a, y, b - a, 1);
