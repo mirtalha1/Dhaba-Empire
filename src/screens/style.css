@@ -25,6 +25,7 @@ button:disabled { opacity: .35; cursor: default; }
 @keyframes rise { to { transform: translate(-50%, -260%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .coin { animation-duration: 1s; animation-name: fade; } @keyframes fade { to { opacity: 0; } } }
 
+#closer { position: absolute; top: 8px; right: 8px; min-height: 40px; padding: 0 12px; background: var(--card); font-weight: 600; font-size: 15px; box-shadow: 0 3px 0 #1c122655; }
 #panel { padding: 10px 12px 12px; display: grid; gap: 8px; overflow-y: auto; }
 .soft { color: var(--soft); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

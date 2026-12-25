@@ -1,5 +1,6 @@
-// Sky, fields, yard and road of a clear morning outside a small town.
+// Sky, sun, fields, yard and road outside a small town. The sun is its own picture, so it can climb.
 import { R, mix, oval, type Ctx } from './draw.ts';
+import type { Weather } from '../../rules/weather.ts';
 import type { Layout } from '../layout.ts';
 
 function tree(c: Ctx, x: number, y: number): void {
@@ -12,20 +13,32 @@ function tree(c: Ctx, x: number, y: number): void {
   for (let i = 0; i < 22; i++) R(c, x - 14 + ((i * 11) % 29), y - 41 + ((i * 7) % 22), 2, 1, '#57a058');
 }
 
-export function paintGround(c: Ctx, l: Layout): void {
-  const { w, h, horizon: hz, yard, road } = l;
-  const top = '#5aa9e6', low = '#ffe3b8';
+const SKY: Record<Weather, readonly [string, string]> = { clear: ['#5aa9e6', '#ffe3b8'], fog: ['#a9bccb', '#e8e3d8'], rain: ['#54627a', '#aab3bd'] };
+
+export function paintSky(c: Ctx, l: Layout, weather: Weather): void {
+  const { w, horizon: hz } = l;
+  const [top, low] = SKY[weather];
   const bands = 14, bh = hz / bands;
   for (let i = 0; i < bands; i++) {
     const y = Math.round(i * bh), col = mix(top, low, (i / (bands - 1)) ** 1.15);
     R(c, 0, y, w, Math.round((i + 1) * bh) - y + 1, col);
     if (i) for (let j = 1; j < 4; j++) for (let x = (j * 2 + i) % (j + 1); x < w; x += j + 1) R(c, x, y - j, 1, 1, col);
   }
-  const sx = w * 0.14, sy = hz * 0.55;
-  oval(c, sx, sy, 15, 15, mix(low, '#fff2b0', 0.22));
-  oval(c, sx, sy, 11, 11, mix(low, '#fff2b0', 0.5));
-  oval(c, sx, sy, 8, 8, '#ffe680');
-  oval(c, sx - 1, sy - 1, 5, 5, '#fffbe0');
+  if (weather === 'rain') for (let i = 0; i < w / 34; i++) { const x = (i * 71 + 13) % w, y = 8 + ((i * 29) % Math.max(1, hz - 60)); oval(c, x, y, 17, 6, '#6b7789'); oval(c, x + 9, y - 3, 10, 5, '#7b8698'); }
+}
+
+export const SUN = 32;
+export function paintSun(c: Ctx): void {
+  const m = SUN / 2, low = '#ffe3b8';
+  oval(c, m, m, 15, 15, mix(low, '#fff2b0', 0.22));
+  oval(c, m, m, 11, 11, mix(low, '#fff2b0', 0.5));
+  oval(c, m, m, 8, 8, '#ffe680');
+  oval(c, m - 1, m - 1, 5, 5, '#fffbe0');
+}
+
+export function paintLand(c: Ctx, l: Layout, weather: Weather): void {
+  const { w, h, horizon: hz, yard, road } = l;
+  const low = SKY[weather][1];
   // far hills, then nearer ones, then the tree line
   for (let x = 0; x < w; x++) { const k = 13 + Math.sin(x * 0.031 + 1) * 6 + Math.sin(x * 0.09) * 2.5; R(c, x, hz - k, 1, k, mix('#7f8fc0', low, 0.55)); }
   for (let x = 0; x < w; x++) { const k = 7 + Math.sin(x * 0.055 + 2) * 3 + Math.sin(x * 0.17) * 1.4; R(c, x, hz - k, 1, k, mix('#6b86a8', low, 0.4)); }
@@ -54,6 +67,7 @@ export function paintGround(c: Ctx, l: Layout): void {
   }
   tree(c, 11, yard + 2);
   tree(c, w - 12, yard + 3);
+  if (weather === 'rain') for (let i = 0; i < 7; i++) { const x = (i * 83 + 31) % w, y = yard + 8 + ((i * 17) % Math.max(1, yh - 11)); oval(c, x, y, 7 + (i % 4), 2, '#8a8fa0'); R(c, x - 3, y - 1, 5, 1, '#c3cbd8'); }
   // milestone on the verge
   const mx = w - 16, my = road - 1;
   R(c, mx, my - 10, 9, 10, '#fbf4e4'); R(c, mx + 1, my - 12, 7, 2, '#ffc21a'); R(c, mx, my - 10, 9, 2, '#ffc21a'); R(c, mx + 2, my - 6, 5, 1, '#2a1430'); R(c, mx + 3, my - 4, 3, 1, '#2a1430');

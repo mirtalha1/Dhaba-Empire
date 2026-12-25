@@ -36,6 +36,9 @@ export const MORNING = {
   women: 0.3,
 } as const;
 
+/** How many of the usual passers-by come in each weather. Cold brings people to the kettle, rain keeps them moving. */
+export const WEATHER_PEOPLE = { clear: 1, fog: 1.15, rain: 0.7 } as const;
+
 export const MOOD = {
   /** What makes a buyer happy: the cup, what it cost them, and how long they stood in line. */
   cup: 0.6,

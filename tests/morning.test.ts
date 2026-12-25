@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { MORNING, NAME, PRICE } from '../src/content/economy.ts';
 import { cupCost, tasteOf, worstPart } from '../src/rules/cup.ts';
 import { advance, openMorning, type Morning, type Settings } from '../src/rules/morning.ts';
+import { weatherFor } from '../src/rules/weather.ts';
 import { play } from '../tools/players.ts';
 
 const good: Settings = { recipe: [3, 4, 3], price: PRICE.start };
@@ -114,4 +115,13 @@ test('a new stall starts at no stars and good mornings lift it, slowly', () => {
 
 test('a name grows slowly: one morning adds at most a tenth of a star', () => {
   assert.ok(play({ recipe: [3, 4, 3], price: PRICE.min }).stars <= NAME.start + NAME.mostPerMorning + 1e-9);
+});
+
+test('weather is picked once per day, and it changes who comes', () => {
+  assert.equal(weatherFor(1, 5), 'clear');
+  assert.equal(weatherFor(2, 5), 'fog');
+  assert.equal(weatherFor(9, 5), weatherFor(9, 5));
+  const many = (weather: 'clear' | 'fog' | 'rain') => openMorning(8, 1, good, [], weather).due.length;
+  assert.ok(many('fog') > many('clear'));
+  assert.ok(many('rain') < many('clear'));
 });

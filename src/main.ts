@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { NAME, PRICE, START_CASH } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
+import { weatherFor } from './rules/weather.ts';
 import { advance, openMorning, type Happening, type Morning, type Settings } from './rules/morning.ts';
 import { panelHtml, updateLive, type Phase, type View } from './screens/panel.ts';
 import { SMALLEST } from './views/layout.ts';
@@ -12,6 +13,8 @@ const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over');
 
 // What the player has. It is not saved yet: saving arrives with the first week (step 3).
 const stall = { cash: START_CASH, stars: NAME.start as number, day: 1, heard: [] as string[] };
+const seed = Math.floor(Math.random() * 1e9);
+const today = () => weatherFor(stall.day, seed);
 const settings: Settings = { recipe: [3, 3, 3], price: PRICE.start };
 let phase: Phase = 'before';
 let morning: Morning | null = null;
@@ -50,7 +53,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ phase, day: stall.day, settings, morning, starsBefore, changing });
+const view = (): View => ({ phase, day: stall.day, weather: today(), settings, morning, starsBefore, changing });
 const made = (m: Morning) => m.tally.took + m.tally.tips - m.tally.cost;
 
 function hud(): void {
@@ -89,7 +92,7 @@ panel.addEventListener('click', (e) => {
     if ((act === 'open' || act === 'next') && performance.now() - changedAt < 600) return;
     if (act === 'open') {
       starsBefore = stall.stars;
-      morning = openMorning(Math.floor(Math.random() * 1e9), stall.stars, settings, stall.heard);
+      morning = openMorning(Math.floor(Math.random() * 1e9), stall.stars, settings, stall.heard, today());
       street.morning = morning;
       phase = 'open';
       changing = false;
@@ -104,10 +107,19 @@ panel.addEventListener('click', (e) => {
       over.replaceChildren();
       bubbles.clear();
       phase = 'before';
+      street.setWeather(today());
     }
     changedAt = performance.now();
   }
   render();
+});
+
+// ---- near or far
+$('closer').addEventListener('click', () => {
+  const button = $('closer'), closer = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(closer));
+  button.textContent = closer ? 'Step back' : 'Look closer';
+  street.setCloser(closer);
 });
 
 // ---- words above heads and money going up
@@ -178,4 +190,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { skip: (s: number) => tick(s), state: () => ({ phase, stall: { ...stall }, morning }) };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { skip: (s: number) => tick(s), state: () => ({ phase, stall: { ...stall }, morning }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { stall.day = d; street.setWeather(weather); } };

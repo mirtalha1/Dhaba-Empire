@@ -45,6 +45,19 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(7000);
   await shot('3-busy');
   await fits('busy');
+  await page.click('#closer');
+  await page.waitForTimeout(600);
+  await shot('3b-closer');
+  await fits('closer');
+  for (const weather of ['fog', 'rain']) {
+    await page.evaluate((w) => window.chaiCheck.day(3, w), weather);
+    await page.waitForTimeout(2500);
+    await shot(`3c-closer-${weather}`);
+  }
+  await page.click('#closer');
+  await page.waitForTimeout(2500);
+  await shot('3d-rain');
+  await page.evaluate(() => window.chaiCheck.day(1, 'clear'));
   await page.click('[data-do="change"]');
   await page.click('[data-step="1:-1"]');
   await page.click('[data-step="1:-1"]');

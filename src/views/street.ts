@@ -2,11 +2,12 @@
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import type { Customer, Morning } from '../rules/morning.ts';
+import type { Weather } from '../rules/weather.ts';
 import { layout, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet } from './paint/draw.ts';
-import { paintGround } from './paint/ground.ts';
+import { SUN, paintLand, paintSky, paintSun } from './paint/ground.ts';
 import { KEEPER, SPRITE, lookFor, paintFlask, paintPerson, type Look, type Pose } from './paint/people.ts';
-import { paintStall } from './paint/stall.ts';
+import { paintStall, paintUmbrella } from './paint/stall.ts';
 import { RIDES, paintRide, type Ride } from './paint/vehicles.ts';
 
 interface Actor {
@@ -35,6 +36,12 @@ export class Street extends Phaser.Scene {
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
   private nextRide = { far: 2, near: 5 };
+  private weather: Weather = 'clear';
+  private sun: Phaser.GameObjects.Image | null = null;
+  private tint!: Phaser.GameObjects.Graphics;
+  private closer = false;
+  /** The top left of what is on screen, and how many times it is enlarged. */
+  private view = { x: 0, y: 0, zoom: 1 };
   private clock = 0;
   private ready = false;
 
@@ -53,14 +60,38 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.rebuild();
   }
 
+  setWeather(weather: Weather): void {
+    if (weather === this.weather) return;
+    this.weather = weather;
+    if (this.ready) this.rebuild();
+  }
+
+  /** The close view is this same street seen from nearer, so the two can never disagree. */
+  setCloser(closer: boolean): void {
+    this.closer = closer;
+    if (this.ready) this.aim();
+  }
+
+  private aim(): void {
+    const l = this.place, camera = this.cameras.main, zoom = this.closer ? 2 : 1;
+    const vw = l.w / zoom, vh = l.h / zoom, b = l.stall.base;
+    const within = (v: number, most: number) => Math.round(Math.min(most, Math.max(0, v)));
+    // the stall and both ends of its crowd, down into the road, without cutting off the maker's head
+    const x = this.closer ? within(l.stall.x + 28 - vw / 2, l.w - vw) : 0;
+    const y = this.closer ? within(Math.min(b + 56 - vh, b - 46), l.h - vh) : 0;
+    this.view = { x, y, zoom };
+    camera.setZoom(zoom);
+    camera.centerOn(x + vw / 2, y + vh / 2);
+  }
+
   private texture(key: string, paint: () => HTMLCanvasElement): string {
     if (!this.textures.exists(key)) this.textures.addCanvas(key, paint());
     return key;
   }
 
-  private layer(name: string, depth: number, paint: (c: CanvasRenderingContext2D, l: Layout) => void): void {
-    const key = `${name}-${this.place.w}x${this.place.h}`;
-    this.texture(key, () => { const c = sheet(this.place.w, this.place.h); paint(c.getContext('2d')!, this.place); return c; });
+  private layer(name: string, depth: number, paint: (c: CanvasRenderingContext2D, l: Layout, weather: Weather) => void): void {
+    const key = `${name}-${this.weather}-${this.place.w}x${this.place.h}`;
+    this.texture(key, () => { const c = sheet(this.place.w, this.place.h); paint(c.getContext('2d')!, this.place, this.weather); return c; });
     this.fixed.push(this.add.image(0, 0, key).setOrigin(0).setDepth(depth));
   }
 
@@ -76,13 +107,41 @@ export class Street extends Phaser.Scene {
     this.keeper?.sprite.destroy();
     this.keeper?.shadow.destroy();
 
-    this.layer('ground', 0, paintGround);
+    this.layer('sky', 0, paintSky);
+    this.sun?.destroy();
+    this.sun = null;
+    if (this.weather === 'clear') this.sun = this.add.image(0, 0, this.texture('sun', () => { const c = sheet(SUN, SUN); paintSun(c.getContext('2d')!); return c; })).setDepth(1);
+    this.layer('land', 2, paintLand);
     // the stall sorts by the line it stands on, so people in front of it are drawn over it
     this.layer('stall', l.stall.base + 2, paintStall);
+    if (this.weather === 'rain') this.layer('umbrella', l.stall.base + 4, paintUmbrella);
     this.keeper = this.actor('keeper', KEEPER, l.keeper);
     this.keeper.shadow.setVisible(false);
     this.keeper.sprite.setDepth(l.stall.base - 5);
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
+    this.tint?.destroy();
+    this.tint = this.add.graphics().setDepth(10000);
+    this.aim();
+  }
+
+  /** Dawn to noon, fog that lifts a little, rain that does not: drawn over everything, so it is the same from near and far. */
+  private sky(): void {
+    const l = this.place, k = this.morning ? Math.min(1, this.morning.time / MORNING.seconds) : 0;
+    const dawn = Math.max(0, 1 - k / 0.35);
+    this.sun?.setPosition(Math.round(l.w * 0.14), Math.round(l.horizon * (0.82 - 0.45 * k)));
+    const g = this.tint.clear();
+    g.fillStyle(0x241a4a, 0.2 * dawn).fillRect(0, 0, l.w, l.h);
+    g.fillStyle(0xff8a3a, 0.14 * dawn).fillRect(0, 0, l.w, l.h);
+    if (this.weather === 'fog') {
+      g.fillStyle(0xf1f0ea, 0.24 - 0.16 * k).fillRect(0, 0, l.w, l.h);
+      // thickest far off
+      for (let i = 0; i < 5; i++) g.fillStyle(0xf1f0ea, 0.12 * (1 - 0.6 * k)).fillRect(0, l.horizon - 34 + i * 4, l.w, 40 - i * 8);
+    }
+    if (this.weather === 'rain') {
+      g.fillStyle(0x1a2540, 0.2).fillRect(0, 0, l.w, l.h);
+      g.fillStyle(0xcfe0f5, 0.55);
+      for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect((i * 37 + Math.floor(this.clock * 30)) % l.w, (i * 53 + i * i + Math.floor(this.clock * 190)) % l.h, 1, 4);
+    }
   }
 
   private actor(name: string, look: Look, at: Spot): Actor {
@@ -184,7 +243,8 @@ export class Street extends Phaser.Scene {
     }
     this.vehicles = this.vehicles.filter((v) => {
       v.x += v.dir * RIDES[v.ride].speed * dt;
-      v.sprite.setX(Math.round(v.x));
+      // seen from the stall's side, what passes on the road must not hide the people at the table
+      v.sprite.setX(Math.round(v.x)).setAlpha(this.closer ? 0.3 : 1);
       const gone = v.dir > 0 ? v.x > l.w + 4 : v.x < -RIDES[v.ride].w - 4;
       if (gone) v.sprite.destroy();
       return !gone;
@@ -196,6 +256,7 @@ export class Street extends Phaser.Scene {
     this.clock += dt;
     const l = this.place;
     this.traffic(dt);
+    this.sky();
     const people = this.morning?.customers ?? [];
     for (const c of people) {
       let a = this.actors.get(c.id);
@@ -225,6 +286,9 @@ export class Street extends Phaser.Scene {
   /** Where a customer's head is, for the words above it. */
   headOf(id: number): Spot | null {
     const a = this.actors.get(id);
-    return a ? { x: a.x, y: a.y - 27 } : null;
+    if (!a) return null;
+    const x = (a.x - this.view.x) * this.view.zoom, y = (a.y - 27 - this.view.y) * this.view.zoom;
+    // nobody out of the picture gets words above them
+    return x < 0 || x > this.place.w ? null : { x, y };
   }
 }

@@ -2,16 +2,24 @@
 import { MORNING, PRICE } from '../content/economy.ts';
 import { cupCost } from '../rules/cup.ts';
 import { advice, type Morning, type Settings } from '../rules/morning.ts';
+import type { Weather } from '../rules/weather.ts';
 
 export type Phase = 'before' | 'open' | 'done';
 export interface View {
   phase: Phase;
   day: number;
+  weather: Weather;
   settings: Settings;
   morning: Morning | null;
   starsBefore: number;
   changing: boolean;
 }
+
+const TODAY: Record<Weather, readonly [string, string]> = {
+  clear: ['Clear', 'A cold, clear morning on the GT Road. Make the cup, name your price, and listen to what people say.'],
+  fog: ['Fog', 'Thick fog and a sharp cold. More people than usual want something hot.'],
+  rain: ['Rain', 'Rain, and no roof yet. Fewer people will stop today.'],
+};
 
 const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
 const NAMES = [['milk', 'Doodh (milk)'], ['patti', 'Patti (tea)'], ['sugar', 'Cheeni (sugar)']] as const;
@@ -35,8 +43,9 @@ const clock = (t: number): string => {
 
 export function panelHtml(v: View): string {
   if (v.phase === 'before') {
-    return `<h2>Morning ${v.day}</h2>
-      <p class="soft intro">A cold, clear morning on the GT Road. Make the cup, name your price, and listen to what people say.</p>
+    const [name, about] = TODAY[v.weather];
+    return `<h2>Morning ${v.day} · ${name}</h2>
+      <p class="soft intro">${about}</p>
       ${steppers(v.settings)}
       <button class="go" data-do="open">Open the stall</button>`;
   }

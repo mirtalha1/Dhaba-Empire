@@ -26,3 +26,9 @@ export const DEAR_LINES = ['{p} rupay? Rehne do.', 'Itna mehnga? Na bhai.', 'Tho
 /** Said by someone who would have bought a good cup at this price. */
 export const POOR_CUP_LINES = ['Suna hai chai mein dam nahi.', 'Is se achi ghar pe bana lun.', 'Chai theek karo, phir aate hain.', 'Log kehte hain maza nahi.', 'Rang dekh ke mann nahi kiya.', 'Peene walay khush nahi lagte.', 'Aaj rehne hi do.', 'Aage walay dhabay pe dekhte hain.'] as const;
 export const WAIT_LINES = ['Bohat der lagti hai.', 'Phir {aaun ga|aaun gi}.', 'Itni lambi line!', 'Bus nikal jaaye gi.', 'Ek hi ketli hai kya?', 'Der ho rahi hai.', 'Kal jaldi {aaun ga|aaun gi}.', 'Chai bante bante shaam ho jaaye gi.'] as const;
+
+/** Said only on a day with that weather. */
+export const WEATHER_LINES = {
+  fog: ['Thand mein chai, wah!', 'Haath to garam hue.', 'Dhund mein kuch nazar nahi aata.', 'Is sardi mein yahi dawa hai.', '{Kaanp raha tha|Kaanp rahi thi}, ab theek hai.', 'Kya dhund hai aaj!', 'Thand haddiyon tak hai.', 'Bhaap dekh ke ruk {gaya|gayi}.'],
+  rain: ['Baarish mein chai ka maza!', '{Bheeg gaya|Bheeg gayi}, chai do.', 'Chhat daal lo, ustaad!', 'Paani chai mein ja raha hai!', 'Har taraf keechar hai.', 'Kya jhari lagi hai!', 'Chhatri bhool {gaya|gayi} aaj.', 'Pakoray hote to maza aata.'],
+} as const;

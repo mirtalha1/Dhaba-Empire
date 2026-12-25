@@ -41,7 +41,7 @@ export function layout(w: number, h: number): Layout {
     yard: road - 34,
     road,
     stall: { x, width, base },
-    keeper: { x: x + 29, y: base - 4 },
+    keeper: { x: x + 37, y: base - 4 },
     counter: { x: x + 4, y: base + 8 },
     standing: [{ x: x + 6, y: base + 20 }, { x: x - 14, y: base + 22 }, { x: x + 24, y: base + 23 }, { x: x - 32, y: base + 20 }],
     queue: [0, 1, 2, 3].map((i) => ({ x: x - 8 - i * 11, y: base + 9 + (i % 2) * 3 })),

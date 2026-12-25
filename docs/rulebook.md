@@ -4,7 +4,7 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 
 | Mistake | Rule | How it is checked |
 |---|---|---|
-| Street and close-up disagree | Both draw from `src/views/layout.ts`. Nothing is placed by hand in one view | Step 2: side by side pictures from tools/look.mjs |
+| Street and close-up disagree | The close view is the same scene seen from nearer. Never draw a second copy of the stall | tools/look.mjs takes both, in clear, fog and rain |
 | Things appear with no reason | Every new thing: who brings it, cost, why now, can it be tapped, what it does | By hand before publishing |
 | Words or numbers promise what the game doesn't do | Numbers on screen come from src/rules. Each line of text is read against the rules | tests/, then by hand |
 | Too much on screen | While open the picture gets the screen. No new tabs or cards for new things | tools/look.mjs at 320, 390 and 1366 wide |

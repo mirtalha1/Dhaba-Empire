@@ -1,8 +1,9 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
-import { MOOD, MORNING, ROAD_LIKES } from '../content/economy.ts';
-import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, WAIT_LINES } from '../content/lines.ts';
+import { MOOD, MORNING, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { cupCost, fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { makeRng } from './rng.ts';
+import type { Weather } from './weather.ts';
 
 export type Stage = 'coming' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
 /** 'apart' is the women's end of the counter. Nobody else is ever given it, and women are given nothing else. */
@@ -48,6 +49,7 @@ export interface Morning {
   seed: number;
   time: number;
   stars: number;
+  weather: Weather;
   done: boolean;
   settings: Settings;
   customers: Customer[];
@@ -68,8 +70,8 @@ export type Happening =
 
 const STEP = 0.1;
 
-function arrivals(random: () => number, stars: number): number[] {
-  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16));
+function arrivals(random: () => number, stars: number, weather: Weather): number[] {
+  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * WEATHER_PEOPLE[weather]);
   const total = MORNING.rush.reduce((a, b) => a + b, 0);
   const slice = MORNING.seconds / MORNING.rush.length;
   // nobody sets out so late that the stall has shut before they get there
@@ -87,17 +89,18 @@ function arrivals(random: () => number, stars: number): number[] {
   return times;
 }
 
-export function openMorning(seed: number, stars: number, settings: Settings, heard: readonly string[] = []): Morning {
+export function openMorning(seed: number, stars: number, settings: Settings, heard: readonly string[] = [], weather: Weather = 'clear'): Morning {
   const random = makeRng(seed);
   return {
     seed,
     time: 0,
     stars,
+    weather,
     done: false,
     settings: structuredClone(settings),
     customers: [],
     tally: { sold: 0, took: 0, tips: 0, cost: 0, tooDear: 0, poorCup: 0, gaveUp: 0, grumbles: [[0, 0], [0, 0], [0, 0]], happiness: 0 },
-    due: arrivals(random, stars),
+    due: arrivals(random, stars, weather),
     nextId: 1,
     heard: [...heard],
     pouringId: null,
@@ -135,6 +138,9 @@ function leave(c: Customer): void {
   move(c, 'leaving');
 }
 
+/** Small talk, which half the time is about the weather when there is some. */
+const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.weather !== 'clear' && m.random() < 0.5 ? WEATHER_LINES[m.weather] : usual);
+
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
   const { recipe, price } = m.settings;
@@ -156,9 +162,9 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
     say(m, c, CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1], out);
   } else if (c.woman) {
-    if (m.random() < MOOD.praise) say(m, c, PARCEL_LINES, out);
+    if (m.random() < MOOD.praise) say(m, c, talk(m, PARCEL_LINES), out);
   } else if (!wrong && m.random() < MOOD.praise) say(m, c, HAPPY_LINES, out);
-  else if (m.random() < MOOD.remark) say(m, c, FINE_LINES, out);
+  else if (m.random() < MOOD.remark) say(m, c, talk(m, FINE_LINES), out);
 }
 
 function stepOne(m: Morning, out: Happening[]): void {
