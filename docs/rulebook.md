@@ -1,0 +1,20 @@
+# Rulebook: mistakes already made, and the check for each
+
+Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmPnpAF9KMnJNmg (25 Dec 2026). The five reviews as one list: https://claude.ai/artifact/L9TArUNC6dVzEret5uHDRx.
+
+| Mistake | Rule | How it is checked |
+|---|---|---|
+| Street and close-up disagree | Both draw from `src/views/layout.ts`. Nothing is placed by hand in one view | Step 2: side by side pictures from tools/look.mjs |
+| Things appear with no reason | Every new thing: who brings it, cost, why now, can it be tapped, what it does | By hand before publishing |
+| Words or numbers promise what the game doesn't do | Numbers on screen come from src/rules. Each line of text is read against the rules | tests/, then by hand |
+| Too much on screen | While open the picture gets the screen. No new tabs or cards for new things | tools/look.mjs at 320, 390 and 1366 wide |
+| Against common sense | Keep left (lane by the dhaba runs rightward). Nobody walks in a lane. Film what moves | tools/look.mjs frames |
+| Pace wrong | A day is at least 5 minutes, at most about 30. Stars move slowly at first | tools/players.ts, tests/ |
+| Money breaks | Nobody can get stuck at Rs 0. Playing always beats leaving. Always something to save for | tools/players.ts, tests/ |
+| A change or tap does the wrong thing | A change counts from the next cup. Guard double taps. Try by tapping, not by calling functions | tools/look.mjs taps |
+| Story in the wrong order | One calendar. At most one new thing a day. Nothing passes while away | Step 6 tests |
+| Lines from the wrong person, hour, weather | Each line says who may speak it and when | tests/ (from step 4) |
+| Progress lost | Versioned save, never overwrite newer, erasing asks twice | tests/ (from step 3) |
+| Crowd bigger than the sales | Only customers from src/rules are drawn at the stall | By construction |
+
+How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).

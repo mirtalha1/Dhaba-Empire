@@ -1,0 +1,242 @@
+// One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
+import { MOOD, MORNING, ROAD_LIKES } from '../content/economy.ts';
+import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, POOR_CUP_LINES, WAIT_LINES } from '../content/lines.ts';
+import { cupCost, fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
+import { makeRng } from './rng.ts';
+
+export type Stage = 'coming' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
+export type Place = { kind: 'bench' | 'stand' | 'queue'; index: number };
+
+export interface Customer {
+  id: number;
+  /** Which way they came and will go: -1 from the left, 1 from the right. */
+  side: -1 | 1;
+  look: number;
+  stage: Stage;
+  /** Seconds since this stage began. */
+  t: number;
+  place: Place | null;
+  /** How long they have been in line. */
+  queued: number;
+  served: boolean;
+  says: { text: string; until: number } | null;
+}
+
+export interface Settings {
+  recipe: Recipe;
+  price: number;
+}
+
+export interface Tally {
+  sold: number;
+  took: number;
+  tips: number;
+  cost: number;
+  tooDear: number;
+  /** Would have bought a good cup at this price. */
+  poorCup: number;
+  gaveUp: number;
+  /** What buyers complained of: [too little, too much] for milk, patti and sugar. */
+  grumbles: number[][];
+  happiness: number;
+}
+
+export interface Morning {
+  seed: number;
+  time: number;
+  stars: number;
+  done: boolean;
+  settings: Settings;
+  customers: Customer[];
+  tally: Tally;
+  /** Arrival times still to come, in seconds. */
+  due: number[];
+  nextId: number;
+  pouringId: number | null;
+  random: () => number;
+}
+
+export type Happening =
+  | { type: 'paid'; id: number; rupees: number; tip: number }
+  | { type: 'said'; id: number }
+  | { type: 'finished' };
+
+const STEP = 0.1;
+
+function arrivals(random: () => number, stars: number): number[] {
+  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16));
+  const total = MORNING.rush.reduce((a, b) => a + b, 0);
+  const slice = MORNING.seconds / MORNING.rush.length;
+  // nobody sets out so late that the stall has shut before they get there
+  const last = MORNING.seconds - MORNING.walkIn - MORNING.think - MORNING.pour;
+  const times: number[] = [];
+  for (let i = 0; i < many; i++) {
+    let pick = random() * total;
+    let k = 0;
+    while (pick > MORNING.rush[k]) pick -= MORNING.rush[k++];
+    times.push(Math.min(last, (k + random()) * slice));
+  }
+  times.sort((a, b) => a - b);
+  // somebody is already on the way as the shutters go up
+  times[0] = 0.5;
+  return times;
+}
+
+export function openMorning(seed: number, stars: number, settings: Settings): Morning {
+  const random = makeRng(seed);
+  return {
+    seed,
+    time: 0,
+    stars,
+    done: false,
+    settings: structuredClone(settings),
+    customers: [],
+    tally: { sold: 0, took: 0, tips: 0, cost: 0, tooDear: 0, poorCup: 0, gaveUp: 0, grumbles: [[0, 0], [0, 0], [0, 0]], happiness: 0 },
+    due: arrivals(random, stars),
+    nextId: 1,
+    pouringId: null,
+    random,
+  };
+}
+
+const pick = <T>(random: () => number, list: readonly T[]): T => list[Math.floor(random() * list.length)];
+
+function freePlace(m: Morning, kind: Place['kind'], places: number): Place | null {
+  for (let index = 0; index < places; index++) {
+    if (!m.customers.some((c) => c.place?.kind === kind && c.place.index === index && c.stage !== 'leaving' && c.stage !== 'gone')) {
+      return { kind, index };
+    }
+  }
+  return null;
+}
+
+function move(c: Customer, stage: Stage): void {
+  c.stage = stage;
+  c.t = 0;
+}
+
+function say(m: Morning, c: Customer, text: string, out: Happening[]): void {
+  c.says = { text, until: m.time + 3.5 };
+  out.push({ type: 'said', id: c.id });
+}
+
+function leave(c: Customer): void {
+  move(c, 'leaving');
+}
+
+/** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
+function serve(m: Morning, c: Customer, out: Happening[]): void {
+  const { recipe, price } = m.settings;
+  const fair = fairPrice(recipe, m.stars);
+  const wrong = worstPart(recipe);
+  const off = wrong ? Math.abs(recipe[wrong.part] - ROAD_LIKES[wrong.part]) : 0;
+  const tip = !wrong && m.random() < MOOD.tipChance ? MOOD.tip : 0;
+  m.tally.tips += tip;
+  m.tally.sold++;
+  m.tally.took += price;
+  m.tally.cost += cupCost(recipe);
+  // a cup near what they like, at a price that feels fair, is what builds a name
+  const taste = tasteOf(recipe);
+  const waited = Math.max(0, 1 - c.queued / (MORNING.patience * 1.5));
+  m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
+  c.served = true;
+  out.push({ type: 'paid', id: c.id, rupees: price, tip });
+  if (wrong && m.random() < MOOD.grumble + off * MOOD.grumblePerStep) {
+    m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
+    say(m, c, pick(m.random, CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1]), out);
+  } else if (!wrong && m.random() < MOOD.praise) say(m, c, pick(m.random, HAPPY_LINES), out);
+  else if (m.random() < MOOD.remark) say(m, c, pick(m.random, FINE_LINES), out);
+}
+
+function stepOne(m: Morning, out: Happening[]): void {
+  m.time += STEP;
+  while (m.due.length && m.due[0] <= m.time) {
+    m.due.shift();
+    m.customers.push({ id: m.nextId++, side: m.random() < 0.55 ? -1 : 1, look: Math.floor(m.random() * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null });
+  }
+  for (const c of m.customers) {
+    c.t += STEP;
+    if (c.says && m.time >= c.says.until) c.says = null;
+    if (c.stage === 'coming' && c.t >= MORNING.walkIn) move(c, 'thinking');
+    else if (c.stage === 'thinking' && c.t >= MORNING.think) {
+      const { recipe, price } = m.settings;
+      const roll = m.random();
+      if (roll >= willing(price, fairPrice(recipe, m.stars))) {
+        // with the same dice: would a good cup at this price have done it? Then it was the cup, not the price
+        if (roll < willing(price, fairPrice([...ROAD_LIKES], m.stars))) {
+          m.tally.poorCup++;
+          say(m, c, pick(m.random, POOR_CUP_LINES), out);
+        } else {
+          m.tally.tooDear++;
+          say(m, c, pick(m.random, DEAR_LINES).replace('{p}', String(price)), out);
+        }
+        leave(c);
+        continue;
+      }
+      const spot = freePlace(m, 'queue', MORNING.queuePlaces);
+      if (!spot) {
+        m.tally.gaveUp++;
+        say(m, c, pick(m.random, WAIT_LINES), out);
+        leave(c);
+        continue;
+      }
+      c.place = spot;
+      move(c, 'waiting');
+    } else if (c.stage === 'waiting') {
+      c.queued += STEP;
+      if (c.queued > MORNING.patience) {
+        m.tally.gaveUp++;
+        say(m, c, pick(m.random, WAIT_LINES), out);
+        leave(c);
+      }
+    } else if (c.stage === 'pouring' && c.t >= MORNING.pour) {
+      serve(m, c, out);
+      m.pouringId = null;
+      move(c, 'drinking');
+    } else if (c.stage === 'drinking' && c.t >= MORNING.drink) leave(c);
+    else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');
+  }
+  // the kettle takes whoever has waited longest, once there is somewhere for them to drink it
+  if (m.pouringId === null) {
+    const next = m.customers.filter((c) => c.stage === 'waiting').sort((a, b) => b.queued - a.queued)[0];
+    const spot = next && (freePlace(m, 'bench', MORNING.benchSeats) ?? freePlace(m, 'stand', MORNING.standingPlaces));
+    if (next && spot) {
+      next.place = spot;
+      m.pouringId = next.id;
+      move(next, 'pouring');
+    }
+  }
+  m.customers = m.customers.filter((c) => c.stage !== 'gone');
+  if (m.time >= MORNING.seconds && !m.due.length && !m.customers.length) {
+    m.done = true;
+    m.stars = m.tally.sold + m.tally.tooDear + m.tally.poorCup ? starsAfter(m.stars, m.tally.happiness / (m.tally.sold + (m.tally.gaveUp + m.tally.tooDear + m.tally.poorCup) * MOOD.turnedAway)) : m.stars;
+    out.push({ type: 'finished' });
+  }
+}
+
+/** Moves the morning on by this many seconds and says what happened. */
+export function advance(m: Morning, seconds: number): Happening[] {
+  const out: Happening[] = [];
+  for (let left = Math.round(seconds / STEP); left > 0 && !m.done; left--) stepOne(m, out);
+  return out;
+}
+
+/** What the morning's buyers would most like changed, if enough of them said so. */
+export function advice(t: Tally): string {
+  let most = 0;
+  let text = '';
+  const names = ['doodh (milk)', 'patti (tea leaves)', 'cheeni (sugar)'];
+  t.grumbles.forEach((pair, part) =>
+    pair.forEach((n, way) => {
+      if (n > most) {
+        most = n;
+        text = `${n} said it wanted ${way === 0 ? 'more' : 'less'} ${names[part]}.`;
+      }
+    }),
+  );
+  if (t.poorCup > most && t.poorCup >= 6) return `${t.poorCup} went elsewhere for a better cup.`;
+  if (t.tooDear > most && t.tooDear >= 6) return `${t.tooDear} walked away at your price.`;
+  if (most >= 3) return text;
+  if (t.gaveUp >= 6) return `${t.gaveUp} left because the line was slow.`;
+  return t.sold ? 'Nobody had much to complain about.' : 'Nobody bought a cup.';
+}
