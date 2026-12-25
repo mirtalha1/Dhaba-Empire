@@ -89,12 +89,16 @@ export function edged(onto: Ctx, d: number, paint: (p: Pen) => void, ox = 0, oy 
   const { width, height } = onto.canvas;
   if (!spare || spare[0].width < width || spare[0].height < height) spare = [sheet(width, height), sheet(width, height)];
   const [a, rim] = spare, ac = a.getContext('2d')!, r = rim.getContext('2d')!;
+  // a sheet that holds only part of the picture is moved under the pen
+  const { e: tx, f: ty } = onto.getTransform();
+  ac.setTransform(1, 0, 0, 1, 0, 0);
   ac.clearRect(0, 0, a.width, a.height);
+  ac.setTransform(1, 0, 0, 1, tx, ty);
   const pen = new Pen(ac, d, ox, oy);
   paint(pen);
   const k = Math.max(1, Math.round(d / 4));
   // only the part that was painted on is rimmed and copied
-  const x = Math.max(0, pen.box[0] - k), y = Math.max(0, pen.box[1] - k), w = Math.min(width, pen.box[2] + k) - x, h = Math.min(height, pen.box[3] + k) - y;
+  const x = Math.max(0, pen.box[0] + tx - k), y = Math.max(0, pen.box[1] + ty - k), w = Math.min(width, pen.box[2] + tx + k) - x, h = Math.min(height, pen.box[3] + ty + k) - y;
   if (w <= 0 || h <= 0) return;
   r.globalCompositeOperation = 'source-over';
   r.clearRect(x, y, w, h);
@@ -109,5 +113,8 @@ export function edged(onto: Ctx, d: number, paint: (p: Pen) => void, ox = 0, oy 
   r.globalCompositeOperation = 'source-over';
   r.drawImage(a, x, y, w, h, x, y, w, h);
   r.restore();
+  onto.save();
+  onto.setTransform(1, 0, 0, 1, 0, 0);
   onto.drawImage(rim, x, y, w, h, x, y, w, h);
+  onto.restore();
 }

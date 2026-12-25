@@ -13,6 +13,8 @@ export interface Layout {
   road: number;
   stall: { x: number; width: number; base: number };
   keeper: Spot;
+  /** The milestone at the road's edge: its left foot. People walking behind it are drawn behind it. */
+  stone: Spot;
   /** Where someone stands to take what is handed to them, at each end of the table. */
   ends: Record<'left' | 'right', Spot>;
   /** Where people stand to drink, and where they wait their turn: the lists the rules choose from, put on the street. */
@@ -29,11 +31,13 @@ export interface Layout {
 export const SMALLEST = { w: 160, h: 130 } as const;
 
 /**
- * How many screen pixels across one drawn pixel is. It is the same from near and far, so the pixel art is seen as
- * pixels in both: coming closer makes a thing bigger, and so gives it more of them.
+ * How many screen pixels across one drawn pixel is, given the screen pixels in a unit of the street as seen from far.
+ * From far a unit has at least two drawn pixels, so faces and lettering keep their shape. Nearer, a drawn pixel is a
+ * little bigger, and a thing has many more of them.
  */
-export function pixelSize(dpr: number, unit: number): number {
-  return Math.min(unit, Math.max(2, Math.round(1.8 * dpr)));
+export function pixelSize(dpr: number, unit: number, near: boolean): number {
+  const most = Math.max(2, Math.round(1.35 * dpr));
+  return Math.min(unit, Math.max(2, near ? most : Math.min(most, Math.floor(unit / 2))));
 }
 
 export function layout(w: number, h: number): Layout {
@@ -51,6 +55,7 @@ export function layout(w: number, h: number): Layout {
     road,
     stall: { x, width, base },
     keeper: { x: x + 37, y: base - 4 },
+    stone: { x: w - 16, y: road - 1 },
     ends: { left: on(ENDS.left), right: on(ENDS.right) },
     standing: STAND.map(on),
     waiting: WAIT.map(on),

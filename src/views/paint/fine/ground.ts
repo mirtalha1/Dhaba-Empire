@@ -144,17 +144,40 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
     const x = at(i, 83, w) + 3, y = yard + 8 + at(i, 17, yh - 11), r = 7 + (i % 4);
     p.oval(x, y, r, 2, '#8a8fa0').oval(x - 1, y - 0.3, r * 0.6, 1, '#9da4b6').line([[x - 3, y - 0.6], [x + 1, y - 0.6]], 0.35, '#d5dde8');
   }
-  // the two shisham trees and the milestone
+  // the two shisham trees
   for (const [x, y] of [[11, yard + 2], [w - 12, yard + 3]]) edged(c, d, (q) => {
     q.poly([[x - 2, y], [x - 1.4, y - 20], [x + 1.4, y - 20], [x + 2.2, y]], '#6b4a2e').line([[x - 0.9, y - 1], [x - 0.6, y - 19]], 0.7, '#8a6440');
     for (const [dx, dy, r, col] of [[0, -30, 14, '#2f6b3c'], [-10, -24, 9, '#2f6b3c'], [10, -25, 9, '#285c34'], [-3, -36, 10, '#3f8548'], [7, -34, 8, '#357640']] as const) q.oval(x + dx, y + dy, r, r * 0.76, col);
     for (let i = 0; i < 130; i++) q.oval(x - 16 + at(i, 11, 32), y - 42 + at(i, 7, 24), 0.9, 0.55, i % 3 ? '#57a058' : '#7ab468');
   });
-  const sx = w - 16, sy = road - 1;
+}
+
+// five rows of three, a bit for each pixel
+const LETTERS: Record<string, readonly number[]> = {
+  A: [2, 5, 7, 5, 5], E: [7, 4, 7, 4, 7], H: [5, 5, 7, 5, 5], L: [4, 4, 4, 4, 7], O: [7, 5, 5, 5, 7], R: [6, 5, 6, 5, 5],
+  0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 4: [5, 5, 7, 1, 1],
+};
+
+/** The milestone, saying how far it is to Lahore. Seen from close enough it can be read. */
+export function paintFineStone(c: Ctx, l: Layout, d: number): void {
+  const { x: sx, y: sy } = l.stone;
   edged(c, d, (q) => {
     q.poly([[sx, sy], [sx, sy - 9], [sx + 1.6, sy - 11.6], [sx + 7.4, sy - 11.6], [sx + 9, sy - 9], [sx + 9, sy]], '#fbf4e4');
     q.poly([[sx, sy - 8.4], [sx, sy - 9], [sx + 1.6, sy - 11.6], [sx + 7.4, sy - 11.6], [sx + 9, sy - 9], [sx + 9, sy - 8.4]], C.gold);
-    q.rect(sx + 2, sy - 6.4, 5, 0.9, C.ink).rect(sx + 3, sy - 4, 3, 0.9, C.ink).rect(sx + 7.6, sy - 8.4, 1.4, 8.4, '#d9ccb4');
+    q.rect(sx + 8.4, sy - 8.4, 0.6, 8.4, '#d9ccb4').rect(sx, sy - 0.8, 9, 0.8, '#d9ccb4');
+    /** One line of lettering, its font pixel `size` drawn pixels, centred on the stone. */
+    const word = (text: string, top: number, size: number) => {
+      const px = size / d, left = Math.round((sx + 4.5) * d - ((text.length * 4 - 1) * size) / 2) / d;
+      [...text].forEach((ch, i) => LETTERS[ch].forEach((row, r) => {
+        for (let k = 0; k < 3; k++) if (row & (4 >> k)) q.rect(left + (i * 4 + k) * px, top + r * px, px, px, C.ink);
+      }));
+    };
+    // too small to letter from far off: two dark strokes, as it is seen from the road
+    const name = Math.floor((8.4 * d) / 23);
+    if (name < 1) { q.rect(sx + 2, sy - 6.4, 5, 0.9, C.ink).rect(sx + 3, sy - 4, 3, 0.9, C.ink); return; }
+    const figures = Math.max(name, Math.floor((8.4 * d) / 14));
+    word('LAHORE', sy - 7.6, name);
+    word('140', sy - 7.6 + (7 * name) / d, figures);
   });
 }
 

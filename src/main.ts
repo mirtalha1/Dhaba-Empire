@@ -8,7 +8,7 @@ import type { Good } from './rules/stock.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { panelHtml, updateLive, type View } from './screens/panel.ts';
 import { SMALLEST } from './views/layout.ts';
-import { Street } from './views/street.ts';
+import { Street, type Focus } from './views/street.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over');
@@ -189,27 +189,31 @@ panel.addEventListener('click', (e) => {
 });
 
 // ---- near or far
-// A tap on the stall comes closer, and a tap on the picture steps back. The button does the same and can be seen.
-const isCloser = () => $('closer').getAttribute('aria-pressed') === 'true';
-function look(closer: boolean): void {
-  $('closer').setAttribute('aria-pressed', String(closer));
-  $('closer').textContent = closer ? 'Step back' : 'Look closer';
-  street.setCloser(closer);
+// A tap on the stall or the milestone comes closer, and a tap on the picture steps back. The button does the same
+// for the stall and can be seen.
+let focus: Focus = 'road';
+function look(to: Focus): void {
+  focus = to;
+  $('closer').setAttribute('aria-pressed', String(to !== 'road'));
+  $('closer').textContent = to === 'road' ? 'Look closer' : 'Step back';
+  street.look(to);
 }
 /** Where a pointer is on the picture, in screen pixels. */
 const onPicture = (e: MouseEvent) => {
   const box = game.canvas.getBoundingClientRect();
   return [(e.clientX - box.left) / zoom, (e.clientY - box.top) / zoom] as const;
 };
-$('closer').addEventListener('click', () => look(!isCloser()));
+$('closer').addEventListener('click', () => look(focus === 'road' ? 'stall' : 'road'));
+/** What a tap there would come closer to, if anything. */
+const under = (e: MouseEvent): Focus | null => (street.onStall(...onPicture(e)) ? 'stall' : street.onStone(...onPicture(e)) ? 'stone' : null);
 $('game').addEventListener('click', (e) => {
-  if (isCloser()) look(false);
-  else if (street.onStall(...onPicture(e))) look(true);
+  const to = focus === 'road' ? under(e) : 'road';
+  if (to) look(to);
 });
 $('game').addEventListener('pointermove', (e) => {
-  $('game').style.cursor = isCloser() || street.onStall(...onPicture(e)) ? 'pointer' : '';
+  $('game').style.cursor = focus !== 'road' || under(e) ? 'pointer' : '';
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isCloser()) look(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && focus !== 'road') look('road'); });
 
 // ---- words above heads and money going up
 const bubbles = new Map<number, HTMLElement>();
@@ -219,9 +223,12 @@ const place = (el: HTMLElement, x: number, y: number) => {
   el.style.top = `${Math.max(el.offsetHeight + 4, y * zoom)}px`;
 };
 
+/** Whether there is anyone to see at this spot: up close, most of the street is out of the picture. */
+const inSight = (x: number, y: number) => x * zoom > -8 && x * zoom < scene.clientWidth + 8 && y * zoom > 0 && y * zoom < scene.clientHeight;
+
 function coin(h: Extract<Happening, { type: 'paid' }>): void {
   const at = street.headOf(h.id);
-  if (!at) return;
+  if (!at || !inSight(at.x, at.y)) return;
   const el = document.createElement('div');
   el.className = 'coin';
   el.textContent = h.tip ? `+Rs ${h.rupees} and Rs ${h.tip} tip` : `+Rs ${h.rupees}`;
@@ -236,7 +243,7 @@ function speak(): void {
   for (const [id, el] of bubbles) if (!talking.some((c) => c.id === id)) { el.remove(); bubbles.delete(id); }
   for (const c of talking) {
     const at = street.headOf(c.id);
-    if (!at) continue;
+    if (!at || !inSight(at.x, at.y)) { bubbles.get(c.id)?.remove(); bubbles.delete(c.id); continue; }
     let el = bubbles.get(c.id);
     if (!el) { el = document.createElement('div'); el.className = 'bub'; over.append(el); bubbles.set(c.id, el); }
     if (el.textContent !== c.says!.text) el.textContent = c.says!.text;
@@ -295,4 +302,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, slate: g.slate }, morning: g.morning, game: g }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { g.day = d; street.setWeather(weather); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, slate: g.slate }, morning: g.morning, game: g }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { g.day = d; street.setWeather(weather); }, give: (rupees: number) => { g.cash += rupees; render(); } };

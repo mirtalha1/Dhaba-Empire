@@ -1,3 +1,4 @@
+import { CUP_LINES, FINE_LINES, HAPPY_LINES } from '../src/content/lines.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MORNING, NAME, PRICE } from '../src/content/economy.ts';
@@ -133,4 +134,23 @@ test('weather is picked once per day, and it changes who comes', () => {
   const many = (weather: 'clear' | 'fog' | 'rain') => openMorning(8, usualStall(1, weather), good).due.length;
   assert.ok(many('fog') > many('clear'));
   assert.ok(many('rain') < many('clear'));
+});
+
+test('nothing is said about a cup until it has been tasted', () => {
+  const verdicts = new Set<string>([...CUP_LINES.flatMap(([more, less]) => [...more, ...less]), ...HAPPY_LINES, ...FINE_LINES]);
+  let heard = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const m = openMorning(seed, usualStall(0.7), { recipe: [3, 2, 3], price: 50 }, []);
+    while (!m.done) {
+      advance(m, 0.1);
+      for (const c of m.customers) {
+        if (!c.says || !verdicts.has(c.says.text)) continue;
+        assert.ok(c.stage === 'drinking' || c.stage === 'leaving', `said while ${c.stage}`);
+        if (c.stage === 'drinking') assert.ok(c.t >= MORNING.sips[0] + MORNING.sip - 0.01, `said ${c.t.toFixed(1)}s after being served`);
+        assert.ok(!c.takeaway, 'a flask taken away is not tasted');
+        heard++;
+      }
+    }
+  }
+  assert.ok(heard > 0);
 });

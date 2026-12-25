@@ -215,6 +215,12 @@ function figure(p: Pen, k: Look, pose: Pose): void {
   } else if (pose === 'wash' || pose === 'wash2') {
     // both hands down in the tub, turning a glass round
     arm(p, pose === 'wash' ? [[4, -17.8], [6.6, -13], [9.4, -10.6]] : [[4, -17.8], [7.4, -13.8], [10.6, -11.6]], sleeve, k.skin);
+  } else if (pose === 'sip') {
+    // the glass at the lips, tipped by the hand under it
+    arm(p, [[4, -17.8], [7.4, -16], [6.4, -19.4]], sleeve, k.skin);
+    glass(p, 3.2, -22.4);
+    for (const y of [-20.2, -19]) p.line([[4.4, y], [6.6, y + 0.1]], 0.75, k.skin);
+    if (k.f) p.line([[6.6, -18.6], [7.4, -17.2]], 0.4, C.gold);
   } else if (hold || pose === 'give') {
     arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
     // one handing a glass over has it drawn by itself, so that it can be full, rinsed or gone

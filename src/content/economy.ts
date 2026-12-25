@@ -41,6 +41,9 @@ export const MORNING = {
   think: 1.2,
   pour: 3,
   drink: 14,
+  /** When, in seconds of drinking, the glass is raised, and for how long. Nothing is said about a cup before the first. */
+  sips: [2.2, 7, 11],
+  sip: 1.1,
   walkOut: 5,
   /** How long someone waits in line before giving up. */
   patience: 24,

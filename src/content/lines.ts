@@ -24,7 +24,7 @@ export const FINE_LINES = ['Theek hai chai.', 'Chalegi.', 'Guzara ho gaya.', 'Th
 export const PARCEL_LINES = ['Shopper mein bandh do.', 'Ghar walay intezaar mein hain.', 'Jaldi, thandi na ho jaaye.', 'Khushbu to achi hai.', 'Raaste mein piyen ge.', 'Dhakkan zor se band karna.', 'Mehmaan aaye hue hain.', 'Ghar mein gas khatam hai aaj.'] as const;
 export const DEAR_LINES = ['{p} rupay? Rehne do.', 'Itna mehnga? Na bhai.', 'Thora kam karo na, ustaad.', '{p} ki ek pyali? Tauba!', 'Itne paise nahi hain.', 'Is bhaao pe nahi.', 'Chai hai ya sona?', 'Aage sasti mil jaaye gi.', 'Na ji, {p} bohat hai.', 'Mehngai pehle hi bohat hai.'] as const;
 /** Said by someone who would have bought a good cup at this price. */
-export const POOR_CUP_LINES = ['Suna hai chai mein dam nahi.', 'Is se achi ghar pe bana lun.', 'Chai theek karo, phir aate hain.', 'Log kehte hain maza nahi.', 'Rang dekh ke mann nahi kiya.', 'Peene walay khush nahi lagte.', 'Aaj rehne hi do.', 'Aage walay dhabay pe dekhte hain.'] as const;
+export const POOR_CUP_LINES = ['Suna hai chai mein dam nahi.', 'Sab keh rahe hain chai theek nahi.', 'Pehle theek hone do, phir aayein ge.', 'Log kehte hain maza nahi.', 'Rang dekh ke mann nahi kiya.', 'Peene walay khush nahi lagte.', 'Aaj rehne hi do.', 'Aage walay dhabay pe dekhte hain.'] as const;
 export const WAIT_LINES = ['Bohat der lagti hai.', 'Phir {aaun ga|aaun gi}.', 'Itni lambi line!', 'Bus nikal jaaye gi.', 'Ek hi ketli hai kya?', 'Der ho rahi hai.', 'Kal jaldi {aaun ga|aaun gi}.', 'Chai bante bante shaam ho jaaye gi.'] as const;
 
 /** Said by someone who came for a cup after something on the shelf ran out. */

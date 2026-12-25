@@ -69,6 +69,14 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if ((await near()) !== 'true') problems.push(`${name}: a tap on the stall did not come closer`);
   await tap(await stallAt());
   if ((await near()) !== 'false') problems.push(`${name}: a second tap did not step back`);
+  // the milestone can be looked at too
+  await tap(await page.evaluate(() => window.chaiCheck.stoneAt()));
+  if ((await near()) !== 'true') problems.push(`${name}: a tap on the milestone did not come closer`);
+  await page.waitForTimeout(1500);
+  await shot('3a-stone');
+  await fits('stone');
+  await tap(await page.evaluate(() => window.chaiCheck.stoneAt()));
+  if ((await near()) !== 'false') problems.push(`${name}: a second tap did not step back from the milestone`);
   await tap(table);
   await shot('3b-closer');
   await fits('closer');

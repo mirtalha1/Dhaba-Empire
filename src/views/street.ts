@@ -7,12 +7,17 @@ import type { Weather } from '../rules/weather.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, lookFor, type Look, type Pose } from './paint/people.ts';
-import { SUN, paintFineLand, paintFineSky, paintFineSun } from './paint/fine/ground.ts';
+import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
 import { paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
 import { paintFineCup, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
+
+/** Where the street is being looked at from: the road, the stall up close, or the milestone up close. */
+export type Focus = 'road' | 'stall' | 'stone';
+interface Crop { x: number; y: number; w: number; h: number }
+interface Piece { key: string; depth: number; x: number; y: number; paint: () => HTMLCanvasElement }
 
 interface Actor {
   sprite: Phaser.GameObjects.Image;
@@ -75,7 +80,7 @@ export class Street extends Phaser.Scene {
   private slateSign: Phaser.GameObjects.Image | null = null;
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
-  private closer = false;
+  private focus: Focus = 'road';
   /** The top left of what is on screen, and how many screen pixels one unit of the street takes. */
   private view = { x: 0, y: 0, unit: 1 };
   private screen = { px: 1, dpr: 1 };
@@ -122,8 +127,8 @@ export class Street extends Phaser.Scene {
   }
 
   /** The close view is this same street seen from nearer, so the two can never disagree. Nearer is drawn finer. */
-  setCloser(closer: boolean): void {
-    this.closer = closer;
+  look(focus: Focus): void {
+    this.focus = focus;
     if (!this.ready) return;
     this.aim();
     this.paintScene();
@@ -137,6 +142,18 @@ export class Street extends Phaser.Scene {
     return at.x > stall.x - 20 && at.x < stall.x + stall.width + 20 && at.y > stall.base - 46 && at.y < stall.base + 26;
   }
 
+  /** Whether a tap landed on the milestone, or near enough for a finger. */
+  onStone(x: number, y: number): boolean {
+    const { stone } = this.place, { view } = this;
+    const at = { x: view.x + x / view.unit, y: view.y + y / view.unit };
+    return at.x > stone.x - 9 && at.x < stone.x + 18 && at.y > stone.y - 22 && at.y < stone.y + 7;
+  }
+
+  get stoneSpot(): Spot {
+    const { stone } = this.place, { view } = this;
+    return { x: (stone.x + 4.5 - view.x) * view.unit, y: (stone.y - 6 - view.y) * view.unit };
+  }
+
   /** The middle of the table, in screen pixels from the corner of the picture. */
   get stallSpot(): Spot {
     const { stall } = this.place, { view } = this;
@@ -146,36 +163,53 @@ export class Street extends Phaser.Scene {
   /** Screen pixels in each unit of the street, as it is being looked at. */
   get unit(): number { return this.view.unit; }
 
-  /** How big a unit of the street is on screen, from far off or from near, and how finely it is drawn there. */
-  private scaleFor(closer: boolean): { unit: number; fine: number } {
+  /** How big a unit of the street is on screen from each place it is looked at, and how finely it is drawn there. */
+  private scaleFor(focus: Focus): { unit: number; fine: number } {
     const { px, dpr } = this.screen;
+    const size = pixelSize(dpr, px, focus !== 'road');
     let unit = px;
-    if (closer) {
-      const across = this.across, down = this.place.h * px;
+    const across = this.across, down = this.place.h * px;
+    if (focus === 'stall') {
       // at least twice as near, and nearer on a tall screen
       const each = dpr >= 3 ? 3 : 2;
       // on a low, wide screen not so near that feet fall off the bottom
       const want = Math.min(down / 70, Math.max(2 * px, Math.min(across / 78, down / 100)));
       unit = Math.max(1, Math.min(8, Math.floor(want / each + 0.25))) * each;
+    } else if (focus === 'stone') {
+      // near enough to read, in whole drawn pixels so the letters come out even
+      unit = Math.max(4, Math.floor(Math.min(across / 40, down / 34) / size)) * size;
     }
-    return { unit, fine: unit / pixelSize(dpr, px) };
+    return { unit, fine: unit / size };
   }
 
   /** The width of the picture in screen pixels. */
   private get across(): number { return this.place.w * this.screen.px; }
 
-  private aim(): void {
-    const l = this.place, camera = this.cameras.main, b = l.stall.base, { px } = this.screen;
-    const { unit, fine } = this.scaleFor(this.closer);
-    this.fine = fine;
+  private viewOf(focus: Focus): { x: number; y: number; unit: number } {
+    const l = this.place, b = l.stall.base, { px } = this.screen;
+    const { unit } = this.scaleFor(focus);
+    if (focus === 'road') return { x: 0, y: 0, unit };
     const vw = (l.w * px) / unit, vh = (l.h * px) / unit;
     const within = (v: number, most: number) => Math.round(Math.min(most, Math.max(0, v)));
+    if (focus === 'stone') return { x: within(l.stone.x + 4.5 - vw / 2, l.w - vw), y: within(l.stone.y - 8 - vh / 2, l.h - vh), unit };
     // the table a little above the middle, without cutting off the maker's head
-    const x = this.closer ? within(l.stall.x + 26 - vw / 2, l.w - vw) : 0;
-    const y = this.closer ? within(Math.min(b + 34 - vh, b - 46), l.h - vh) : 0;
-    this.view = { x, y, unit };
+    return { x: within(l.stall.x + 26 - vw / 2, l.w - vw), y: within(Math.min(b + 34 - vh, b - 46), l.h - vh), unit };
+  }
+
+  private aim(): void {
+    this.fine = this.scaleFor(this.focus).fine;
+    this.view = this.viewOf(this.focus);
+    const { x, y, unit } = this.view;
     // held by its top left corner, so that it lands on whole pixels whatever the size of the screen
-    camera.setOrigin(0, 0).setZoom(unit).setScroll(x, y);
+    this.cameras.main.setOrigin(0, 0).setZoom(unit).setScroll(x, y);
+  }
+
+  /** The part of the street that is painted: all of it, except right up at the milestone, where only what shows is. */
+  private cropFor(focus: Focus): Crop {
+    const l = this.place;
+    if (focus !== 'stone') return { x: 0, y: 0, w: l.w, h: l.h };
+    const v = this.viewOf(focus), { px } = this.screen;
+    return { x: v.x, y: v.y, w: Math.min(l.w - v.x, Math.ceil((l.w * px) / v.unit) + 1), h: Math.min(l.h - v.y, Math.ceil((l.h * px) / v.unit) + 1) };
   }
 
   private texture(key: string, paint: () => HTMLCanvasElement): string {
@@ -184,20 +218,23 @@ export class Street extends Phaser.Scene {
   }
 
   /** Everything that does not move, as it is in this weather, with how far forward each stands. */
-  private scenery(d: number): { key: string; depth: number; paint: () => HTMLCanvasElement }[] {
-    const l = this.place, w = this.weather;
-    const whole = (name: string, depth: number, paint: (c: Ctx) => void) => ({
-      key: `${name}-${w}-${l.w}x${l.h}-${d}`,
+  private scenery(focus: Focus): Piece[] {
+    const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
+    const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
+      key: `${name}-${w}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
-      paint: () => { const c = sheet(l.w * d, l.h * d); paint(c.getContext('2d')!); return c; },
+      x: crop.x,
+      y: crop.y,
+      paint: () => { const c = sheet(crop.w * d, crop.h * d), ctx = c.getContext('2d')!; ctx.translate(-Math.round(crop.x * d), -Math.round(crop.y * d)); paint(ctx, d); return c; },
     });
     const list = [
-      whole('sky', 0, (c) => paintFineSky(c, l, w, d)),
-      whole('land', 2, (c) => paintFineLand(c, l, w, d)),
-      // the stall sorts by the line it stands on, so people in front of it are drawn over it
-      whole('stall', l.stall.base + 2, (c) => paintFineStall(c, l, d)),
+      piece('sky', 0, (c) => paintFineSky(c, l, w, d)),
+      piece('land', 2, (c) => paintFineLand(c, l, w, d)),
+      // the stall and the stone sort by the line they stand on, so people in front are drawn over them, and not behind
+      piece('stall', l.stall.base + 2, (c) => paintFineStall(c, l, d)),
+      piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
     ];
-    if (w === 'rain') list.push(whole('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
+    if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
     return list;
   }
 
@@ -210,21 +247,21 @@ export class Street extends Phaser.Scene {
     const d = this.fine;
     for (const o of this.fixed) o.destroy();
     this.fixed = [];
-    for (const { key, depth, paint } of this.scenery(d)) {
+    for (const { key, depth, paint, x, y } of this.scenery(this.focus)) {
       this.layers.add(this.texture(key, paint));
-      this.fixed.push(this.add.image(0, 0, key).setOrigin(0).setScale(1 / d).setDepth(depth));
+      this.fixed.push(this.add.image(x, y, key).setOrigin(0).setScale(1 / d).setDepth(depth));
     }
     this.sun?.destroy();
     this.sun = this.weather === 'clear' ? this.add.image(0, 0, this.sunTexture(d)).setScale(1 / d).setDepth(1) : null;
     // whole-street pictures are big: only the far and near ones for this weather and size are kept
-    const wanted = new Set([false, true].flatMap((closer) => this.scenery(this.scaleFor(closer).fine).map((s) => s.key)));
+    const wanted = new Set((['road', 'stall', 'stone'] as const).flatMap((focus) => this.scenery(focus).map((s) => s.key)));
     for (const key of this.layers) if (!wanted.has(key)) { this.textures.remove(key); this.layers.delete(key); }
   }
 
   /** Paints ahead what a tap would need, one piece in each frame, so that coming closer and stepping back are at once. */
   private paintAhead(): void {
-    const d = this.scaleFor(!this.closer).fine;
-    const layer = this.scenery(d).find((s) => !this.textures.exists(s.key));
+    const next: Focus = this.focus === 'road' ? 'stall' : 'road', d = this.scaleFor(next).fine;
+    const layer = this.scenery(next).find((s) => !this.textures.exists(s.key));
     if (layer) { this.layers.add(this.texture(layer.key, layer.paint)); return; }
     if (this.weather === 'clear' && !this.textures.exists(`sun-${d}`)) { this.sunTexture(d); return; }
     for (const a of [this.keeper, ...this.actors.values()]) {
@@ -232,6 +269,9 @@ export class Street extends Phaser.Scene {
       this.pose(a.key, a.look, a.pose, d);
       return;
     }
+    // and last the milestone, which is small but would otherwise be painted on the tap
+    const stone = this.focus === 'road' ? this.scenery('stone').find((s) => !this.textures.exists(s.key)) : undefined;
+    if (stone) { this.layers.add(this.texture(stone.key, stone.paint)); }
   }
 
   private rebuild(): void {
@@ -481,13 +521,15 @@ export class Street extends Phaser.Scene {
         if (c.t >= 2.4) pose = 'give';
       }
     } else if (c.stage === 'drinking') {
-      if (!this.walk(a, spotFor(l, c.place!), dt)) pose = `carry${frame}` as Pose;
+      const spot = spotFor(l, c.place!);
+      const soon = Math.hypot(spot.x - a.x, spot.y - a.y) / Math.max(0.3, MORNING.sips[0] - 0.3 - c.t);
+      if (!this.walk(a, spot, dt, c.t < MORNING.sips[0] ? Math.max(WALK_SPEED, soon) : WALK_SPEED)) pose = `carry${frame}` as Pose;
       else {
         // turned to whoever they came with, or else to the stall
         const friend = this.morning!.customers.find((o) => o !== c && o.party === c.party && o.stage === 'drinking');
         const at = friend ? spotFor(l, friend.place!).x : l.keeper.x;
         a.dir = a.x < at ? 1 : -1;
-        pose = 'hold';
+        pose = MORNING.sips.some((at) => c.t >= at && c.t < at + MORNING.sip) ? 'sip' : 'hold';
       }
     } else if (c.stage === 'leaving' && a.glass) {
       // the empty one first: into the tub from the left, or down on the right-hand end of the table
@@ -533,7 +575,7 @@ export class Street extends Phaser.Scene {
       // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
       const ride: Ride = lane === 'far' ? (Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);
-      const d = this.scaleFor(false).fine, key = this.texture(`${ride}-${d}`, () => paintFineRide(ride, d));
+      const d = this.scaleFor('road').fine, key = this.texture(`${ride}-${d}`, () => paintFineRide(ride, d));
       const x = dir > 0 ? -RIDES[ride].w : l.w;
       const y = lane === 'far' ? l.farLane : l.nearLane;
       const sprite = this.add.image(x, y, key).setScale(1 / d).setOrigin(0, 1).setFlipX(dir < 0).setDepth(y);
@@ -542,8 +584,8 @@ export class Street extends Phaser.Scene {
     this.vehicles = this.vehicles.filter((v) => {
       v.x += v.dir * RIDES[v.ride].speed * dt;
       // the road is behind whoever has come this close: what passes on it is not in the picture
-      const far = this.scaleFor(false).fine;
-      v.sprite.setPosition(Math.round(v.x * far) / far, Math.round((v.dir > 0 ? l.farLane : l.nearLane) * far) / far).setVisible(!this.closer);
+      const far = this.scaleFor('road').fine;
+      v.sprite.setPosition(Math.round(v.x * far) / far, Math.round((v.dir > 0 ? l.farLane : l.nearLane) * far) / far).setVisible(this.focus === 'road');
       const gone = v.dir > 0 ? v.x > l.w + 4 : v.x < -RIDES[v.ride].w - 4;
       if (gone) v.sprite.destroy();
       return !gone;

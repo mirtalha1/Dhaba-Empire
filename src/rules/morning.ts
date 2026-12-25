@@ -33,6 +33,8 @@ export interface Customer {
   queued: number;
   served: boolean;
   says: { text: string; until: number } | null;
+  /** What they will have to say once they have tasted it: the lines to choose from. */
+  verdict?: readonly string[] | null;
 }
 
 export interface Settings {
@@ -234,9 +236,9 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     if (throwDie(m) < MOOD.praise) say(m, c, talk(m, PARCEL_LINES), out);
   } else if (wrong && throwDie(m) < MOOD.grumble + off * MOOD.grumblePerStep) {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
-    say(m, c, CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1], out);
-  } else if (!wrong && throwDie(m) < MOOD.praise) say(m, c, HAPPY_LINES, out);
-  else if (throwDie(m) < MOOD.remark) say(m, c, talk(m, FINE_LINES), out);
+    c.verdict = CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1];
+  } else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = HAPPY_LINES;
+  else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
 }
 
 /** Something has run out: nobody else gets a cup this morning. */
@@ -298,7 +300,11 @@ function stepOne(m: Morning, out: Happening[]): void {
       serve(m, c, out);
       m.pouringId = null;
       move(c, c.takeaway ? 'leaving' : 'drinking');
-    } else if (c.stage === 'drinking' && c.t >= MORNING.drink) leave(c);
+    } else if (c.stage === 'drinking') {
+      // nothing is said about a cup until it has been tasted
+      if (c.verdict && c.t >= MORNING.sips[0] + MORNING.sip) { say(m, c, c.verdict, out); c.verdict = null; }
+      if (c.t >= MORNING.drink) leave(c);
+    }
     else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');
   }
   // the kettle takes whoever has waited longest of those who can be served: one drinking here needs somewhere to stand

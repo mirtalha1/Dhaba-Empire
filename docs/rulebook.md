@@ -9,6 +9,8 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Words or numbers promise what the game doesn't do | Numbers on screen come from src/rules. Each line of text is read against the rules | tests/, then by hand |
 | Too much on screen | While open the picture gets the screen. No new tabs or cards for new things | tools/look.mjs at 320, 390 and 1366 wide |
 | Against common sense | Keep left (lane by the dhaba runs rightward). Nobody walks in a lane. Film what moves | tools/look.mjs frames |
+| People walked over something standing in the road's edge (it was painted into the ground) | Anything that stands up is its own piece, sorted by the line it stands on, so people pass behind it | Film people walking past it |
+| Someone judged the chai before tasting it | Words about a cup come after the glass has been to the lips | tests/ |
 | Pace wrong | A day is at least 5 minutes, at most about 30. Stars move slowly at first | tools/players.ts, tests/ |
 | Money breaks | Nobody can get stuck at Rs 0. Playing always beats leaving. Always something to save for | tools/players.ts, tests/ |
 | A change or tap does the wrong thing | A change counts from the next cup. Guard double taps. Try by tapping, not by calling functions | tools/look.mjs taps |
@@ -31,7 +33,7 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | A thing flew through the air to get from one person to another | It changes hands where two hands meet: both people walk there | Film a handover and look at the frames |
 | A thing stayed where it was after someone took it | Count what the stall owns. Each one is in one place: clean, filling, in a hand, or in the wash | Film a cup from the stack and back |
 | A used thing went straight back into use | Show what has to happen in between, such as washing | Film a return and the wash |
-| Smoother art lost the pixel-art look | A drawn pixel is the same size in far and near views and is big enough to see; nearer means more of them. Steam, rain and shadows are pixels too | Screenshots of far and near at all sizes, looked at before sending |
+| Smoother art lost the pixel-art look, and then coarse pixels lost the detail from far off | A drawn pixel stays big enough to see, but from far a unit of the street has at least two of them (faces keep eyes), and nearer has more (layout.ts pixelSize). Steam, rain and shadows are pixels too | Screenshots of far and near at all sizes, looked at before sending |
 | Small faces turned into white blobs | At small sizes draw the few pixels that read (an eye is one dark pixel) | Enlarge a face in the far view and look |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3): ask Mir before making it public.
