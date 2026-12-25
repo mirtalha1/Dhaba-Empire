@@ -1,11 +1,12 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { GOODS, MORNING, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
-import { SPICE_IDS, comingNext, offered, perksOf, type Thing } from '../rules/things.ts';
+import { SPICE_IDS, perksOf, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
-import { canAdvance, chapterOf, goals, priceOfThing } from '../rules/game.ts';
+import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
+import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -23,7 +24,10 @@ export interface View {
   said: { who: Who; text: string } | null;
   /** Still asking whether there is a saved stall to carry on with. */
   looking: boolean;
+  /** The choices for the move to Lahore, while they are being made. */
+  moving: Moving | null;
 }
+export interface Moving { spot: Spot; manager: Manager; take: number }
 
 const TODAY: Record<Weather, readonly [string, string]> = {
   heat: ['Hot', 'The sun is fierce already. Fewer people want something hot.'],
@@ -88,10 +92,31 @@ function thingRow(g: Game, t: Thing): string {
 
 /** Where the climb stands: the chapter, what it still asks, and the step up once all of it is done. */
 function climb(g: Game): string {
-  const n = chapterOf(g), c = CHAPTERS[n - 1], all = goals(g);
+  const n = chapterOf(g), c = CHAPTERS[n - 1], all = goals(g), part = nextPart(g);
   const rows = all.map((x) => `<li class="${x.done ? 'done' : ''}"><span>${x.name}</span><span class="num">${x.need === 1 ? (x.done ? 'yes' : 'not yet') : `${(Math.floor(x.have * 10) / 10).toLocaleString('en-PK')} of ${x.need.toLocaleString('en-PK')}`}</span></li>`).join('');
-  const up = canAdvance(g) ? `<button class="rise" data-do="advance">${c.next}</button>` : '';
-  return `<div class="note climb${up ? ' ripe' : ''}"><h3>Chapter ${n} · ${c.name}</h3><ul>${rows}</ul>${up}</div>`;
+  const short = part && (g.stars < part.stars - 1e-9 ? `Needs a name of ${part.stars} stars.` : g.cash < part.cost ? 'Not enough in the box yet.' : '');
+  const pay = part ? `<button class="rise" data-do="part"${short ? ' disabled' : ''}>Pay ${part.name} · ${rupees(part.cost)}</button>${short ? `<p class="soft">${short}</p>` : ''}` : '';
+  const up = canMove(g) ? '<button class="rise" data-do="moving">Move to Lahore</button>' : canAdvance(g) ? `<button class="rise" data-do="advance">${g.city && 'cityNext' in c ? c.cityNext : c.next}</button>` : pay;
+  const title = n === 3 && !g.city ? 'The road to Lahore' : `Chapter ${n} · ${c.name}`;
+  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><h3>${title}</h3><ul>${rows}</ul>${up}</div>`;
+}
+/** Whether there is a step to take, so that the card is brought to the top. */
+const ripe = (g: Game): boolean => canAdvance(g) || canMove(g) || (!!nextPart(g) && g.cash >= nextPart(g)!.cost && g.stars >= nextPart(g)!.stars - 1e-9);
+
+const MINDERS: Record<Manager, string> = { bashir: 'Bashir Chacha', nasreen: 'Nasreen Apa', cousin: 'Your cousin' };
+
+/** Where to open, who minds the old stall, and how much to take. */
+function moving(g: Game, m: Moving): string {
+  const chip = (key: string, value: string | number, label: string, on: boolean) => `<button data-${key}="${value}" class="${on ? 'on' : ''}" aria-pressed="${on}">${label}</button>`;
+  const town = TOWNS[m.spot];
+  return `<h2>To Lahore</h2>
+    <div class="pot"><span>Where</span><div>${SPOTS.map((id) => chip('spot', id, TOWNS[id].name, id === m.spot)).join('')}</div></div>
+    <p class="soft">${town.name}, ${town.place}. ${town.is}</p>
+    <div class="pot"><span>In charge here</span><div>${managers(g).map((id) => chip('manager', id, MINDERS[id], id === m.manager)).join('')}</div></div>
+    <div class="pot"><span>Take along</span><div>${TAKE.map((v) => chip('take', v, rupees(v), v === m.take)).join('')}</div></div>
+    <p>You start again with a bare stall and nobody who knows you. Your cup and your price come with you. ${MINDERS[m.manager]} keeps this stall open and sends a share every morning. <b>There is no coming back yet.</b></p>
+    <button class="go" data-do="move">Open in ${town.name}</button>
+    <button class="link" data-do="stay">Not yet</button>`;
 }
 
 function priceRow(price: number): string {
@@ -119,9 +144,8 @@ const clock = (t: number, night: boolean): string => {
   const h = Math.floor(mins / 60), m = String(mins % 60).padStart(2, '0');
   return `${h > 12 ? h - 12 : h}:${m} ${h >= 12 && h < 24 ? 'pm' : 'am'}`;
 };
-const nightly = (day: number): boolean => festivalOn(day)?.festival.id === 'ramzan';
-/** A day's trading is a morning, except in Ramzan. */
-const morningOf = (day: number): string => (nightly(day) ? 'Evening' : 'Morning');
+/** A day's trading is a morning, except in Ramzan and among the cinemas. */
+const morningOf = (g: Game, day: number): string => (eveningOf(g, day) ? 'Evening' : 'Morning');
 
 /** The festival that is on, with what can be got ready for it, or the one that is near. */
 function festive(g: Game): string {
@@ -163,7 +187,7 @@ function market(v: View): string {
       <button class="pack" data-buy="${id}.1" aria-label="Buy ${amount(id, GOODS[id].pack)} of ${id}"${g.cash >= prices[id] ? '' : ' disabled'}>+ ${amount(id, GOODS[id].pack)}<small>${rupees(prices[id])}</small></button></div>`).join('');
   const top = cost === 0 ? '' : can > 0 ? `<button class="quiet" data-do="topup">Stock up for ${cups(Math.min(likely, can))} · ${rupees(topUpCost(g, can))}</button>` : '';
   const lend = needsUdhaar(g) ? `<button class="quiet" data-do="borrow">Take ${cups(UDHAAR_CUPS)} on udhaar, pay from the takings</button>` : '';
-  return `<h2>Market · ${morningOf(g.day).toLowerCase()} ${g.day}</h2>
+  return `<h2>Market · ${morningOf(g, g.day).toLowerCase()} ${g.day}</h2>
     <p class="soft">Enough to make <b>${cups(cupsReady(g))}</b> your way. About ${likely} may want one today.</p>
     ${rows}${top}${lend}
     <p class="soft">${basketCost(g) ? `Spent this morning: ${rupees(basketCost(g) - g.lent)}${g.lent ? `, and ${rupees(g.lent)} on udhaar` : ''}. ` : ''}${perksOf(g.things).sours === 0.5 ? 'Half' : 'Some'} of any milk left over turns overnight. Patti and sugar keep.</p>
@@ -173,6 +197,7 @@ function market(v: View): string {
 export function panelHtml(v: View): string {
   const g = v.g;
   if (g.phase === 'before') {
+    if (v.moving) return moving(g, v.moving);
     if (v.market) return market(v);
     if (v.person) return page(g, v.person);
     const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
@@ -181,33 +206,33 @@ export function panelHtml(v: View): string {
       : sky === 'heat' && g.things.includes('lassi') ? 'Very hot. With lassi on the stall they still stop.'
       : sky !== 'clear' ? plain : g.day === 1 ? `${season.clear} Make the cup, name your price, and listen to what people say.` : season.clear;
     // one thing is kept in sight near the top; any others still waiting are further down
-    const [first, ...rest] = offered(g.things, g.day, g.since);
+    const [first, ...rest] = offeredNow(g);
     // the newest chapter opens with a word on what has changed
     const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
-    const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${began.begins}</p></div>` : '';
-    return `${away(g)}${news}${canAdvance(g) ? climb(g) : ''}${cards(v)}<h2>${morningOf(g.day)} ${g.day} · ${name}</h2>
-      <p class="soft intro">${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}</p>
+    const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
+    return `${away(g)}${news}${ripe(g) ? climb(g) : ''}${cards(v)}<h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
+      <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p>
       ${festive(g)}
       ${known(g)}
       ${first ? thingRow(g, first) : ''}
       ${controls(g)}
       <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
       ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
-      ${g.day > 1 && !canAdvance(g) ? climb(g) : ''}
+      ${g.day > 1 && !ripe(g) ? climb(g) : ''}
       <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>
       ${g.day > 1 ? (v.erasing ? '<div class="row"><button class="quiet" data-do="keep">Keep my stall</button><button class="link danger" data-do="erase-yes">Erase it and start again</button></div>' : '<button class="link" data-do="erase">Start over</button>') : ''}`;
   }
   if (g.phase === 'open') {
     const m = g.morning!;
-    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time, nightly(g.day))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p>`;
+    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p>`;
     return v.changing
       ? `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
       : `${head}<button class="quiet" data-do="change">Cup and price</button>`;
   }
   const r = g.report!;
-  const soon = comingNext(g.things, g.day, g.since);
+  const soon = comingTomorrow(g);
   const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
-  return `${away(g)}<h2>${morningOf(r.day)} ${r.day} is over · ${cups(r.sold)} sold</h2>
+  return `${away(g)}<h2>${morningOf(g, r.day)} ${r.day} is over · ${cups(r.sold)} sold</h2>
     <div class="result">
       ${row('Cash box this morning', rupees(r.before))}
       ${r.bought ? row('Bought for the shelf', `− ${rupees(r.bought)}`) : ''}
@@ -218,6 +243,7 @@ export function panelHtml(v: View): string {
       ${r.pakora ? row('Pakoray, after besan and oil', `+ ${rupees(r.pakora)}`) : ''}
       ${r.lassi ? row('Lassi, after dahi and sugar', `+ ${rupees(r.lassi)}`) : ''}
       ${r.festival && r.extra ? row(`${festivalById(r.festival).prep.row} sold`, `+ ${rupees(r.extra)}`) : ''}
+      ${r.home ? row('Sent from Lalamusa', `+ ${rupees(r.home)}`) : ''}
       ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
       ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}
       ${r.wage ? row(g.things.includes('bashir') || g.things.includes('guddu') ? 'Wages' : 'Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
@@ -230,14 +256,14 @@ export function panelHtml(v: View): string {
     <p><b>Tomorrow:</b> ${r.advice}</p>
     ${soon ? `<p>New for your stall tomorrow: <b>${soon.name}</b>, ${rupees(priceOfThing(g, soon.id))}.</p>` : ''}
     <p class="soft">${r.soured ? `${amount('milk', r.soured)} of milk will have turned by morning. ` : ''}Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>
-    <button class="go" data-do="next">Set up ${morningOf(g.day + 1).toLowerCase()} ${g.day + 1}</button>`;
+    <button class="go" data-do="next">Set up ${morningOf(g, g.day + 1).toLowerCase()} ${g.day + 1}</button>`;
 }
 
 /** The numbers that move while the stall is open, changed in place so buttons under a thumb stay put. */
 export function updateLive(root: HTMLElement, g: Game): void {
   const m: Morning = g.morning!;
   const set = (name: string, text: string) => { const el = root.querySelector<HTMLElement>(`[data-live="${name}"]`); if (el && el.textContent !== text) el.textContent = text; };
-  set('clock', m.time >= MORNING.seconds ? 'Last cups' : clock(m.time, nightly(g.day)));
+  set('clock', m.time >= MORNING.seconds ? 'Last cups' : clock(m.time, eveningOf(g)));
   set('sold', `${cups(m.tally.sold)} · ${rupees(m.tally.took + m.tally.tips)}`);
   const left = Math.floor(Math.min(...GOOD_IDS.map((id, i) => m.shelf[id] / m.settings.recipe[i])));
   set('shelf', m.soldOut ? `Sold out: the ${m.soldOut.good === 'patti' ? 'patti' : m.soldOut.good} ran out.` : `Left on the shelf: enough for ${cups(left)}.`);

@@ -18,6 +18,7 @@ export function parse(text: string | null): Game | 'newer' | null {
     g.people ??= blankMemories();
     // and those who came into the story later are strangers still
     g.people = { ...blankMemories(), ...g.people };
+    if (g.home) g.home.people = { ...blankMemories(), ...g.home.people };
     // the price slate was once the only thing to buy
     const old = g as Game & { slate?: boolean };
     g.things ??= old.slate ? ['slate'] : [];

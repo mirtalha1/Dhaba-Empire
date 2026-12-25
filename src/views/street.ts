@@ -5,6 +5,7 @@ import { spotOf, type Customer, type Morning } from '../rules/morning.ts';
 import { COTS, endFor } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
+import type { CityId } from '../content/cities.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { BULBS, paintFineBunting, paintFineGoat, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
@@ -99,6 +100,8 @@ export class Street extends Phaser.Scene {
   /** Whether what the festival sells has been got ready. */
   private prepared = false;
   private kites!: Phaser.GameObjects.Graphics;
+  private town: CityId = 'lalamusa';
+  private evening = false;
   /** The price chalked on the slate, once there is one. */
   private slate: number | null = null;
   private slateSign: Phaser.GameObjects.Image | null = null;
@@ -137,19 +140,21 @@ export class Street extends Phaser.Scene {
   }
 
   /** The kind of morning it is: its weather, what stands in the fields and which festival is on. */
-  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean): void {
-    const same = weather === this.weather && field === this.field && festival === this.festival;
+  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean, town: CityId = 'lalamusa', evening = false): void {
+    const same = weather === this.weather && field === this.field && festival === this.festival && town === this.town && evening === this.evening;
     if (same && prepared === this.prepared) return;
     this.weather = weather;
     this.field = field;
     this.festival = festival;
     this.prepared = prepared;
+    this.town = town;
+    this.evening = evening;
     if (!this.ready) return;
     if (same) this.paintScene(); else this.rebuild();
   }
 
-  /** In Ramzan the stall opens at sunset. */
-  private get night(): boolean { return this.festival === 'ramzan'; }
+  /** In Ramzan the stall opens at sunset, and among the cinemas it always does. */
+  private get night(): boolean { return this.evening; }
 
   /** Whether Master Akram's children are at their letters under the left-hand tree, with Amma Sakina's milk beside them. */
   setLesson(on: boolean, milk: boolean): void {
@@ -318,7 +323,7 @@ export class Street extends Phaser.Scene {
   private scenery(focus: Focus): Piece[] {
     const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
     const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
-      key: `${name}-${w}-${this.field}-${this.festival}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
+      key: `${name}-${w}-${this.field}-${this.festival}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
       x: crop.x,
       y: crop.y,
@@ -326,7 +331,7 @@ export class Street extends Phaser.Scene {
     });
     const list = [
       piece('sky', 0, (c) => paintFineSky(c, l, w, d, this.night)),
-      piece('land', 2, (c) => paintFineLand(c, l, w, d, this.field)),
+      piece('land', 2, (c) => paintFineLand(c, l, w, d, this.field, this.town)),
       // the stall and the stone sort by the line they stand on, so people in front are drawn over them, and not behind
       piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),

@@ -39,7 +39,7 @@ test('the four later people wait for their chapter', () => {
   const come = (since: number[]) => new Set(Array.from({ length: 12 }, (_, i) => guestsFor(g.people, 40 + i, 7, since)).flat().map((x) => x.who));
   assert.deepEqual([...come([])].sort(), ['amma', 'master']);
   assert.deepEqual([...come([30])].sort(), ['amma', 'master', 'painter', 'shabana']);
-  assert.equal(come([30, 35]).size, WHO.length);
+  assert.equal(come([30, 35]).size, WHO.filter((w) => !PEOPLE[w].city).length);
 });
 
 test('every scene that asks has both endings', () => {

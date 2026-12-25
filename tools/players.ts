@@ -3,8 +3,8 @@ import { PRICE, START_CASH, NAME } from '../src/content/economy.ts';
 import { advance, openMorning, usualStall, type Settings } from '../src/rules/morning.ts';
 import { advanceChapter, answer, borrow, buyThing, getReady, priceOfThing, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, topUpCost, type Game } from '../src/rules/game.ts';
 import { PEOPLE, WHO } from '../src/content/characters.ts';
-import { SPICE_IDS, liftOf, offered, type ThingId } from '../src/rules/things.ts';
-import { weatherOf } from '../src/rules/game.ts';
+import { SPICE_IDS, liftOf, type ThingId } from '../src/rules/things.ts';
+import { offeredNow, weatherOf } from '../src/rules/game.ts';
 import { cardOf } from '../src/rules/people.ts';
 import { festivalOn } from '../src/rules/calendar.ts';
 import type { Recipe } from '../src/rules/cup.ts';
@@ -34,7 +34,7 @@ export function play(settings: Settings, seeds = 60, mornings = 1) {
 export function furnish(g: Game): ThingId[] {
   const got: ThingId[] = [];
   advanceChapter(g);
-  for (const t of offered(g.things, g.day, g.since)) if (g.cash - priceOfThing(g, t.id) >= topUpCost(g, likelyCups(g)) && buyThing(g, t.id)) got.push(t.id);
+  for (const t of offeredNow(g)) if (g.cash - priceOfThing(g, t.id) >= topUpCost(g, likelyCups(g)) && buyThing(g, t.id)) got.push(t.id);
   return got;
 }
 

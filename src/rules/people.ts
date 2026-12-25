@@ -2,6 +2,7 @@
 import { PEOPLE, WHO, type Scene, type Who } from '../content/characters.ts';
 import type { Recipe } from './cup.ts';
 import { makeRng } from './rng.ts';
+import type { CityId } from '../content/cities.ts';
 
 export interface Memory {
   /** The morning they were first served, or 0. */
@@ -39,12 +40,13 @@ export interface GuestCup { who: Who; off: number; line: string }
 const blank = (): Memory => ({ met: 0, cups: 0, right: 0, wrongRun: 0, last: null, cup: null, scene: 0, sceneDay: 0, pending: false, answers: {} });
 export const blankMemories = (): Memories => Object.fromEntries(WHO.map((who) => [who, blank()])) as Memories;
 
-export function guestsFor(people: Memories, day: number, seed: number, since: readonly number[] = []): Guest[] {
+export function guestsFor(people: Memories, day: number, seed: number, since: readonly number[] = [], city?: CityId, arrived = 1): Guest[] {
   return WHO.flatMap((who, i) => {
     const page = PEOPLE[who], m = people[who];
     // those of a later chapter wait for it, and then come in their turn
-    const began = page.chapter ? since[page.chapter - 2] : 0;
-    if (began === undefined || day < began + page.from) return [];
+    const began = page.chapter ? since[page.chapter - 2] : arrived - 1;
+    // those of the home town stay there, and Lahore has its own
+    if (!!page.city !== !!city || began === undefined || day < began + page.from) return [];
     const random = makeRng(seed + day * 389 + i * 7919);
     const here = random();
     // until they are met they come every morning
@@ -96,6 +98,8 @@ export const thingFactor = (p: Memories): number => (!told('painter', p.painter,
 export const wordFactor = (p: Memories): number => (!told('shabana', p.shabana, 'drops') ? 1 : p.shabana.answers.team === 'yes' ? 1.06 : 1.03) * (!told('bilal', p.bilal, 'junction') ? 1 : p.bilal.answers.fee === 'yes' ? 1.06 : 1.03);
 /** What Gul Khan's sack from Peshawar takes off the price of patti. */
 export const pattiFactor = (p: Memories): number => (told('gul', p.gul, 'wedding') && p.gul.answers.bag === 'yes' ? 0.9 : 1);
+/** What Jeera's and Hina's friendship does for a stall in Lahore. */
+export const lahoreFactor = (p: Memories): number => (!told('jeera', p.jeera, 'fleet') ? 1 : p.jeera.answers.meter === 'yes' ? 1.08 : 1.03) * (!told('hina', p.hina, 'result') ? 1 : p.hina.answers.stall === 'yes' ? 1.08 : 1.03);
 export const lessonOn = (p: Memories): boolean => told('master', p.master, 'lesson') && p.master.answers.slates === 'yes';
 
 export function feeling(m: Memory, woman: boolean): string {
@@ -112,6 +116,8 @@ const REMEMBERED: Record<string, { yes: string; no: string }> = {
   team: { yes: 'You gave the team their chai.', no: 'Her table went to the post office.' },
   bag: { yes: 'You kept the bag untouched.', no: 'You borrowed from what was left with you.' },
   fee: { yes: 'You paid the exam fee.', no: 'You told him the roof comes first.' },
+  meter: { yes: 'You lent him the money for the repair.', no: 'You could not spare it.' },
+  stall: { yes: 'You let them paint your wall.', no: 'You kept your wall as it was.' },
 };
 
 export function remembered(m: Memory, woman: boolean): string[] {

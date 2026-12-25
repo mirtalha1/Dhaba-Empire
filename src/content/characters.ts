@@ -3,8 +3,8 @@
 import type { Recipe } from '../rules/cup.ts';
 import type { Look } from '../views/paint/people.ts';
 
-export type Who = 'master' | 'amma' | 'painter' | 'shabana' | 'gul' | 'bilal';
-export const WHO: readonly Who[] = ['master', 'amma', 'painter', 'shabana', 'gul', 'bilal'];
+export type Who = 'master' | 'amma' | 'painter' | 'shabana' | 'gul' | 'bilal' | 'jeera' | 'hina';
+export const WHO: readonly Who[] = ['master', 'amma', 'painter', 'shabana', 'gul', 'bilal', 'jeera', 'hina'];
 
 export interface Scene {
   id: string;
@@ -29,6 +29,8 @@ export interface Character {
   woman: boolean;
   /** The chapter from which they can come by. */
   chapter?: 2 | 3;
+  /** They are of Lahore. */
+  city?: 'lahore';
   look: Look;
   /** What they come out with when it rains. */
   rain: Pick<Look, 'rain' | 'wet'>;
@@ -207,5 +209,59 @@ export const PEOPLE: Record<Who, Character> = {
       { id: 'junction', cups: 5, after: 5, title: 'Lalamusa Junction', text: 'Passed! Eleventh out of four thousand. He has a uniform, a stamp and a window at the station, and he has told a whole platform where the good chai is.', quote: 'Agla station: Chai!', ifNo: { of: 'fee', title: 'A red shirt', text: 'He has a porter’s job at the station now. He will sit the exam next year. When passengers ask him about chai, he points at you.' } },
     ],
     other: 'Master Akram hears his answers, and marks them in red.',
+  },
+  jeera: {
+    name: 'Jeera',
+    stranger: 'A rickshaw driver',
+    job: 'Drives an auto rickshaw',
+    routine: 'Comes between fares, engine still ticking.',
+    woman: false,
+    city: 'lahore',
+    look: { skin: '#a96c42', top: '#3f6d8c', hat: 1, mush: true },
+    rain: { rain: 'coat', wet: '#c9a227' },
+    cup: [3, 5, 4],
+    from: 2,
+    arrives: [20, 60],
+    hello: ['Oye, jaldi de yaar, sawari khari hai.', 'Lahore Lahore ae!', 'Meter kharab hai, dil nahi.', 'Aaj Mall Road band thi.'],
+    right: ['Ae hoi na chah!', 'Rickshaw wargi tez, wah!', 'Sara din isi pe chalega.', 'Swaad aa gaya, paaji.'],
+    wrong: [
+      [['Dudh hor pao, paaji.', 'Kaali chah? Dudh pao.'], ['Dudh bohta ae, paaji.', 'Eh lassi ae ke chah?']],
+      [['Patti tez karo, paaji.', 'Ankh nahi khuldi.'], ['Patti kaurhi ae.', 'Zara halki, paaji.']],
+      [['Cheeni hor pao.', 'Phikki ae, paaji.'], ['Cheeni ghat karo.', 'Sharbat bana dita!']],
+    ],
+    scenes: [
+      { id: 'met', cups: 0, after: 0, title: 'Jeera', text: 'He parks across your front without asking. His rickshaw has a tiger on the back and a poem about mothers on the side. In five minutes you know which streets are dug up, which policeman takes tea money, and that he has never once left Lahore.' },
+      { id: 'routes', cups: 2, after: 2, title: 'Every gali', text: 'He draws the old city on your counter with a wet finger: twelve gates and a thirteenth that only he counts. He is very firm about it.', quote: 'Jinne Lahore nai vekhya, o jamya hi nai!' },
+      { id: 'meter', cups: 4, after: 3, title: 'A dead engine', text: 'The engine has seized. No rickshaw, no fares, and the owner wants his daily rent whether it runs or not. He does not ask. He just stops talking, which is worse.', ask: { yes: 'Lend him the repair', no: 'You cannot spare it', cost: 6000, said: { yes: 'He counts it twice and swears on three saints. The engine is coughing again by evening.', no: 'He nods and says of course, of course. He borrows from the man at the paan shop at a worse rate.' } } },
+      { id: 'fleet', cups: 5, after: 4, title: 'Every rickshaw in Lahore', text: 'He has paid you back to the rupee, and told the whole stand where he drinks. There are rickshaws three deep outside at eight in the morning.', quote: 'Paaji, main tuhada bill board aan!', ifNo: { of: 'meter', title: 'Back on the road', text: 'He is driving again, on someone else’s money. He still stops, and now and then he brings another driver.' } },
+    ],
+    other: 'He gives Hina a lift on exam days and will not take the fare.',
+  },
+  hina: {
+    name: 'Hina',
+    stranger: 'A student with a tube of drawings',
+    job: 'Studies art at the old college',
+    routine: 'Comes after class, ink on her fingers.',
+    woman: true,
+    city: 'lahore',
+    look: { skin: '#dda873', top: '#c4486a', dup: '#2f6f6a', f: true },
+    rain: { rain: 'umbrella', wet: '#c4486a' },
+    cup: [5, 3, 3],
+    from: 3,
+    arrives: [120, 180],
+    hello: ['Ek chai, please. Raat bhar jaagi hoon.', 'Aapka stall sketch kar sakti hoon?', 'Aaj jury thi.', 'Hostel ki chai to chai hi nahi.'],
+    right: ['Perfect. Bilkul ghar jaisi.', 'Is rang ki chai paint karni hai.', 'Ab drawing banegi!', 'Shukriya, bohat achi hai.'],
+    wrong: [
+      [['Thora aur doodh, please.', 'Zara kaali hai.'], ['Doodh zyada ho gaya.', 'Yeh to doodh hai, chai kahan?']],
+      [['Patti thori aur?', 'Rang nahi aaya.'], ['Bohat karak hai.', 'Haath kaanp rahe hain.']],
+      [['Thori meethi kar dein.', 'Phiki hai.'], ['Cheeni kam rakhiye.', 'Bohat meethi!']],
+    ],
+    scenes: [
+      { id: 'met', cups: 0, after: 0, title: 'Hina', text: 'She sits on the edge of the bench with a board on her knees and draws your kettle. She has been sent out to draw “the living city”, and you are what is nearest to the bus stop.' },
+      { id: 'sketch', cups: 2, after: 2, title: 'Your own face', text: 'She shows you the page. It is you, pouring. You look more tired than you thought, and kinder.', quote: 'Aap hamesha pehle cup dekhte hain, phir banday ko.' },
+      { id: 'stall', cups: 4, after: 3, title: 'A wall to paint', text: 'Her final project needs a wall in the open city. Hers would be truck art, but about people who are never put on trucks: a sweeper, a lady health worker, a chai maker. Paint costs money, and it is your wall.', ask: { yes: 'Buy the paint', no: 'Keep your wall', cost: 4000, said: { yes: 'She paints for nine evenings. On the tenth there is a man from a newspaper.', no: 'She finds a wall behind the college. It is a good wall, and nobody walks past it.' } } },
+      { id: 'result', cups: 5, after: 4, title: 'In the newspaper', text: 'First in her year. People come to be photographed by the wall and stay for chai, and a few ask which one of the painted faces is you.', quote: 'Ammi ne akhbar ki cutting frame karwai hai!', ifNo: { of: 'stall', title: 'She passed', text: 'She passed, well enough. She still draws your kettle when she is nervous.' } },
+    ],
+    other: 'Jeera says she once painted his rickshaw’s tiger to look less like a cat.',
   },
 };

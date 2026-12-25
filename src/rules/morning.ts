@@ -1,10 +1,11 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
 import { CUP_LINES, DEAR_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { TOWNS, type CityId } from '../content/cities.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
 import type { Guest, GuestCup } from './people.ts';
@@ -82,6 +83,8 @@ export interface Tally {
 }
 
 export interface Morning {
+  /** Which town the stall stands in; none for Lalamusa. */
+  town?: CityId;
   seed: number;
   time: number;
   stars: number;
@@ -137,8 +140,8 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null): Arrival[] {
-  const crowd = perks.more * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : MORNING.rush;
+function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId): Arrival[] {
+  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : TOWNS[town].rush;
   const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * (weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather]) * crowd);
   const total = rush.reduce((a, b) => a + b, 0);
   const slice = MORNING.seconds / rush.length;
@@ -173,6 +176,7 @@ export interface Stall {
   perks: Perks;
   festival?: FestivalId | null;
   ready?: boolean;
+  town?: CityId;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
@@ -181,7 +185,7 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const due = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null);
+  const due = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa');
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -204,6 +208,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     dice: (seed ^ 0x2545f491) | 0,
     perks: { ...stall.perks },
     festival: stall.festival ?? null,
+    town: stall.town,
     ready: !!stall.ready,
   };
 }
@@ -263,9 +268,10 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // the one with a name gets the cup set on their page, when the shelf can still make it
   const own = c.who ? guestOf(m, c)?.cup : null;
   const recipe = own && cupsFrom(m.shelf, own) >= 1 ? own : m.settings.recipe;
-  const fair = fairPrice(recipe, m.stars) * (1 + lift);
-  const wrong = worstPart(recipe);
-  const off = wrong ? Math.abs(recipe[wrong.part] - ROAD_LIKES[wrong.part]) : 0;
+  const town = TOWNS[m.town ?? 'lalamusa'];
+  const fair = fairPrice(recipe, m.stars, town.likes) * (1 + lift) * town.fair;
+  const wrong = worstPart(recipe, town.likes);
+  const off = wrong ? Math.abs(recipe[wrong.part] - town.likes[wrong.part]) : 0;
   const theirs = c.who ? PEOPLE[c.who].cup : null;
   /** How many bars the cup is from what they like, and the part that is furthest out. */
   const away = theirs ? theirs.reduce((a, v, i) => a + Math.abs(recipe[i] - v), 0) : 0;
@@ -277,7 +283,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   if (masala) { m.tally.spice = (m.tally.spice ?? 0) + spiceCost(masala); m.tally.cost += spiceCost(masala); }
   useCup(m.shelf, recipe);
   // a cup near what they like, at a price that feels fair, is what builds a name
-  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe) + lift);
+  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe, town.likes) + lift);
   const waited = Math.max(0, 1 - c.queued / (m.perks.patience * 1.5));
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
@@ -342,9 +348,10 @@ function stepOne(m: Morning, out: Happening[]): void {
         continue;
       }
       // those with a name come for their cup, whatever it costs today
-      if (!c.who && c.mind >= willing(price, fairPrice(recipe, m.stars) * lifted)) {
+      const town = TOWNS[m.town ?? 'lalamusa'], worth = (r: Recipe) => fairPrice(r, m.stars, town.likes) * town.fair * lifted;
+      if (!c.who && c.mind >= willing(price, worth(recipe))) {
         // with the same throw: would a good cup at this price have done it? Then it was the cup, not the price
-        if (c.mind < willing(price, fairPrice([...ROAD_LIKES], m.stars) * lifted)) {
+        if (c.mind < willing(price, worth([...town.likes] as Recipe))) {
           m.tally.poorCup++;
           if (throwDie(m) < MOOD.sayAway) say(m, c, POOR_CUP_LINES, out);
         } else {

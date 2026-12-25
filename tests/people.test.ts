@@ -59,7 +59,8 @@ test('knowing someone by name lets them stand near you, and strangers still keep
 });
 
 /** Those who come from the first chapter. */
-const EARLY = WHO.filter((who) => !PEOPLE[who].chapter);
+const HOME = WHO.filter((who) => !PEOPLE[who].city);
+const EARLY = HOME.filter((who) => !PEOPLE[who].chapter);
 
 test('a player who listens reaches the lesson, the school and the calf', () => {
   for (let seed = 1; seed <= 5; seed++) {
@@ -124,8 +125,8 @@ test('a stall saved before the people with names keeps everything and meets them
 test('once the later chapters are reached, all six stories can be heard to their end, either way', () => {
   for (const reply of ['yes', 'no'] as const) {
     const { g, told, lowest } = friends(2, 60, reply, true, [1, 1]);
-    assert.equal(told.length, WHO.reduce((a, who) => a + PEOPLE[who].scenes.length, 0), told.map((t) => `${t.day} ${t.title}`).join(', '));
+    assert.equal(told.length, HOME.reduce((a, who) => a + PEOPLE[who].scenes.length, 0), told.map((t) => `${t.day} ${t.title}`).join(', '));
     assert.ok(lowest >= 0);
-    assert.ok(WHO.every((who) => !g.people[who].pending));
+    assert.ok(HOME.every((who) => !g.people[who].pending));
   }
 });

@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, advanceChapter } from './rules/game.ts';
+import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, advanceChapter, eveningOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
 import type { Spice, ThingId } from './rules/things.ts';
@@ -29,6 +30,7 @@ let g: Game = saved && saved !== 'newer' ? saved : fresh();
 const tooNew = saved === 'newer';
 let market = false, changing = false, erasing = false;
 let person: Who | null = null;
+let moving: View['moving'] = null;
 let said: View['said'] = null;
 /** With nothing kept in this browser, the other copy is waited for before a new stall is begun. */
 let looking = !saved;
@@ -73,7 +75,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, changing, erasing, looking, person, said });
+const view = (): View => ({ g, market, changing, erasing, looking, person, said, moving });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -90,7 +92,7 @@ function hud(): void {
 function show(): void {
   street.morning = g.morning;
   const on = festivalOn(g.day);
-  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day);
+  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day, g.city ?? 'lalamusa', eveningOf(g));
   street.setThings(g.things);
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
@@ -123,6 +125,7 @@ function adopt(other: Game): void {
   market = changing = erasing = false;
   person = null;
   said = null;
+  moving = null;
   comeBack(g, Date.now());
   clearOver();
   render();
@@ -168,7 +171,7 @@ function clearOver(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, pcup, thing, masala, do: what } = button.dataset;
+  const { cup, price, buy: pack, pcup, thing, masala, spot, manager, take, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (pcup && person) {
@@ -185,6 +188,8 @@ panel.addEventListener('click', (e) => {
       if (i < PARTS.length) next.recipe[i as 0 | 1 | 2] = level;
     }
     change(g, next);
+  } else if (moving && (spot || manager || take)) {
+    moving = { spot: (spot as Spot) ?? moving.spot, manager: (manager as Manager) ?? moving.manager, take: take ? Number(take) : moving.take };
   } else if (masala !== undefined) {
     change(g, { ...g.settings, masala: (masala || null) as Spice | null });
   } else if (thing) {
@@ -197,7 +202,7 @@ panel.addEventListener('click', (e) => {
     buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         changing = false;
@@ -211,6 +216,15 @@ panel.addEventListener('click', (e) => {
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);
     else if (act === 'advance') advanceChapter(g);
+    else if (act === 'part') payPart(g);
+    else if (act === 'moving') moving = { spot: 'anarkali', manager: managers(g)[0], take: TAKE[1] };
+    else if (act === 'stay') moving = null;
+    else if (act === 'move' && moving) {
+      if (move(g, moving.spot, moving.manager, moving.take)) {
+        moving = null;
+        clearOver();
+      }
+    }
     else if (act === 'borrow') borrow(g);
     else if (act === 'page') person = about;
     else if (act === 'closepage') person = null;
@@ -226,6 +240,7 @@ panel.addEventListener('click', (e) => {
       // the count of saves carries on, so that the old stall cannot come back from another copy
       g = { ...fresh(), saves: g.saves };
       erasing = false;
+      moving = null;
       clearOver();
     } else if (act === 'next') {
       nextDay(g);
@@ -235,7 +250,7 @@ panel.addEventListener('click', (e) => {
       clearOver();
     }
     changedAt = performance.now();
-    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage', 'advance'].includes(act)) panel.scrollTop = 0;
+    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -364,4 +379,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d)); }, give: (rupees: number) => { g.cash += rupees; render(); } };
