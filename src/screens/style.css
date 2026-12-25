@@ -112,3 +112,9 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 .story .quiet { width: 100%; clear: both; }
 .answers { display: grid; gap: 6px; clear: both; }
 .bub b { display: block; font-size: 11px; color: #7a5a8a; }
+/* What goes in the pot: one of a few, chosen by a tap. */
+.pot { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card); padding: 3px 3px 3px 10px; font-weight: 600; }
+.pot div { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.pot button { min-width: 62px; min-height: 40px; padding: 2px 8px; background: var(--well); font-weight: 600; font-size: 14px; }
+.pot button.on { background: var(--gold); color: var(--dink); }
+@media (max-height: 660px) and (max-width: 819px) { .pot button { min-height: 34px; min-width: 52px; } }

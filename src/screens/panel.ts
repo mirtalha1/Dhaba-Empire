@@ -1,7 +1,7 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
-import { GOODS, MORNING, PRICE, UDHAAR_CUPS } from '../content/economy.ts';
-import { comingNext, offered, perksOf, type Thing } from '../rules/things.ts';
+import { GOODS, MORNING, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
+import { SPICE_IDS, comingNext, offered, perksOf, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
@@ -82,9 +82,17 @@ function priceRow(price: number): string {
   return `<div class="step"><span>${label}</span><button data-price="-1" aria-label="Lower the price"${price <= PRICE.min ? ' disabled' : ''}>−</button><output>Rs ${price}</output><button data-price="1" aria-label="Raise the price"${price >= PRICE.max ? ' disabled' : ''}>+</button></div>`;
 }
 
+/** What goes in the pot, once there is anything to put in it. */
+function potRow(g: Game): string {
+  const have = SPICE_IDS.filter((id) => g.things.includes(id));
+  if (!have.length) return '';
+  const chip = (id: string, name: string) => `<button data-masala="${id}" class="${(g.settings.masala ?? '') === id ? 'on' : ''}" aria-pressed="${(g.settings.masala ?? '') === id}">${name}</button>`;
+  return `<div class="pot"><span>In the pot</span><div>${chip('', 'Nothing')}${have.map((id) => chip(id, SPICES[id].name)).join('')}</div></div>`;
+}
+
 function controls(g: Game): string {
   const cup = GOOD_IDS.map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
-  return `<div class="steps">${cup}${priceRow(g.settings.price)}</div>
+  return `<div class="steps">${cup}${potRow(g)}${priceRow(g.settings.price)}</div>
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
 
@@ -163,6 +171,7 @@ export function panelHtml(v: View): string {
       ${row('Taken for chai', `+ ${rupees(r.took)}`)}
       ${r.tips ? row('Tips', `+ ${rupees(r.tips)}`) : ''}
       ${r.rusks ? row('Rusks, after the baker', `+ ${rupees(r.rusks)}`) : ''}
+      ${r.spice ? row('For the pot', `− ${rupees(r.spice)}`) : ''}
       ${row('Gas', `− ${rupees(r.gas)}`)}
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}

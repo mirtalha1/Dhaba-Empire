@@ -208,6 +208,32 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
     });
   }
 
+  // a low stand past the signpost for what goes in the pot: each jar as it is bought
+  if (has('elaichi') || has('adrak') || has('gur')) {
+    const x = x0 + w + 28;
+    shade(x + 7, 8);
+    edged(c, d, (p) => {
+      for (const leg of [x + 1, x + 12]) p.rect(leg, b - 5, 1, 5, C.dwood);
+      p.rect(x, b - 6.2, 14, 1.4, C.wood);
+      p.rect(x, b - 6.2, 14, 0.4, C.lwood);
+      if (has('elaichi')) {
+        p.poly([[x + 0.8, b - 6.2], [x + 0.8, b - 10], [x + 1.8, b - 11], [x + 3.6, b - 11], [x + 4.6, b - 10], [x + 4.6, b - 6.2]], '#d9eef2');
+        for (const [px, py] of [[1.4, 7], [2.7, 7.3], [2, 8.4], [3.4, 8.2], [1.7, 9.6], [3, 9.5]]) p.oval(x + px, b - py, 0.6, 0.45, '#7fae4a');
+        p.rect(x + 1.4, b - 12.2, 2.6, 1.3, C.green);
+      }
+      if (has('adrak')) {
+        p.poly([[x + 5.2, b - 9], [x + 10, b - 9], [x + 9.4, b - 6.2], [x + 5.8, b - 6.2]], '#a9743a');
+        p.line([[x + 5.4, b - 7.8], [x + 9.8, b - 7.8]], 0.35, '#7a4f22');
+        for (const [px, py, r] of [[6.4, 9.6, 1], [8, 10.2, 1.2], [9.2, 9.4, 0.8], [7.3, 11, 0.6]]) p.oval(x + px, b - py, r, r * 0.8, '#d8b377');
+        p.oval(x + 8.4, b - 10.6, 0.4, 0.4, '#f3dcae');
+      }
+      if (has('gur')) {
+        p.poly([[x + 10.4, b - 6.2], [x + 10.8, b - 9], [x + 12, b - 9.8], [x + 13.4, b - 9], [x + 13.8, b - 6.2]], '#8a4b16');
+        p.line([[x + 11.4, b - 8.6], [x + 12.4, b - 9.2]], 0.5, '#c57c32');
+      }
+    });
+  }
+
   // CHAI on a board, on a bamboo post
   if (has('board')) edged(c, d, (p) => {
     // low enough to stay clear of the button in the corner of the picture

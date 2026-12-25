@@ -38,7 +38,20 @@ export const THINGS = [
   { id: 'burner', day: 10, rupees: 900, name: 'Better burner', does: 'Each cup costs Rs 2 less in gas.', gas: 2 },
   { id: 'jhandi', day: 11, rupees: 600, name: 'Jhandiyan', does: 'Paper flags on a string, bright from the road. More people stop.', more: 1.03 },
   { id: 'paint', day: 12, rupees: 1000, name: 'Truck paint for the table', does: 'Painted the way the trucks are. More people stop, and some tip.', more: 1.02, tip: 0.05 },
+  { id: 'elaichi', day: 13, rupees: 300, name: 'Jar of elaichi', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
+  { id: 'adrak', day: 14, rupees: 500, name: 'Basket of adrak', does: 'Ginger for the pot. It warms people up in fog and rain.' },
+  { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery for the pot. Best on foggy mornings, and it costs more a cup.' },
 ] as const;
+
+/**
+ * What can go in the pot, one at a time. `cup` is what it adds to the cost of a cup. `love` is how much more the cup
+ * is worth to people in each weather: more of them pay the price, and they go away happier.
+ */
+export const SPICES = {
+  elaichi: { name: 'Elaichi', cup: 2, love: { clear: 0.07, fog: 0.05, rain: 0.05 } },
+  adrak: { name: 'Adrak', cup: 2, love: { clear: 0.02, fog: 0.11, rain: 0.13 } },
+  gur: { name: 'Gur', cup: 4, love: { clear: 0.02, fog: 0.16, rain: 0.07 } },
+} as const;
 
 /** A rusk is sold for this and costs this from the baker. */
 export const RUSK = { price: 15, cost: 8 } as const;

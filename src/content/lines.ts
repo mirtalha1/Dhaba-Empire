@@ -35,3 +35,9 @@ export const WEATHER_LINES = {
   fog: ['Thand mein chai, wah!', 'Haath to garam hue.', 'Dhund mein kuch nazar nahi aata.', 'Is sardi mein yahi dawa hai.', '{Kaanp raha tha|Kaanp rahi thi}, ab theek hai.', 'Kya dhund hai aaj!', 'Thand haddiyon tak hai.', 'Bhaap dekh ke ruk {gaya|gayi}.'],
   rain: ['Baarish mein chai ka maza!', '{Bheeg gaya|Bheeg gayi}, chai do.', 'Chhat daal lo, ustaad!', 'Paani chai mein ja raha hai!', 'Har taraf keechar hai.', 'Kya jhari lagi hai!', 'Chhatri bhool {gaya|gayi} aaj.', 'Pakoray hote to maza aata.'],
 } as const;
+/** Said when something from the pot is noticed. */
+export const SPICE_LINES = {
+  elaichi: ['Elaichi ki khushbu!', 'Wah, elaichi wali.', 'Elaichi daali hai, haan?', 'Khushbu door tak aati hai.'],
+  adrak: ['Adrak wali! Wah.', 'Gala khul gaya.', 'Sardi bhaag gayi.', 'Adrak ne jaan daal di.'],
+  gur: ['Gur wali chai, gaon yaad aa gaya.', 'Gur ka apna maza hai.', 'Nani aise banati thin.', 'Gur ne garam kar diya.'],
+} as const;

@@ -4,7 +4,7 @@ import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
 import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup } from './rules/game.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
-import type { ThingId } from './rules/things.ts';
+import type { Spice, ThingId } from './rules/things.ts';
 import { cardOf, lessonOn } from './rules/people.ts';
 import type { Recipe } from './rules/cup.ts';
 import { paintFinePerson } from './views/paint/fine/people.ts';
@@ -160,7 +160,7 @@ function clearOver(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, pcup, thing, do: what } = button.dataset;
+  const { cup, price, buy: pack, pcup, thing, masala, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (pcup && person) {
@@ -177,6 +177,8 @@ panel.addEventListener('click', (e) => {
       if (i < PARTS.length) next.recipe[i as 0 | 1 | 2] = level;
     }
     change(g, next);
+  } else if (masala !== undefined) {
+    change(g, { ...g.settings, masala: (masala || null) as Spice | null });
   } else if (thing) {
     // a second tap must not buy whatever has just moved up into its place
     if (performance.now() - changedAt < 500) return;

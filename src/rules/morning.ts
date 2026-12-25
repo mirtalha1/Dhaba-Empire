@@ -1,8 +1,8 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { MOOD, MORNING, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
-import { perksOf, type Perks } from './things.ts';
-import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
+import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
 import type { Guest, GuestCup } from './people.ts';
@@ -46,6 +46,8 @@ export interface Customer {
 export interface Settings {
   recipe: Recipe;
   price: number;
+  /** What goes in the pot, if anything. */
+  masala?: Spice | null;
 }
 
 export interface Tally {
@@ -66,6 +68,8 @@ export interface Tally {
   guests?: GuestCup[];
   /** Buyers who added a rusk. */
   rusks?: number;
+  /** Rupees of elaichi, adrak or gur used. */
+  spice?: number;
 }
 
 export interface Morning {
@@ -238,11 +242,11 @@ const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.wea
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
-  const { price } = m.settings;
+  const { price, masala } = m.settings, lift = liftOf(masala, m.weather);
   // the one with a name gets the cup set on their page, when the shelf can still make it
   const own = c.who ? guestOf(m, c)?.cup : null;
   const recipe = own && cupsFrom(m.shelf, own) >= 1 ? own : m.settings.recipe;
-  const fair = fairPrice(recipe, m.stars);
+  const fair = fairPrice(recipe, m.stars) * (1 + lift);
   const wrong = worstPart(recipe);
   const off = wrong ? Math.abs(recipe[wrong.part] - ROAD_LIKES[wrong.part]) : 0;
   const theirs = c.who ? PEOPLE[c.who].cup : null;
@@ -253,9 +257,10 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   m.tally.sold++;
   m.tally.took += price;
   m.tally.cost += Math.round(GOOD_IDS.reduce((a, g, i) => a + recipe[i] * m.step[g], 0) + m.perks.gas);
+  if (masala) { m.tally.spice = (m.tally.spice ?? 0) + spiceCost(masala); m.tally.cost += spiceCost(masala); }
   useCup(m.shelf, recipe);
   // a cup near what they like, at a price that feels fair, is what builds a name
-  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : tasteOf(recipe);
+  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe) + lift);
   const waited = Math.max(0, 1 - c.queued / (m.perks.patience * 1.5));
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
@@ -274,7 +279,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   } else if (wrong && throwDie(m) < MOOD.grumble + off * MOOD.grumblePerStep) {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
     c.verdict = CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1];
-  } else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = HAPPY_LINES;
+  } else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = masala && throwDie(m) < 0.5 ? SPICE_LINES[masala] : HAPPY_LINES;
   else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
 }
 
@@ -306,7 +311,7 @@ function stepOne(m: Morning, out: Happening[]): void {
     if (c.says && m.time >= c.says.until) c.says = null;
     if (c.stage === 'coming' && c.t >= MORNING.walkIn) move(c, 'thinking');
     else if (c.stage === 'thinking' && c.t >= MORNING.think) {
-      const { recipe, price } = m.settings;
+      const { recipe, price, masala } = m.settings, lifted = 1 + liftOf(masala, m.weather);
       // those with a name never tire of waiting, so one who was still on the way when the shelf ran out is told here
       if (c.who && m.soldOut) {
         m.tally.missed++;
@@ -315,9 +320,9 @@ function stepOne(m: Morning, out: Happening[]): void {
         continue;
       }
       // those with a name come for their cup, whatever it costs today
-      if (!c.who && c.mind >= willing(price, fairPrice(recipe, m.stars))) {
+      if (!c.who && c.mind >= willing(price, fairPrice(recipe, m.stars) * lifted)) {
         // with the same throw: would a good cup at this price have done it? Then it was the cup, not the price
-        if (c.mind < willing(price, fairPrice([...ROAD_LIKES], m.stars))) {
+        if (c.mind < willing(price, fairPrice([...ROAD_LIKES], m.stars) * lifted)) {
           m.tally.poorCup++;
           if (throwDie(m) < MOOD.sayAway) say(m, c, POOR_CUP_LINES, out);
         } else {

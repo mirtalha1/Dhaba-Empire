@@ -1,7 +1,7 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
 import { AWAY, FIRST_SHELF, GOODS, MORNING, NAME, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE } from '../content/economy.ts';
-import { offered, perksOf, type ThingId } from './things.ts';
+import { offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { fairPrice, willing, type Recipe } from './cup.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, settle, type GuestCup, type Memories } from './people.ts';
@@ -23,6 +23,7 @@ export interface Report {
   /** What was made on rusks, once the baker is paid. */
   rusks?: number;
   gas: number;
+  spice?: number;
   lent: number;
   after: number;
   /** Steps of milk that had turned by the next morning. */
@@ -82,7 +83,7 @@ export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
   return out;
 }
 export const cupsReady = (g: Game): number => cupsFrom(g.shelf, g.settings.recipe);
-export const cupCostOf = (g: Game): number => costOfCup(g.settings.recipe, stepPrices(pricesOf(g)));
+export const cupCostOf = (g: Game): number => costOfCup(g.settings.recipe, stepPrices(pricesOf(g))) + spiceCost(g.settings.masala);
 export const basketCost = (g: Game): number => costOfPacks(g.basket, pricesOf(g));
 
 /** About how many cups a morning like this one may want: what was wanted last time, moved by the weather. */
@@ -186,10 +187,10 @@ export const cashNow = (g: Game): number => (g.morning && g.phase === 'open' ? g
 
 function close(g: Game): void {
   const m = g.morning!, t = m.tally;
-  const gas = t.sold * m.perks.gas, rusks = (t.rusks ?? 0) * (RUSK.price - RUSK.cost), bought = basketCost(g), lent = g.lent;
+  const gas = t.sold * m.perks.gas, rusks = (t.rusks ?? 0) * (RUSK.price - RUSK.cost), bought = basketCost(g), lent = g.lent, spice = t.spice ?? 0;
   // the shopkeeper is paid first, out of what came in; the box never goes below nothing
   const due = g.owed + lent;
-  const box = g.cash + t.took + t.tips + rusks - gas;
+  const box = g.cash + t.took + t.tips + rusks - gas - spice;
   const paid = Math.min(due, Math.max(0, box));
   const before = g.cash + bought - lent;
   g.cash = Math.max(0, box - paid);
@@ -200,7 +201,7 @@ function close(g: Game): void {
   const soured = Math.floor(g.shelf.milk * m.perks.sours);
   g.shelf.milk -= soured;
   const guests = t.guests ?? [];
-  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, rusks, gas, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, rusks, gas, spice, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
   g.stars = m.stars;
   g.heard = m.heard;
   settle(g.people, guests, g.day);
