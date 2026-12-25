@@ -1,8 +1,9 @@
 // Pretend players: play many mornings with a fixed habit and see what it earns. Run with `npm run players`.
 import { PRICE, START_CASH, NAME } from '../src/content/economy.ts';
 import { advance, openMorning, usualStall, type Settings } from '../src/rules/morning.ts';
-import { answer, borrow, buySlate, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, type Game } from '../src/rules/game.ts';
+import { answer, borrow, buyThing, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, topUpCost, type Game } from '../src/rules/game.ts';
 import { PEOPLE, WHO } from '../src/content/characters.ts';
+import { offered, type ThingId } from '../src/rules/things.ts';
 import { cardOf } from '../src/rules/people.ts';
 import type { Recipe } from '../src/rules/cup.ts';
 
@@ -27,14 +28,20 @@ export function play(settings: Settings, seeds = 60, mornings = 1) {
   return { sold: per(sum.sold), profit: per(sum.profit), tooDear: per(sum.tooDear), poorCup: per(sum.poorCup), gaveUp: per(sum.gaveUp), complaints: per(sum.complaints), stars: Math.round((sum.stars / seeds) * 100) / 100 };
 }
 
-/** A whole first week: stock up for what is likely, open, and buy the slate once it can be afforded. */
-export function week(seed: number, settings: Settings) {
+/** Buys whatever is on offer, oldest first, while there is still enough left over to stock the shelf. */
+export function furnish(g: Game): ThingId[] {
+  const got: ThingId[] = [];
+  for (const t of offered(g.things, g.day)) if (g.cash - t.rupees >= topUpCost(g, likelyCups(g)) && buyThing(g, t.id)) got.push(t.id);
+  return got;
+}
+
+/** The first mornings: buy what can be afforded, stock up for what is likely, and open. */
+export function week(seed: number, settings: Settings, mornings = 7) {
   const g = newGame(seed * 7717 + 3, 0);
   g.settings = structuredClone(settings);
-  const days = [];
-  let slateDay: number | null = null;
-  for (let d = 1; d <= 7; d++) {
-    if (buySlate(g)) slateDay = d;
+  const days = [], bought: ThingId[][] = [];
+  for (let d = 1; d <= mornings; d++) {
+    bought.push(furnish(g));
     if (needsUdhaar(g)) borrow(g);
     topUp(g, likelyCups(g));
     open(g);
@@ -42,7 +49,7 @@ export function week(seed: number, settings: Settings) {
     days.push({ ...g.report! });
     nextDay(g);
   }
-  return { days, slateDay, cash: g.cash, stars: g.stars };
+  return { days, bought, cash: g.cash, stars: g.stars, things: g.things };
 }
 
 /** A player who listens: moves one bar of someone's cup whenever they say what is wrong with it. */
@@ -81,10 +88,10 @@ export function friends(seed: number, mornings: number, reply: 'yes' | 'no', lis
 }
 
 if (import.meta.main) {
-  for (let seed = 0; seed < 3; seed++) {
-    const w = week(seed, { recipe: [3, 4, 3], price: 55 });
-    console.log(`week ${seed}: slate day ${w.slateDay}, end Rs ${w.cash}, ${w.stars.toFixed(2)} stars`);
-    for (const d of w.days) console.log(`  ${d.day}: sold ${d.sold} bought ${d.bought} took ${d.took} cash ${d.after} | ${d.advice}`);
+  for (const [name, settings] of [['good', { recipe: [3, 4, 3], price: 55 }], ['weak', { recipe: [3, 3, 3], price: 50 }]] as [string, Settings][]) {
+    const w = week(1, settings, 14);
+    console.log(`${name} player: end Rs ${w.cash}, ${w.stars.toFixed(2)} stars`);
+    w.days.forEach((d, i) => console.log(`  ${d.day}: got ${w.bought[i].join(' ') || '-'} | sold ${d.sold} cash ${d.after} | ${d.advice}`));
   }
   console.log(`Start cash Rs ${START_CASH}. One morning, 60 players each.`);
   for (const recipe of [[3, 3, 3], [3, 4, 3], [1, 1, 1], [5, 5, 5]] as Recipe[]) console.log('cup', recipe.join(''), JSON.stringify(play({ recipe, price: PRICE.start })));

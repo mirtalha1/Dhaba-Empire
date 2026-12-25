@@ -111,7 +111,7 @@ test('nothing is answered while the stall is open', () => {
 });
 
 test('a stall saved before the people with names keeps everything and meets them from here', () => {
-  const now = { ...newGame(4, 0), cash: 4321, day: 9, slate: true };
+  const now = { ...newGame(4, 0), cash: 4321, day: 9, things: ['slate' as const] };
   const { people, ...before } = now;
   const g = parse(JSON.stringify({ ...before, v: 1 }));
   assert.ok(g && g !== 'newer');

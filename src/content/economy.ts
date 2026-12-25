@@ -19,8 +19,29 @@ export const SOURS = 0.5;
 /** When the money will not stretch to this many cups, the shopkeeper lends the rest. */
 export const UDHAAR_CUPS = 10;
 
-/** A thing to save for: a black slate with the price chalked on it. */
-export const SLATE = { rupees: 2500, day: 3, more: 1.05 } as const;
+/**
+ * Small things for the stall, a new one on offer each morning, each priced so that a day's takings cover it.
+ * `day` is the first morning it is offered. The rest says what it does: more people stopping (a share), longer
+ * patience in the line (seconds), more tips (added chance), a quicker pour (seconds it takes), less milk turning
+ * (the share that still does), less gas a cup (rupees), and buyers who add a rusk (chance).
+ */
+export const THINGS = [
+  { id: 'garland', day: 1, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.03 },
+  { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai, and you keep the difference.', rusk: 0.25 },
+  { id: 'slate', day: 3, rupees: 500, name: 'Price slate', does: 'People see the price as they come up, so more stop.', more: 1.05 },
+  { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line.', patience: 6 },
+  { id: 'sacking', day: 5, rupees: 500, name: 'Wet sacking for the milk', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
+  { id: 'radio', day: 6, rupees: 700, name: 'Radio', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
+  { id: 'board', day: 7, rupees: 900, name: 'CHAI signboard', does: 'Read from far up the road, so more people stop.', more: 1.06 },
+  { id: 'gulab', day: 8, rupees: 300, name: 'Gulab in a painted pot', does: 'A rose by the table. A few more people stop.', more: 1.02 },
+  { id: 'kettle', day: 9, rupees: 1200, name: 'Brass kettle', does: 'Pours quicker, so the line moves faster.', pour: 2.5 },
+  { id: 'burner', day: 10, rupees: 900, name: 'Better burner', does: 'Each cup costs Rs 2 less in gas.', gas: 2 },
+  { id: 'jhandi', day: 11, rupees: 600, name: 'Jhandiyan', does: 'Paper flags on a string, bright from the road. More people stop.', more: 1.03 },
+  { id: 'paint', day: 12, rupees: 1000, name: 'Truck paint for the table', does: 'Painted the way the trucks are. More people stop, and some tip.', more: 1.02, tip: 0.05 },
+] as const;
+
+/** A rusk is sold for this and costs this from the baker. */
+export const RUSK = { price: 15, cost: 8 } as const;
 
 /** While you are away a cousin minds the stall, brings his own milk and keeps half. */
 export const AWAY = { hours: 2, most: 4, cups: 8 } as const;

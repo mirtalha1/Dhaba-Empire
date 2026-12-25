@@ -1,5 +1,6 @@
 // Keeping the game. A copy in this browser, and, where the page offers it, a private copy that follows the player
 // to their other phone or computer. An older copy is never written over a newer one.
+import { perksOf } from './rules/things.ts';
 import { VERSION, type Game } from './rules/game.ts';
 import { blankMemories } from './rules/people.ts';
 
@@ -15,6 +16,11 @@ export function parse(text: string | null): Game | 'newer' | null {
     if (!(typeof g.cash === 'number' && typeof g.day === 'number' && g.shelf && g.settings)) return null;
     // a stall saved before the people with names keeps everything, and meets them from here
     g.people ??= blankMemories();
+    // the price slate was once the only thing to buy
+    const old = g as Game & { slate?: boolean };
+    g.things ??= old.slate ? ['slate'] : [];
+    delete old.slate;
+    if (g.morning) g.morning.perks ??= perksOf(g.things);
     g.v = VERSION;
     return g;
   } catch {

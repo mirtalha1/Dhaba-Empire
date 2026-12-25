@@ -10,7 +10,7 @@ import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/p
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
-import { paintFineCup, paintFineMilkCan, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCup, paintFineJhandi, paintFineMilkCan, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
@@ -83,6 +83,8 @@ export class Street extends Phaser.Scene {
   /** The price chalked on the slate, once there is one. */
   private slate: number | null = null;
   private slateSign: Phaser.GameObjects.Image | null = null;
+  /** The small things that have been bought for the stall. */
+  private things: readonly string[] = [];
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
   private focus: Focus = 'road';
@@ -142,6 +144,12 @@ export class Street extends Phaser.Scene {
       const key = this.texture(`lessoncan-${d}`, () => paintFineMilkCan(d));
       this.pupils.push(this.add.image(4, y + 3, key).setOrigin(0.5, 1).setScale(1 / d).setDepth(y + 3));
     }
+  }
+
+  setThings(things: readonly string[]): void {
+    if (things.join() === this.things.join()) return;
+    this.things = [...things];
+    if (this.ready) this.paintScene();
   }
 
   setSlate(price: number | null): void {
@@ -263,9 +271,10 @@ export class Street extends Phaser.Scene {
       piece('sky', 0, (c) => paintFineSky(c, l, w, d)),
       piece('land', 2, (c) => paintFineLand(c, l, w, d)),
       // the stall and the stone sort by the line they stand on, so people in front are drawn over them, and not behind
-      piece('stall', l.stall.base + 2, (c) => paintFineStall(c, l, d)),
+      piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
     ];
+    if (this.things.includes('jhandi')) list.push(piece('jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d)));
     if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
     return list;
   }

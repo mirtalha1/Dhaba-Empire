@@ -106,7 +106,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
   const r = s.game.report;
-  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips - r.gas - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
+  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.rusks ?? 0) - r.gas - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
   await page.click('[data-do="next"]');
   await page.waitForTimeout(800);
   await shot('6-next');
@@ -128,15 +128,39 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   const back = await page.evaluate(() => window.chaiCheck.state());
   if (back.stall.day !== 2 || !back.game.away || back.stall.cash !== r.after + back.game.away.share) problems.push(`${name}: time away went wrong: ${JSON.stringify(back.game.away)}`);
   await page.click('[data-do="thanks"]');
-  // the slate, on the third morning
-  await page.evaluate(() => { window.chaiCheck.day(3, 'clear'); window.chaiCheck.give(3000); });
+  // a new small thing each morning: here all of them at once, bought one tap at a time
+  await page.evaluate(() => { window.chaiCheck.day(12, 'clear'); window.chaiCheck.give(9000); });
   await page.waitForTimeout(600);
-  await shot('8-slate-for-sale');
-  await page.click('[data-do="slate"]');
+  await shot('8-things-for-sale');
+  await fits('things for sale');
+  for (let i = 0; i < 12 && (await page.locator('[data-thing]').count()); i++) {
+    await page.locator('[data-thing]').first().click();
+    await page.waitForTimeout(650);
+  }
+  const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
+  if (has.length !== 12) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
+  await shot('9-things');
   await page.click('#closer');
   await page.waitForTimeout(2500);
-  await shot('9-slate');
+  await shot('9b-things-closer');
+  await page.evaluate(() => window.chaiCheck.day(12, 'rain'));
+  await page.waitForTimeout(2500);
+  await shot('9c-things-rain');
+  await page.click('#closer');
+  await page.evaluate(() => window.chaiCheck.day(12, 'clear'));
+  await page.click('[data-do="open"]');
+  await page.evaluate(() => window.chaiCheck.skip(40));
+  await page.waitForTimeout(6000);
+  await shot('9d-things-busy');
+  await page.click('#closer');
+  await page.waitForTimeout(2500);
+  await shot('9e-things-busy-closer');
+  await page.click('#closer');
+  await page.evaluate(() => window.chaiCheck.skip(320));
+  await page.waitForTimeout(800);
+  await shot('9f-things-done');
+  await fits('things done');
   // the two with names: a question, its answer, and a page with a cup of their own
   await page.evaluate(() => {
     const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
@@ -175,7 +199,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-do="erase-yes"]');
   await page.waitForTimeout(600);
   const gone = await page.evaluate(() => window.chaiCheck.state().stall);
-  if (gone.day !== 1 || gone.cash !== 1500 || gone.slate) problems.push(`${name}: starting over left something: ${JSON.stringify(gone)}`);
+  if (gone.day !== 1 || gone.cash !== 1500 || gone.things.length) problems.push(`${name}: starting over left something: ${JSON.stringify(gone)}`);
   console.log(name, 'sold', r.sold, 'box', r.after, 'stars', s.stall.stars.toFixed(2));
   await page.close();
 }

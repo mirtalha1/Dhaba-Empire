@@ -5,7 +5,10 @@ import { edged, Pen, type Pt } from './pen.ts';
 
 const STEEL = '#c3d0d6', STEEL_D = '#8697a2', STEEL_L = '#f2f8fa';
 
-export function paintFineStall(c: Ctx, l: Layout, d: number): void {
+export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly string[] = []): void {
+  const has = (id: string): boolean => things.includes(id), painted = has('paint');
+  // the steel kettle, or the brass one
+  const [KET, KET_D, KET_L] = has('kettle') ? ['#dca63e', '#a5701c', '#ffe6a8'] : [STEEL, STEEL_D, STEEL_L];
   const { x: x0, width: w, base: b } = l.stall;
   const top = b - 12;
   new Pen(c, d).oval(x0 + w / 2 + 1, b + 0.2, w / 2 + 4, 2.2, 'rgba(42,20,48,.3)');
@@ -13,12 +16,14 @@ export function paintFineStall(c: Ctx, l: Layout, d: number): void {
   // the legs, with their grain, and the low rail
   edged(c, d, (p) => {
     for (const x of [x0 + 2, x0 + w - 5]) {
-      p.poly([[x, top + 3], [x + 3, top + 3], [x + 2.7, b + 0.3], [x + 0.3, b + 0.3]], C.dwood);
-      p.line([[x + 0.8, top + 3.6], [x + 0.9, b - 0.4]], 0.6, C.wood);
-      p.line([[x + 2, top + 5], [x + 1.9, b - 2.5]], 0.25, '#3c200e');
+      p.poly([[x, top + 3], [x + 3, top + 3], [x + 2.7, b + 0.3], [x + 0.3, b + 0.3]], painted ? C.teal : C.dwood);
+      p.line([[x + 0.8, top + 3.6], [x + 0.9, b - 0.4]], 0.6, painted ? '#4fc4bb' : C.wood);
+      p.line([[x + 2, top + 5], [x + 1.9, b - 2.5]], 0.25, painted ? '#12595c' : '#3c200e');
+      if (painted) for (const y of [top + 6, b - 2.4]) { p.rect(x + 0.1, y - 0.8, 2.8, 1.6, C.red); p.oval(x + 1.5, y, 0.6, 0.6, C.gold); }
     }
-    p.rect(x0 + 5, b - 4, w - 10, 1.4, C.wood);
-    p.rect(x0 + 5, b - 4, w - 10, 0.4, C.lwood);
+    p.rect(x0 + 5, b - 4, w - 10, 1.4, painted ? C.red : C.wood);
+    p.rect(x0 + 5, b - 4, w - 10, 0.4, painted ? '#f0566c' : C.lwood);
+    if (painted) for (let x = x0 + 7; x < x0 + w - 6; x += 4) p.oval(x, b - 3.2, 0.5, 0.45, C.gold);
   });
 
   // the gas cylinder: rounded shoulders, a handle ring, a painted band, and the pipe to the burner
@@ -64,22 +69,24 @@ export function paintFineStall(c: Ctx, l: Layout, d: number): void {
 
   // the burner, its ring of blue flame, and the big kettle. The left end of the table is kept for the wash tub
   edged(c, d, (p) => {
-    p.rect(x0 + KETTLE + 5, top - 1.4, 14, 1.4, '#3a3038');
-    p.rect(x0 + KETTLE + 5, top - 1.4, 14, 0.35, '#6a5c6a');
-    for (let i = 0; i < 6; i++) p.poly([[x0 + KETTLE + 7 + i * 1.8, top - 1.4], [x0 + KETTLE + 7.5 + i * 1.8, top - 2.6], [x0 + KETTLE + 8 + i * 1.8, top - 1.4]], i % 2 ? '#59c8ff' : '#2a8cf0');
+    const better = has('burner');
+    p.rect(x0 + KETTLE + 5, top - 1.4, 14, 1.4, better ? '#b9822a' : '#3a3038');
+    p.rect(x0 + KETTLE + 5, top - 1.4, 14, 0.35, better ? '#ffe6a8' : '#6a5c6a');
+    if (better) for (const x of [6, 9.5, 13, 16.5]) p.oval(x0 + KETTLE + x, top - 0.6, 0.45, 0.45, '#3a3038');
+    for (let i = 0; i < (better ? 8 : 6); i++) { const x = x0 + KETTLE + 7 + i * (better ? 1.3 : 1.8); p.poly([[x, top - 1.4], [x + 0.5, top - (better ? 3.2 : 2.6)], [x + 1, top - 1.4]], i % 2 ? '#59c8ff' : '#2a8cf0'); }
     const body: Pt[] = [[x0 + KETTLE + 6, top - 2.4], [x0 + KETTLE + 6, top - 6.8], [x0 + KETTLE + 7.4, top - 8.8], [x0 + KETTLE + 9, top - 9.6], [x0 + KETTLE + 14, top - 9.6], [x0 + KETTLE + 15.6, top - 8.8], [x0 + KETTLE + 17, top - 6.8], [x0 + KETTLE + 17, top - 2.4]];
-    p.poly(body, STEEL);
-    p.rect(x0 + KETTLE + 6.8, top - 7, 1.5, 4.2, STEEL_L);
-    p.rect(x0 + KETTLE + 14.2, top - 8.2, 2.8, 5.8, STEEL_D);
-    p.line([[x0 + KETTLE + 6, top - 3.4], [x0 + KETTLE + 17, top - 3.4]], 0.4, STEEL_D);
-    p.line([[x0 + KETTLE + 6.6, top - 7.6], [x0 + KETTLE + 16.4, top - 7.6]], 0.35, STEEL_D);
-    p.oval(x0 + KETTLE + 11.5, top - 9.6, 3.6, 1.1, STEEL_L);
-    p.oval(x0 + KETTLE + 11.5, top - 10.1, 2.8, 0.8, STEEL);
+    p.poly(body, KET);
+    p.rect(x0 + KETTLE + 6.8, top - 7, 1.5, 4.2, KET_L);
+    p.rect(x0 + KETTLE + 14.2, top - 8.2, 2.8, 5.8, KET_D);
+    p.line([[x0 + KETTLE + 6, top - 3.4], [x0 + KETTLE + 17, top - 3.4]], 0.4, KET_D);
+    p.line([[x0 + KETTLE + 6.6, top - 7.6], [x0 + KETTLE + 16.4, top - 7.6]], 0.35, KET_D);
+    p.oval(x0 + KETTLE + 11.5, top - 9.6, 3.6, 1.1, KET_L);
+    p.oval(x0 + KETTLE + 11.5, top - 10.1, 2.8, 0.8, KET);
     p.rect(x0 + KETTLE + 10.7, top - 11.8, 1.6, 1.2, '#2a1a22');
     p.line([[x0 + KETTLE + 7, top - 9], [x0 + KETTLE + 8.4, top - 13.4], [x0 + KETTLE + 11.5, top - 14.4], [x0 + KETTLE + 14.6, top - 13.4], [x0 + KETTLE + 16, top - 9]], 0.7, '#3a3038');
     p.line([[x0 + KETTLE + 9.4, top - 13.9], [x0 + KETTLE + 13.6, top - 13.9]], 1.1, '#8a5229');
-    p.poly([[x0 + KETTLE + 16.6, top - 5.4], [x0 + KETTLE + 19.2, top - 9], [x0 + KETTLE + 20.6, top - 9.4], [x0 + KETTLE + 20.4, top - 8.4], [x0 + KETTLE + 17, top - 3.6]], STEEL);
-    p.line([[x0 + KETTLE + 17.2, top - 5.8], [x0 + KETTLE + 19.4, top - 8.8]], 0.4, STEEL_L);
+    p.poly([[x0 + KETTLE + 16.6, top - 5.4], [x0 + KETTLE + 19.2, top - 9], [x0 + KETTLE + 20.6, top - 9.4], [x0 + KETTLE + 20.4, top - 8.4], [x0 + KETTLE + 17, top - 3.6]], KET);
+    p.line([[x0 + KETTLE + 17.2, top - 5.8], [x0 + KETTLE + 19.4, top - 8.8]], 0.4, KET_L);
   });
 
   // patti in its tin, with a leaf on the label, and sugar in a glass jar with its spoon
@@ -105,6 +112,127 @@ export function paintFineStall(c: Ctx, l: Layout, d: number): void {
   edged(c, d, (p) => {
     p.poly([[x0 + 35, top], [x0 + 43.4, top], [x0 + 43, top - 0.9], [x0 + 35.4, top - 0.9]], C.pink);
     for (let i = 0; i < 4; i++) p.rect(x0 + 36 + i * 2, top - 0.9, 0.5, 0.9, C.white);
+  });
+
+  paintThings(c, x0, w, b, d, has);
+}
+
+// each letter as three across and five down
+const LETTERS: Record<string, string> = { C: '111100100100111', H: '101101111101101', A: '111101111101101', I: '111010010010111' };
+
+/**
+ * The small things as they are bought. Those on the ground stand beside the table and behind its line, where nobody
+ * walks: customers are always in front of it.
+ */
+function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (id: string) => boolean): void {
+  const top = b - 12;
+  const shade = (x: number, rx: number) => new Pen(c, d).oval(x, b - 0.6, rx, 1.3, 'rgba(42,20,48,.28)');
+
+  // wet jute wrapped round the milk can
+  if (has('sacking')) edged(c, d, (p) => {
+    p.poly([[x0 + 29.4, top + 6], [x0 + 32, top + 6.7], [x0 + 35, top + 5.9], [x0 + 38.6, top + 6.5], [x0 + 38.4, b], [x0 + 29.6, b]], '#a98554');
+    for (let y = top + 7.6; y < b - 0.4; y += 1.3) for (let x = x0 + 30; x < x0 + 38; x += 1.6) p.rect(x + (Math.round(y) % 2) * 0.7, y, 0.7, 0.4, '#8a6a3e');
+    p.line([[x0 + 29.6, top + 8.4], [x0 + 38.4, top + 8.9]], 0.45, '#6b4a26');
+    p.rect(x0 + 30.2, top + 7.2, 1.2, 4, '#c3a271');
+    for (const [x, y] of [[31.4, 10.4], [36.6, 9.8], [34, 11.1]]) p.oval(x0 + x, top + y, 0.35, 0.55, '#8fd4ee');
+  });
+
+  // genda strung along the front, leaving room for the slate
+  if (has('garland')) edged(c, d, (p) => {
+    for (const [from, to] of [[0, 9], [9, 18], [30, 39], [39, 48]]) {
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8, x = x0 + from + (to - from) * t, y = top + 3.9 + Math.sin(t * Math.PI) * 3;
+        p.oval(x, y, 0.85, 0.85, i % 2 ? '#ff9a1f' : '#ffc928');
+        p.rect(x - 0.3, y - 0.3, 0.5, 0.5, i % 2 ? '#ffc35a' : '#fff0a0');
+      }
+    }
+    for (const x of [0, 9, 18, 30, 39, 48]) { p.oval(x0 + x, top + 3.9, 0.9, 0.9, C.green); p.line([[x0 + x, top + 4.4], [x0 + x, top + 6.6]], 0.6, '#ff9a1f'); }
+  });
+
+  // the water pot on its stand, with the steel tumbler over its mouth
+  if (has('matka')) {
+    shade(x0 - 7.5, 5);
+    edged(c, d, (p) => {
+      p.line([[x0 - 11, b - 0.2], [x0 - 9.4, b - 7]], 0.9, C.dwood);
+      p.line([[x0 - 4, b - 0.2], [x0 - 5.6, b - 7]], 0.9, C.dwood);
+      p.rect(x0 - 11, b - 7.4, 7, 1, C.wood);
+      p.poly([[x0 - 9.4, b - 7.4], [x0 - 11.6, b - 9.6], [x0 - 11.8, b - 12], [x0 - 10, b - 14], [x0 - 9, b - 14.6], [x0 - 9, b - 15.6], [x0 - 6, b - 15.6], [x0 - 6, b - 14.6], [x0 - 5, b - 14], [x0 - 3.2, b - 12], [x0 - 3.4, b - 9.6], [x0 - 5.6, b - 7.4]], '#c2653a');
+      p.line([[x0 - 10.4, b - 12.4], [x0 - 10.2, b - 9.8]], 0.7, '#e2895a');
+      p.line([[x0 - 11.4, b - 11], [x0 - 3.6, b - 11]], 0.4, '#8f4424');
+      for (let i = 0; i < 4; i++) p.oval(x0 - 9.9 + i * 1.6, b - 9.9, 0.3, 0.3, '#f4e6d0');
+      p.rect(x0 - 9.6, b - 16.4, 4.2, 0.9, '#a5522e');
+      p.poly([[x0 - 8.9, b - 16.4], [x0 - 6.1, b - 16.4], [x0 - 6.4, b - 19], [x0 - 8.6, b - 19]], STEEL);
+      p.line([[x0 - 8.2, b - 18.6], [x0 - 8.1, b - 16.8]], 0.4, STEEL_L);
+    });
+  }
+
+  // a rose in a pot painted the truck way
+  if (has('gulab')) {
+    shade(x0 - 17, 4);
+    edged(c, d, (p) => {
+      p.poly([[x0 - 20, b - 5.6], [x0 - 14, b - 5.6], [x0 - 14.8, b], [x0 - 19.2, b]], C.teal);
+      p.rect(x0 - 20.4, b - 6.4, 6.8, 1.2, C.red);
+      for (let i = 0; i < 3; i++) p.oval(x0 - 18.8 + i * 1.8, b - 3, 0.6, 0.6, C.gold);
+      for (const [x, y, r] of [[-18.6, 8.4, 2], [-15.6, 8.8, 1.9], [-17, 10.6, 2.2], [-19, 11.4, 1.3], [-15, 11.8, 1.4]]) p.oval(x0 + x, b - y, r, r, C.green);
+      for (const [x, y] of [[-19, 10.4], [-15.4, 9.6], [-16.8, 13]]) { p.oval(x0 + x, b - y, 1.25, 1.25, C.red); p.oval(x0 + x - 0.2, b - y - 0.2, 0.5, 0.5, '#ff9db0'); }
+    });
+  }
+
+  // cake rusk in a big glass jar on a stool
+  if (has('rusks')) {
+    shade(x0 + w + 5, 4.6);
+    edged(c, d, (p) => {
+      for (const x of [w + 2, w + 7.2]) p.rect(x0 + x, b - 6, 0.9, 6, C.dwood);
+      p.rect(x0 + w + 1.4, b - 7, 7.4, 1.2, C.wood);
+      p.poly([[x0 + w + 2, b - 7], [x0 + w + 2, b - 13], [x0 + w + 3, b - 14], [x0 + w + 7, b - 14], [x0 + w + 8, b - 13], [x0 + w + 8, b - 7]], '#d9eef2');
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) { const x = x0 + w + 2.5 + i * 2.7 + (row % 2) * 0.3, y = b - 8.9 - row * 1.7; p.rect(x, y, 2.3, 1.3, '#d99a3f'); p.rect(x, y, 2.3, 0.4, '#f6cf7e'); }
+      p.rect(x0 + w + 2.6, b - 15.2, 4.8, 1.3, C.red);
+      p.line([[x0 + w + 2.6, b - 12.4], [x0 + w + 2.6, b - 8]], 0.3, '#ffffff');
+    });
+  }
+
+  // the radio on an upturned crate
+  if (has('radio')) {
+    shade(x0 + w + 14, 5);
+    edged(c, d, (p) => {
+      p.rect(x0 + w + 10, b - 5, 9, 5, C.wood);
+      for (const y of [b - 3.6, b - 1.8]) p.rect(x0 + w + 10, y, 9, 0.5, C.dwood);
+      p.line([[x0 + w + 16.6, b - 11], [x0 + w + 19.6, b - 17]], 0.3, '#5d6b74');
+      p.rect(x0 + w + 10.4, b - 11.2, 8.2, 6.2, '#7a3b1e');
+      p.rect(x0 + w + 11, b - 10.5, 4, 4.8, '#d9c9a0');
+      for (let y = b - 9.9; y < b - 6; y += 1) p.rect(x0 + w + 11.3, y, 3.4, 0.4, '#7a3b1e');
+      p.rect(x0 + w + 15.6, b - 10.4, 2.4, 1.6, '#f2f8fa');
+      p.line([[x0 + w + 16.6, b - 10.2], [x0 + w + 16.6, b - 9]], 0.3, C.red);
+      p.oval(x0 + w + 16.1, b - 7, 0.7, 0.7, C.gold);
+      p.oval(x0 + w + 17.8, b - 7, 0.5, 0.5, C.gold);
+    });
+  }
+
+  // CHAI on a board, on a bamboo post
+  if (has('board')) edged(c, d, (p) => {
+    // low enough to stay clear of the button in the corner of the picture
+    p.rect(x0 + w + 24.6, b - 20, 1.2, 20, '#b98a48');
+    for (const y of [b - 14, b - 8, b - 3]) p.rect(x0 + w + 24.4, y, 1.6, 0.5, '#8a5f2a');
+    const x = x0 + w + 14, y = b - 28;
+    p.rect(x, y, 22, 10, C.gold);
+    p.rect(x + 0.8, y + 0.8, 20.4, 8.4, C.dred);
+    [...'CHAI'].forEach((ch, n) => [...LETTERS[ch]].forEach((on, i) => { if (on === '1') p.rect(x + 2.4 + n * 4.8 + (i % 3) * 1.2, y + 2 + Math.floor(i / 3) * 1.2, 1.2, 1.2, C.white); }));
+    for (const [px, py] of [[1.4, 1.4], [20.6, 1.4], [1.4, 8.6], [20.6, 8.6]]) p.oval(x + px, y + py, 0.45, 0.45, C.gold);
+  });
+}
+
+/** Paper flags on a string between two bamboo sticks behind the stall, drawn behind whoever stands there. */
+export function paintFineJhandi(c: Ctx, l: Layout, d: number): void {
+  const { x: x0, base: b } = l.stall;
+  edged(c, d, (p) => {
+    for (const x of [x0 - 12.6, x0 + 58]) p.rect(x, b - 42, 0.9, 40, '#b98a48');
+    const at = (t: number): Pt => [x0 - 12 + t * 70.4, b - 41.4 + Math.sin(t * Math.PI) * 4];
+    const colours = [C.red, C.gold, C.teal, C.pink, C.green];
+    for (let i = 0; i < 14; i++) {
+      const [ax, ay] = at((i + 0.15) / 14), [bx, by] = at((i + 0.85) / 14);
+      p.poly([[ax, ay], [bx, by], [(ax + bx) / 2, (ay + by) / 2 + 4]], colours[i % colours.length]);
+    }
+    p.line(Array.from({ length: 15 }, (_, i) => at(i / 14)), 0.3, '#4a3440');
   });
 }
 

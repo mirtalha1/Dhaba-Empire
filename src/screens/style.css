@@ -92,6 +92,8 @@ button.pack small { display: block; color: var(--soft); }
   .good > button, button.pack { min-height: 34px; }
   .shelf { padding-block: 1px; }
 }
+/* On the shortest phones the thing on offer is one line, so that the shelf stays in sight under it. */
+@media (max-height: 600px) and (max-width: 819px) { .thing span small { display: none; } }
 
 /* The people with names: their rows, their pages and the parts of their stories. */
 canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; background: var(--well); flex: none; }

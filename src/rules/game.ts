@@ -1,6 +1,7 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
-import { AWAY, FIRST_SHELF, GAS, GOODS, MORNING, NAME, PRICE, SLATE, SOURS, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { AWAY, FIRST_SHELF, GOODS, MORNING, NAME, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { offered, perksOf, type ThingId } from './things.ts';
 import { fairPrice, willing, type Recipe } from './cup.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, settle, type GuestCup, type Memories } from './people.ts';
@@ -9,7 +10,7 @@ import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
 import { weatherFor, type Weather } from './weather.ts';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 export interface Report {
   day: number;
@@ -19,6 +20,8 @@ export interface Report {
   bought: number;
   took: number;
   tips: number;
+  /** What was made on rusks, once the baker is paid. */
+  rusks?: number;
   gas: number;
   lent: number;
   after: number;
@@ -52,7 +55,8 @@ export interface Game {
   lent: number;
   /** Rupees still owed to the shopkeeper. */
   owed: number;
-  slate: boolean;
+  /** The small things bought for the stall. */
+  things: ThingId[];
   /** The pages of the people with names. */
   people: Memories;
   phase: Phase;
@@ -66,7 +70,7 @@ export interface Game {
 export const newGame = (seed: number, now: number): Game => ({
   v: VERSION, saves: 0, seed, day: 1, cash: START_CASH, stars: NAME.start, heard: [],
   settings: { recipe: [3, 3, 3], price: PRICE.start },
-  shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, slate: false, people: blankMemories(),
+  shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, things: [], people: blankMemories(),
   phase: 'before', morning: null, report: null, away: null, seen: now,
 });
 
@@ -136,18 +140,17 @@ export function borrow(g: Game): boolean {
   return true;
 }
 
-export const slateForSale = (g: Game): boolean => !g.slate && g.day >= SLATE.day;
-
-export function buySlate(g: Game): boolean {
-  if (g.phase !== 'before' || !slateForSale(g) || g.cash < SLATE.rupees) return false;
-  g.cash -= SLATE.rupees;
-  g.slate = true;
+export function buyThing(g: Game, id: ThingId): boolean {
+  const thing = offered(g.things, g.day).find((t) => t.id === id);
+  if (g.phase !== 'before' || !thing || g.cash < thing.rupees) return false;
+  g.cash -= thing.rupees;
+  g.things.push(thing.id);
   return true;
 }
 
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), slate: g.slate }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed));
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: perksOf(g.things) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed));
   g.phase = 'open';
   g.away = null;
   return true;
@@ -183,10 +186,10 @@ export const cashNow = (g: Game): number => (g.morning && g.phase === 'open' ? g
 
 function close(g: Game): void {
   const m = g.morning!, t = m.tally;
-  const gas = t.sold * GAS, bought = basketCost(g), lent = g.lent;
+  const gas = t.sold * m.perks.gas, rusks = (t.rusks ?? 0) * (RUSK.price - RUSK.cost), bought = basketCost(g), lent = g.lent;
   // the shopkeeper is paid first, out of what came in; the box never goes below nothing
   const due = g.owed + lent;
-  const box = g.cash + t.took + t.tips - gas;
+  const box = g.cash + t.took + t.tips + rusks - gas;
   const paid = Math.min(due, Math.max(0, box));
   const before = g.cash + bought - lent;
   g.cash = Math.max(0, box - paid);
@@ -194,10 +197,10 @@ function close(g: Game): void {
   g.lent = 0;
   g.basket = noStock();
   g.shelf = { ...m.shelf };
-  const soured = Math.floor(g.shelf.milk * SOURS);
+  const soured = Math.floor(g.shelf.milk * m.perks.sours);
   g.shelf.milk -= soured;
   const guests = t.guests ?? [];
-  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, gas, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, rusks, gas, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
   g.stars = m.stars;
   g.heard = m.heard;
   settle(g.people, guests, g.day);

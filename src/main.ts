@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { borrow, buy, buySlate, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup } from './rules/game.ts';
+import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup } from './rules/game.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
+import type { ThingId } from './rules/things.ts';
 import { cardOf, lessonOn } from './rules/people.ts';
 import type { Recipe } from './rules/cup.ts';
 import { paintFinePerson } from './views/paint/fine/people.ts';
@@ -83,7 +84,8 @@ function hud(): void {
 function show(): void {
   street.morning = g.morning;
   street.setWeather(weatherOf(g));
-  street.setSlate(g.slate ? g.settings.price : null);
+  street.setThings(g.things);
+  street.setSlate(g.things.includes('slate') ? g.settings.price : null);
   // nobody holds a class out in the rain
   street.setLesson(lessonOn(g.people) && weatherOf(g) !== 'rain', g.people.amma.met > 0);
 }
@@ -158,7 +160,7 @@ function clearOver(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, pcup, do: what } = button.dataset;
+  const { cup, price, buy: pack, pcup, thing, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (pcup && person) {
@@ -175,12 +177,17 @@ panel.addEventListener('click', (e) => {
       if (i < PARTS.length) next.recipe[i as 0 | 1 | 2] = level;
     }
     change(g, next);
+  } else if (thing) {
+    // a second tap must not buy whatever has just moved up into its place
+    if (performance.now() - changedAt < 500) return;
+    buyThing(g, thing as ThingId);
+    changedAt = performance.now();
   } else if (pack) {
     const [good, n] = pack.split('.');
     buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'slate', 'page', 'closepage', 'ans', 'heard'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         changing = false;
@@ -193,7 +200,6 @@ panel.addEventListener('click', (e) => {
     else if (act === 'stall') market = false;
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'borrow') borrow(g);
-    else if (act === 'slate') buySlate(g);
     else if (act === 'page') person = about;
     else if (act === 'closepage') person = null;
     else if (act === 'same' && person) setCup(g, person, null);
@@ -346,4 +352,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, slate: g.slate }, morning: g.morning, game: g }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { g.day = d; street.setWeather(weather); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { g.day = d; street.setWeather(weather); }, give: (rupees: number) => { g.cash += rupees; render(); } };

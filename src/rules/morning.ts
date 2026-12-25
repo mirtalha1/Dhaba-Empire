@@ -1,6 +1,7 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
-import { GAS, MOOD, MORNING, ROAD_LIKES, SLATE, WEATHER_PEOPLE } from '../content/economy.ts';
+import { MOOD, MORNING, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { perksOf, type Perks } from './things.ts';
 import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
@@ -63,6 +64,8 @@ export interface Tally {
   happiness: number;
   /** How the cups of the people with names went. */
   guests?: GuestCup[];
+  /** Buyers who added a rusk. */
+  rusks?: number;
 }
 
 export interface Morning {
@@ -89,6 +92,8 @@ export interface Morning {
   dice: number;
   /** The people with names who are coming this morning. */
   guests?: Guest[];
+  /** What the things on the stall do. */
+  perks: Perks;
 }
 
 export interface Arrival {
@@ -148,16 +153,16 @@ export interface Stall {
   shelf: Stock;
   /** Today's price of a step of each thing. */
   step: Stock;
-  slate: boolean;
+  perks: Perks;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
 export const fullShelf = (): Stock => ({ milk: 1e6, patti: 1e6, sugar: 1e6 });
-export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => ({ stars, weather, shelf: fullShelf(), step: stepPrices(packPrices(1, 0)), slate: false });
+export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => ({ stars, weather, shelf: fullShelf(), step: stepPrices(packPrices(1, 0)), perks: perksOf([]) });
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const due = arrivals(random, stall.stars, stall.weather, stall.slate ? SLATE.more : 1);
+  const due = arrivals(random, stall.stars, stall.weather, stall.perks.more);
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -178,6 +183,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     heard: [...heard],
     pouringId: null,
     dice: (seed ^ 0x2545f491) | 0,
+    perks: { ...stall.perks },
   };
 }
 
@@ -242,18 +248,20 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   const theirs = c.who ? PEOPLE[c.who].cup : null;
   /** How many bars the cup is from what they like, and the part that is furthest out. */
   const away = theirs ? theirs.reduce((a, v, i) => a + Math.abs(recipe[i] - v), 0) : 0;
-  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < MOOD.tipChance) ? MOOD.tip : 0;
+  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < m.perks.tip) ? MOOD.tip : 0;
   m.tally.tips += tip;
   m.tally.sold++;
   m.tally.took += price;
-  m.tally.cost += Math.round(GOOD_IDS.reduce((a, g, i) => a + recipe[i] * m.step[g], 0) + GAS);
+  m.tally.cost += Math.round(GOOD_IDS.reduce((a, g, i) => a + recipe[i] * m.step[g], 0) + m.perks.gas);
   useCup(m.shelf, recipe);
   // a cup near what they like, at a price that feels fair, is what builds a name
   const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : tasteOf(recipe);
-  const waited = Math.max(0, 1 - c.queued / (MORNING.patience * 1.5));
+  const waited = Math.max(0, 1 - c.queued / (m.perks.patience * 1.5));
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
+  // the dice are only thrown for a rusk when there is a jar to sell from
+  if (m.perks.rusk && throwDie(m) < m.perks.rusk) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
     let part = 0;
@@ -334,12 +342,12 @@ function stepOne(m: Morning, out: Happening[]): void {
       if (c.who && c.friend) say(m, c, PEOPLE[c.who].hello, out);
     } else if (c.stage === 'waiting') {
       c.queued += STEP;
-      if (c.queued > MORNING.patience && !c.who) {
+      if (c.queued > m.perks.patience && !c.who) {
         m.tally.gaveUp++;
         if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
         leave(c);
       }
-    } else if (c.stage === 'pouring' && c.t >= MORNING.pour) {
+    } else if (c.stage === 'pouring' && c.t >= m.perks.pour) {
       serve(m, c, out);
       m.pouringId = null;
       move(c, c.takeaway ? 'leaving' : 'drinking');

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AWAY, FIRST_SHELF, PRICE, SLATE, START_CASH } from '../src/content/economy.ts';
-import { borrow, buy, comeBack, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, type Game } from '../src/rules/game.ts';
+import { AWAY, FIRST_SHELF, PRICE, THINGS, START_CASH } from '../src/content/economy.ts';
+import { borrow, buy, buyThing, comeBack, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, type Game } from '../src/rules/game.ts';
+import { comingNext, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
 import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
+import type { Settings } from '../src/rules/morning.ts';
 import { week } from '../tools/players.ts';
 
 const HOUR = 3600_000;
@@ -183,10 +185,36 @@ test('nothing is written on a doubtful answer, or over a copy it cannot read', a
   assert.notEqual(empty.kept, null);
 });
 
-test('a first week: there is always money for stock, and the slate is within reach after a few days', () => {
-  const runs = Array.from({ length: 12 }, (_, seed) => week(seed, { recipe: [3, 4, 3], price: 55 }));
-  for (const r of runs) {
-    assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
-    assert.ok(r.slateDay !== null && r.slateDay >= SLATE.day && r.slateDay <= 6, `slate on day ${r.slateDay}`);
+test('a new stall: something new can be bought every morning, and there is always money for stock', () => {
+  for (const settings of [{ recipe: [3, 4, 3], price: 55 }, { recipe: [3, 3, 3], price: 50 }] as Settings[]) {
+    for (let seed = 0; seed < 12; seed++) {
+      const r = week(seed, settings, 12);
+      assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
+      assert.ok(r.bought.every((got) => got.length >= 1), `seed ${seed}: ${JSON.stringify(r.bought)}`);
+    }
   }
+});
+
+test('the things on the stall each do something, and are bought once, from the morning they come', () => {
+  const none = perksOf([]), all = perksOf(THINGS.map((t) => t.id));
+  for (const k of ['more', 'patience', 'tip', 'rusk'] as const) assert.ok(all[k] > none[k], k);
+  for (const k of ['pour', 'sours', 'gas'] as const) assert.ok(all[k] < none[k], k);
+  for (const thing of THINGS) assert.notDeepEqual(perksOf([thing.id]), none, thing.id);
+
+  const g = newGame(1, 0);
+  assert.equal(buyThing(g, 'rusks'), false, 'not on offer on the first morning');
+  assert.equal(buyThing(g, 'garland'), true);
+  assert.equal(buyThing(g, 'garland'), false);
+  assert.equal(g.cash, START_CASH - THINGS[0].rupees);
+  assert.equal(comingNext(1)?.id, 'rusks');
+});
+
+test('a stall saved when the slate was the only thing to buy keeps it', () => {
+  const g = newGame(1, 0) as unknown as Record<string, unknown>;
+  delete g.things;
+  g.v = 2;
+  g.slate = true;
+  const back = parse(JSON.stringify(g)) as Game;
+  assert.deepEqual(back.things, ['slate']);
+  assert.equal('slate' in back, false);
 });
