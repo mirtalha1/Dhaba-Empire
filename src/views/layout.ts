@@ -12,7 +12,7 @@ export interface Layout {
   road: number;
   stall: { x: number; width: number; base: number };
   keeper: Spot;
-  /** Where the glass being poured is handed over. */
+  /** Where a man stands to take his glass, at the left end of the table. */
   counter: Spot;
   standing: Spot[];
   queue: Spot[];
@@ -29,15 +29,11 @@ export interface Layout {
 export const SMALLEST = { w: 160, h: 130 } as const;
 
 /**
- * From far off: how many screen pixels one unit of the street takes, and how many drawn pixels it holds.
- * `px` is the most a unit could take and still fit the stall on the screen.
+ * How many screen pixels across one drawn pixel is. It is the same from near and far, so the pixel art is seen as
+ * pixels in both: coming closer makes a thing bigger, and so gives it more of them.
  */
-export function farScale(px: number, dpr: number): { unit: number; fine: number } {
-  const each = dpr >= 2.5 ? 3 : 2;
-  const fine = Math.max(2, Math.floor(px / each));
-  const unit = fine * Math.floor(px / fine);
-  // rather than shrink the picture much to get that, draw one pixel to each screen pixel
-  return unit >= px * 0.8 ? { unit, fine } : { unit: px, fine: px };
+export function pixelSize(dpr: number, unit: number): number {
+  return Math.min(unit, Math.max(2, Math.round(1.8 * dpr)));
 }
 
 export function layout(w: number, h: number): Layout {
@@ -54,7 +50,7 @@ export function layout(w: number, h: number): Layout {
     road,
     stall: { x, width, base },
     keeper: { x: x + 37, y: base - 4 },
-    counter: { x: x - 6, y: base + 10 },
+    counter: { x: x - 9, y: base - 4 },
     // far enough down that their heads stay under the table top, so the kettle is never hidden
     standing: [{ x: x + 6, y: base + 23 }, { x: x - 13, y: base + 22 }, { x: x + 25, y: base + 23 }, { x: x - 31, y: base + 21 }],
     queue: [0, 1, 2, 3].map((i) => ({ x: x - 17 - i * 11, y: base + 9 + (i % 2) * 3 })),

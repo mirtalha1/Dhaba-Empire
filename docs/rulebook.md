@@ -26,5 +26,10 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | A tap felt slow on a phone | Paint what the next tap needs ahead of time, a piece each frame | Time the tap with the processor slowed to phone speed |
 | Things appear in a hand from nowhere | Show where each thing comes from and goes: the cup is filled, handed over and handed back | Film a pour and look at the frames |
 | Picture left at its old size on some screens | Set Phaser's zoom after its size: resize alone skips the screen size when zoom is exactly 1 | tools/look.mjs fails if the picture does not fill its space |
+| A thing flew through the air to get from one person to another | It changes hands where two hands meet: both people walk there | Film a handover and look at the frames |
+| A thing stayed where it was after someone took it | Count what the stall owns. Each one is in one place: clean, filling, in a hand, or in the wash | Film a cup from the stack and back |
+| A used thing went straight back into use | Show what has to happen in between, such as washing | Film a return and the wash |
+| Smoother art lost the pixel-art look | A drawn pixel is the same size in far and near views and is big enough to see; nearer means more of them. Steam, rain and shadows are pixels too | Screenshots of far and near at all sizes, looked at before sending |
+| Small faces turned into white blobs | At small sizes draw the few pixels that read (an eye is one dark pixel) | Enlarge a face in the far view and look |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).

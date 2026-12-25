@@ -62,51 +62,67 @@ export function paintFineStall(c: Ctx, l: Layout, d: number): void {
     }
   });
 
-  // the burner, its ring of blue flame, and the big kettle
+  // the burner, its ring of blue flame, and the big kettle. The left end of the table is kept for the wash tub
   edged(c, d, (p) => {
-    p.rect(x0 + 5, top - 1.4, 14, 1.4, '#3a3038');
-    p.rect(x0 + 5, top - 1.4, 14, 0.35, '#6a5c6a');
-    for (let i = 0; i < 6; i++) p.poly([[x0 + 7 + i * 1.8, top - 1.4], [x0 + 7.5 + i * 1.8, top - 2.6], [x0 + 8 + i * 1.8, top - 1.4]], i % 2 ? '#59c8ff' : '#2a8cf0');
-    const body: Pt[] = [[x0 + 6, top - 2.4], [x0 + 6, top - 6.8], [x0 + 7.4, top - 8.8], [x0 + 9, top - 9.6], [x0 + 14, top - 9.6], [x0 + 15.6, top - 8.8], [x0 + 17, top - 6.8], [x0 + 17, top - 2.4]];
+    p.rect(x0 + KETTLE + 5, top - 1.4, 14, 1.4, '#3a3038');
+    p.rect(x0 + KETTLE + 5, top - 1.4, 14, 0.35, '#6a5c6a');
+    for (let i = 0; i < 6; i++) p.poly([[x0 + KETTLE + 7 + i * 1.8, top - 1.4], [x0 + KETTLE + 7.5 + i * 1.8, top - 2.6], [x0 + KETTLE + 8 + i * 1.8, top - 1.4]], i % 2 ? '#59c8ff' : '#2a8cf0');
+    const body: Pt[] = [[x0 + KETTLE + 6, top - 2.4], [x0 + KETTLE + 6, top - 6.8], [x0 + KETTLE + 7.4, top - 8.8], [x0 + KETTLE + 9, top - 9.6], [x0 + KETTLE + 14, top - 9.6], [x0 + KETTLE + 15.6, top - 8.8], [x0 + KETTLE + 17, top - 6.8], [x0 + KETTLE + 17, top - 2.4]];
     p.poly(body, STEEL);
-    p.rect(x0 + 6.8, top - 7, 1.5, 4.2, STEEL_L);
-    p.rect(x0 + 14.2, top - 8.2, 2.8, 5.8, STEEL_D);
-    p.line([[x0 + 6, top - 3.4], [x0 + 17, top - 3.4]], 0.4, STEEL_D);
-    p.line([[x0 + 6.6, top - 7.6], [x0 + 16.4, top - 7.6]], 0.35, STEEL_D);
-    p.oval(x0 + 11.5, top - 9.6, 3.6, 1.1, STEEL_L);
-    p.oval(x0 + 11.5, top - 10.1, 2.8, 0.8, STEEL);
-    p.rect(x0 + 10.7, top - 11.8, 1.6, 1.2, '#2a1a22');
-    p.line([[x0 + 7, top - 9], [x0 + 8.4, top - 13.4], [x0 + 11.5, top - 14.4], [x0 + 14.6, top - 13.4], [x0 + 16, top - 9]], 0.7, '#3a3038');
-    p.line([[x0 + 9.4, top - 13.9], [x0 + 13.6, top - 13.9]], 1.1, '#8a5229');
-    p.poly([[x0 + 16.6, top - 5.4], [x0 + 19.2, top - 9], [x0 + 20.6, top - 9.4], [x0 + 20.4, top - 8.4], [x0 + 17, top - 3.6]], STEEL);
-    p.line([[x0 + 17.2, top - 5.8], [x0 + 19.4, top - 8.8]], 0.4, STEEL_L);
+    p.rect(x0 + KETTLE + 6.8, top - 7, 1.5, 4.2, STEEL_L);
+    p.rect(x0 + KETTLE + 14.2, top - 8.2, 2.8, 5.8, STEEL_D);
+    p.line([[x0 + KETTLE + 6, top - 3.4], [x0 + KETTLE + 17, top - 3.4]], 0.4, STEEL_D);
+    p.line([[x0 + KETTLE + 6.6, top - 7.6], [x0 + KETTLE + 16.4, top - 7.6]], 0.35, STEEL_D);
+    p.oval(x0 + KETTLE + 11.5, top - 9.6, 3.6, 1.1, STEEL_L);
+    p.oval(x0 + KETTLE + 11.5, top - 10.1, 2.8, 0.8, STEEL);
+    p.rect(x0 + KETTLE + 10.7, top - 11.8, 1.6, 1.2, '#2a1a22');
+    p.line([[x0 + KETTLE + 7, top - 9], [x0 + KETTLE + 8.4, top - 13.4], [x0 + KETTLE + 11.5, top - 14.4], [x0 + KETTLE + 14.6, top - 13.4], [x0 + KETTLE + 16, top - 9]], 0.7, '#3a3038');
+    p.line([[x0 + KETTLE + 9.4, top - 13.9], [x0 + KETTLE + 13.6, top - 13.9]], 1.1, '#8a5229');
+    p.poly([[x0 + KETTLE + 16.6, top - 5.4], [x0 + KETTLE + 19.2, top - 9], [x0 + KETTLE + 20.6, top - 9.4], [x0 + KETTLE + 20.4, top - 8.4], [x0 + KETTLE + 17, top - 3.6]], STEEL);
+    p.line([[x0 + KETTLE + 17.2, top - 5.8], [x0 + KETTLE + 19.4, top - 8.8]], 0.4, STEEL_L);
   });
 
   // patti in its tin, with a leaf on the label, and sugar in a glass jar with its spoon
   edged(c, d, (p) => {
-    p.rect(x0 + 21, top - 5, 4, 5, C.red);
-    p.rect(x0 + 21.4, top - 4.6, 0.7, 4.2, '#f0566c');
-    p.oval(x0 + 23, top - 5, 2, 0.6, C.gold);
-    p.rect(x0 + 22.4, top - 6, 1.2, 0.8, C.dgold);
-    p.rect(x0 + 21, top - 3.8, 4, 2.6, C.gold);
-    p.poly([[x0 + 21.8, top - 2], [x0 + 22.8, top - 3.4], [x0 + 24.4, top - 3.2], [x0 + 23.4, top - 1.8]], C.green);
-    p.line([[x0 + 21.9, top - 2], [x0 + 24.2, top - 3.1]], 0.25, '#14622a');
+    p.rect(x0 + TIN + 21, top - 5, 4, 5, C.red);
+    p.rect(x0 + TIN + 21.4, top - 4.6, 0.7, 4.2, '#f0566c');
+    p.oval(x0 + TIN + 23, top - 5, 2, 0.6, C.gold);
+    p.rect(x0 + TIN + 22.4, top - 6, 1.2, 0.8, C.dgold);
+    p.rect(x0 + TIN + 21, top - 3.8, 4, 2.6, C.gold);
+    p.poly([[x0 + TIN + 21.8, top - 2], [x0 + TIN + 22.8, top - 3.4], [x0 + TIN + 24.4, top - 3.2], [x0 + TIN + 23.4, top - 1.8]], C.green);
+    p.line([[x0 + TIN + 21.9, top - 2], [x0 + TIN + 24.2, top - 3.1]], 0.25, '#14622a');
   });
   edged(c, d, (p) => {
-    p.poly([[x0 + 27, top - 4.4], [x0 + 27.6, top - 5.2], [x0 + 30.4, top - 5.2], [x0 + 31, top - 4.4], [x0 + 31, top], [x0 + 27, top]], '#d9eef2');
-    p.poly([[x0 + 27.4, top - 3], [x0 + 28.6, top - 3.4], [x0 + 29.6, top - 3], [x0 + 30.6, top - 3.5], [x0 + 30.6, top - 0.3], [x0 + 27.4, top - 0.3]], '#ffffff');
-    p.line([[x0 + 29.2, top - 3], [x0 + 30.6, top - 7.2]], 0.45, STEEL_D);
-    p.rect(x0 + 27.4, top - 6.2, 3.2, 1, C.teal);
-    p.line([[x0 + 27.7, top - 4.6], [x0 + 27.7, top - 0.8]], 0.4, '#ffffff');
-    for (const [x, y] of [[28.6, 2.2], [29.6, 1.2], [28.2, 0.9], [30, 2.4]]) p.rect(x0 + x, top - y, 0.3, 0.3, '#b9d4dc');
+    p.poly([[x0 + JAR + 27, top - 4.4], [x0 + JAR + 27.6, top - 5.2], [x0 + JAR + 30.4, top - 5.2], [x0 + JAR + 31, top - 4.4], [x0 + JAR + 31, top], [x0 + JAR + 27, top]], '#d9eef2');
+    p.poly([[x0 + JAR + 27.4, top - 3], [x0 + JAR + 28.6, top - 3.4], [x0 + JAR + 29.6, top - 3], [x0 + JAR + 30.6, top - 3.5], [x0 + JAR + 30.6, top - 0.3], [x0 + JAR + 27.4, top - 0.3]], '#ffffff');
+    p.line([[x0 + JAR + 29.2, top - 3], [x0 + JAR + 30.6, top - 7.2]], 0.45, STEEL_D);
+    p.rect(x0 + JAR + 27.4, top - 6.2, 3.2, 1, C.teal);
+    p.line([[x0 + JAR + 27.7, top - 4.6], [x0 + JAR + 27.7, top - 0.8]], 0.4, '#ffffff');
+    for (const [x, y] of [[28.6, 2.2], [29.6, 1.2], [28.2, 0.9], [30, 2.4]]) p.rect(x0 + JAR + x, top - y, 0.3, 0.3, '#b9d4dc');
   });
 
-  // glasses on a folded cloth, waiting to be filled. The one being filled stands beside them and is drawn by itself
+  // a folded cloth for the clean glasses. The glasses themselves are counted, so they are drawn one by one
   edged(c, d, (p) => {
-    p.poly([[x0 + 34.4, top], [x0 + 46.8, top], [x0 + 46.4, top - 0.9], [x0 + 34.8, top - 0.9]], C.pink);
-    for (let i = 0; i < 6; i++) p.rect(x0 + 35.4 + i * 2, top - 0.9, 0.5, 0.9, C.white);
+    p.poly([[x0 + 35, top], [x0 + 43.4, top], [x0 + 43, top - 0.9], [x0 + 35.4, top - 0.9]], C.pink);
+    for (let i = 0; i < 4; i++) p.rect(x0 + 36 + i * 2, top - 0.9, 0.5, 0.9, C.white);
   });
-  for (let i = 0; i < 2; i++) edged(c, d, (p) => emptyGlass(p, x0 + 35 + i * 4, top - 5.4), 0, 0, '#5a7a86');
+}
+
+/** How far along the table the kettle, the tin and the jar stand. */
+const KETTLE = 5, TIN = 5, JAR = 3.5;
+
+/** The wash tub, 10 by 6: a steel basin with water in it. */
+export function paintFineTub(d: number): HTMLCanvasElement {
+  const out = sheet(10 * d, 6 * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    p.poly([[0.6, 1.6], [9.4, 1.6], [8.6, 5.4], [1.4, 5.4]], STEEL);
+    p.poly([[1.6, 2.4], [2.8, 2.4], [2.8, 4.8], [2.1, 4.8]], STEEL_L);
+    p.poly([[7, 2.4], [8.9, 2.4], [8.4, 4.9], [7, 4.9]], STEEL_D);
+    p.rect(0.4, 1, 9.2, 1, STEEL_L);
+    p.rect(1.6, 1.3, 6.8, 0.5, '#8fd4ee');
+    p.rect(2.4, 1.3, 1.4, 0.5, '#ffffff');
+  });
+  return out;
 }
 
 function emptyGlass(p: Pen, x: number, y: number): void {
@@ -116,12 +132,13 @@ function emptyGlass(p: Pen, x: number, y: number): void {
   p.line([[x + 2.3, y + 1], [x + 2.15, y + 3.8]], 0.25, '#9fc6cc');
 }
 
-/** One glass by itself, from empty (0) to full (4). */
+/** One glass by itself, from empty (0) to full (4). Below empty, it has been drunk from and wants washing. */
 export function paintFineCup(d: number, level: number): HTMLCanvasElement {
   const out = sheet(5 * d, 6 * d);
   edged(out.getContext('2d')!, d, (p) => {
     emptyGlass(p, 0.9, 0.8);
-    if (!level) return;
+    if (level < 0) { p.rect(1.4, 4.2, 2.2, 0.8, '#a5693c'); p.line([[1.3, 2.2], [1.7, 3.6]], 0.3, '#a5693c'); }
+    if (level <= 0) return;
     const top = 0.8 + 4.2 - level * 0.8;
     p.poly([[1.2 + (top - 0.8) * 0.08, top], [3.8 - (top - 0.8) * 0.08, top], [3.6, 5], [1.4, 5]], C.tea);
     p.rect(1.4, top, 2.2, 0.45, '#e6bd8a');

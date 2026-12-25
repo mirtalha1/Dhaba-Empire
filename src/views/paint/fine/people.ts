@@ -60,11 +60,16 @@ function head(p: Pen, k: Look): void {
   p.oval(-1.7, -24.2, 1.05, 1.4, skin);
   p.oval(-1.6, -24.1, 0.5, 0.75, dark);
   // eyes: white, iris, a lid above, a brow above that
+  // drawn with few pixels, an eye is one dark one: a white round it would swallow it
+  const small = p.d < 2;
   for (const [x, w] of [[1.05, 0.95], [3.5, 0.68]] as const) {
-    p.oval(x, -24.6, w, 0.72, '#fdf6ee');
-    p.oval(x + 0.22, -24.55, Math.min(0.5, w * 0.62), 0.6, '#2a1a1c');
-    p.rect(x + 0.05, -24.95, 0.25, 0.25, '#ffffff');
-    p.line([[x - w, -25.1], [x, -25.45], [x + w, -25.15]], 0.3, k.f ? INK : dark);
+    if (small) p.rect(x - 0.2, -24.9, 1 / p.d, 1 / p.d, '#2a1a1c');
+    else {
+      p.oval(x, -24.6, w, 0.72, '#fdf6ee');
+      p.oval(x + 0.22, -24.55, Math.min(0.5, w * 0.62), 0.6, '#2a1a1c');
+      p.rect(x + 0.05, -24.95, 0.25, 0.25, '#ffffff');
+      p.line([[x - w, -25.1], [x, -25.45], [x + w, -25.15]], 0.3, k.f ? INK : dark);
+    }
     p.line([[x - w - 0.15, -26.35], [x + 0.1, -26.8], [x + w, -26.45]], k.f ? 0.35 : 0.65, k.grey ? '#b9b0ae' : hair);
   }
   // nose
@@ -207,9 +212,13 @@ function figure(p: Pen, k: Look, pose: Pose): void {
     p.line([[7.4, -20.6], [7.5 + bend, -17.6], [7.6, -13]], 0.95, C.tea);
     p.line([[7.3 + bend, -19], [7.5 + bend, -15]], 0.3, '#e6bd8a');
     for (const [x, y] of pose === 'pour' ? [[6.3, -14.4], [9, -15]] : [[6.6, -15.4], [8.8, -14]]) p.oval(x, y, 0.4, 0.4, '#e6bd8a');
-  } else if (hold) {
+  } else if (pose === 'wash' || pose === 'wash2') {
+    // both hands down in the tub, turning a glass round
+    arm(p, pose === 'wash' ? [[4, -17.8], [6.6, -13], [9.4, -10.6]] : [[4, -17.8], [7.4, -13.8], [10.6, -11.6]], sleeve, k.skin);
+  } else if (hold || pose === 'give') {
     arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
-    glass(p, 8.4, -16.8);
+    // one handing a glass over has it drawn by itself, so that it can be full, rinsed or gone
+    if (hold) glass(p, 8.4, -16.8);
     for (const y of [-14.6, -13.4]) p.line([[9.2, y], [11, y + 0.1]], 0.75, k.skin);
     if (k.f) for (const x of [6.4, 7.2]) p.line([[x, -14.8], [x + 0.2, -12.4]], 0.4, C.gold);
   } else {
@@ -221,7 +230,7 @@ function figure(p: Pen, k: Look, pose: Pose): void {
 /** One person in one pose, facing right, with `d` pixels to each unit of the street. */
 export function paintFinePerson(look: Look, pose: Pose, d: number): HTMLCanvasElement {
   const out = sheet(SPRITE.w * d, SPRITE.h * d);
-  edged(out.getContext('2d')!, d, (p) => figure(p, look, pose), SPRITE.footX, SPRITE.footY);
+  edged(out.getContext('2d')!, d, (p) => figure(p, look, pose), Math.round(SPRITE.footX * d) / d, Math.round(SPRITE.footY * d) / d);
   return out;
 }
 

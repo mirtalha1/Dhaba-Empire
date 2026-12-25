@@ -5,7 +5,7 @@ import { PARTS } from './rules/cup.ts';
 import { weatherFor } from './rules/weather.ts';
 import { advance, openMorning, type Happening, type Morning, type Settings } from './rules/morning.ts';
 import { panelHtml, updateLive, type Phase, type View } from './screens/panel.ts';
-import { SMALLEST, farScale } from './views/layout.ts';
+import { SMALLEST } from './views/layout.ts';
 import { Street } from './views/street.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -44,12 +44,11 @@ function fit(): void {
   if (!cw || !ch) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const px = Math.max(1, Math.floor(Math.min((cw * dpr) / SMALLEST.w, (ch * dpr) / SMALLEST.h)));
-  const { unit } = farScale(px, dpr);
-  const w = Math.ceil((cw * dpr) / unit), h = Math.ceil((ch * dpr) / unit);
+  const w = Math.ceil((cw * dpr) / px), h = Math.ceil((ch * dpr) / px);
   // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
   zoom = 1 / dpr;
   // zoom goes last: Phaser's resize leaves the old size on screen when the new zoom is exactly 1
-  game.scale.resize(w * unit, h * unit);
+  game.scale.resize(w * px, h * px);
   game.scale.setZoom(zoom);
   street.fit(w, h, px, dpr);
 }

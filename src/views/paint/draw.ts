@@ -14,9 +14,10 @@ export const mix = (a: string, b: string, k: number): string => {
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('');
 };
 
+/** A blank sheet. A drawing need not come to a whole number of pixels, so the sheet is rounded up. */
 export const sheet = (w: number, h: number): HTMLCanvasElement => {
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = Math.ceil(w);
+  c.height = Math.ceil(h);
   return c;
 };

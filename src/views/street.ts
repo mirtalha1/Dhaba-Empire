@@ -3,18 +3,19 @@ import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import type { Customer, Morning } from '../rules/morning.ts';
 import type { Weather } from '../rules/weather.ts';
-import { farScale, layout, spotFor, type Layout, type Spot } from './layout.ts';
+import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, lookFor, type Look, type Pose } from './paint/people.ts';
 import { SUN, paintFineLand, paintFineSky, paintFineSun } from './paint/fine/ground.ts';
 import { paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
-import { paintFineCup, paintFineStall, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCup, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
+import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
 
 interface Actor {
   sprite: Phaser.GameObjects.Image;
-  shadow: Phaser.GameObjects.Ellipse;
+  shadow: Phaser.GameObjects.Image;
   look: Look;
   key: string;
   pose: Pose;
@@ -23,20 +24,34 @@ interface Actor {
   dir: 1 | -1;
   /** The chai a woman carries away. */
   flask?: Phaser.GameObjects.Image;
-  /** What they were doing when last looked at, and the chai on its way from the table to their hand. */
+  /** What they were doing when last looked at. */
   was?: Customer['stage'];
-  taking?: Flight | null;
+  /** A man with a glass in his hand that has to come back, and how long he has been putting it down. */
+  glass?: boolean;
+  putting: number;
 }
-
-/** A glass or flask moving between the table and a hand. */
-interface Flight { image: Phaser.GameObjects.Image; texture: (d: number) => string; from: Spot; to: Spot; t: number }
-
-/** How long a glass takes to change hands, in seconds. */
-const HANDOVER = 0.6;
 
 interface Vehicle { sprite: Phaser.GameObjects.Image; ride: Ride; x: number; dir: 1 | -1 }
 
+/** How the chai maker's work stands. */
+interface Bar {
+  morning: Morning | null;
+  /** Glasses in the tub waiting to be washed, how long this wash has gone on, and one washed and not yet put back. */
+  dirty: number;
+  washing: number;
+  rinsed: boolean;
+  held: Phaser.GameObjects.Image | null;
+  filling: Phaser.GameObjects.Image | null;
+  tub: Phaser.GameObjects.Image | null;
+  clean: Phaser.GameObjects.Image[];
+  used: Phaser.GameObjects.Image[];
+  splash: Phaser.GameObjects.Graphics;
+}
+
 const WALK_SPEED = 34;
+const KEEPER_SPEED = 62;
+/** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
+const GLASSES = 6, WASH = 0.65, WASHED_BY = 0.7;
 
 export class Street extends Phaser.Scene {
   /** Filled in by the page: the morning being played, if one is open. */
@@ -47,9 +62,7 @@ export class Street extends Phaser.Scene {
   private vehicles: Vehicle[] = [];
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
-  /** The glass or flask standing where the chai is poured. */
-  private cup: Phaser.GameObjects.Image | null = null;
-  private flights: Flight[] = [];
+  private bar!: Bar;
   private nextRide = { far: 2, near: 5 };
   private weather: Weather = 'clear';
   private sun: Phaser.GameObjects.Image | null = null;
@@ -58,7 +71,7 @@ export class Street extends Phaser.Scene {
   /** The top left of what is on screen, and how many screen pixels one unit of the street takes. */
   private view = { x: 0, y: 0, unit: 1 };
   private screen = { px: 1, dpr: 1 };
-  /** How finely things are drawn now: pixels of drawing to each unit of the street. */
+  /** How finely things are drawn now: pixels of drawing to each unit of the street. Not always a whole number. */
   private fine = 1;
   /** Whole-street pictures that have been painted and are being kept. */
   private layers = new Set<string>();
@@ -113,26 +126,27 @@ export class Street extends Phaser.Scene {
 
   /** How big a unit of the street is on screen, from far off or from near, and how finely it is drawn there. */
   private scaleFor(closer: boolean): { unit: number; fine: number } {
-    const { px, dpr } = this.screen, far = farScale(px, dpr);
-    if (!closer) return far;
-    const across = this.across, down = this.place.h * far.unit;
-    // at least twice as near, and nearer on a tall screen; always a whole number of screen pixels to each pixel drawn
-    const each = dpr >= 3 ? 3 : 2;
-    // on a low, wide screen not so near that feet fall off the bottom
-    const want = Math.min(down / 70, Math.max(2 * px, Math.min(across / 78, down / 100)));
-    const fine = Math.max(1, Math.min(8, Math.floor(want / each + 0.25)));
-    return { unit: fine * each, fine };
+    const { px, dpr } = this.screen;
+    let unit = px;
+    if (closer) {
+      const across = this.across, down = this.place.h * px;
+      // at least twice as near, and nearer on a tall screen
+      const each = dpr >= 3 ? 3 : 2;
+      // on a low, wide screen not so near that feet fall off the bottom
+      const want = Math.min(down / 70, Math.max(2 * px, Math.min(across / 78, down / 100)));
+      unit = Math.max(1, Math.min(8, Math.floor(want / each + 0.25))) * each;
+    }
+    return { unit, fine: unit / pixelSize(dpr, px) };
   }
 
   /** The width of the picture in screen pixels. */
-  private get across(): number { return this.place.w * farScale(this.screen.px, this.screen.dpr).unit; }
+  private get across(): number { return this.place.w * this.screen.px; }
 
   private aim(): void {
-    const l = this.place, camera = this.cameras.main, b = l.stall.base;
-    const far = farScale(this.screen.px, this.screen.dpr);
+    const l = this.place, camera = this.cameras.main, b = l.stall.base, { px } = this.screen;
     const { unit, fine } = this.scaleFor(this.closer);
     this.fine = fine;
-    const vw = (l.w * far.unit) / unit, vh = (l.h * far.unit) / unit;
+    const vw = (l.w * px) / unit, vh = (l.h * px) / unit;
     const within = (v: number, most: number) => Math.round(Math.min(most, Math.max(0, v)));
     // the table a little above the middle, without cutting off the maker's head
     const x = this.closer ? within(l.stall.x + 26 - vw / 2, l.w - vw) : 0;
@@ -205,10 +219,7 @@ export class Street extends Phaser.Scene {
     for (const v of this.vehicles) v.sprite.destroy();
     this.vehicles = [];
     this.steam?.destroy();
-    this.cup?.destroy();
-    this.cup = null;
-    for (const f of this.flights) f.image.destroy();
-    this.flights = [];
+    this.clearBar();
     this.keeper?.sprite.destroy();
     this.keeper?.shadow.destroy();
 
@@ -217,6 +228,7 @@ export class Street extends Phaser.Scene {
     this.keeper = this.actor('keeper', KEEPER, l.keeper);
     this.keeper.shadow.setVisible(false);
     this.keeper.sprite.setDepth(l.stall.base - 5);
+    this.bar = { morning: this.morning, dirty: 0, rinsed: false, washing: 0, held: null, filling: null, tub: null, clean: [], used: [], splash: this.add.graphics().setDepth(l.stall.base + 3.4) };
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
@@ -226,7 +238,7 @@ export class Street extends Phaser.Scene {
   private sky(): void {
     const l = this.place, k = this.morning ? Math.min(1, this.morning.time / MORNING.seconds) : 0;
     const dawn = Math.max(0, 1 - k / 0.35);
-    this.sun?.setPosition(Math.round(l.w * 0.14), Math.round(l.horizon * (0.82 - 0.45 * k)));
+    this.sun?.setPosition(this.snap(l.w * 0.14), this.snap(l.horizon * (0.82 - 0.45 * k)));
     const g = this.tint.clear();
     g.fillStyle(0x241a4a, 0.2 * dawn).fillRect(0, 0, l.w, l.h);
     g.fillStyle(0xff8a3a, 0.14 * dawn).fillRect(0, 0, l.w, l.h);
@@ -238,7 +250,8 @@ export class Street extends Phaser.Scene {
     if (this.weather === 'rain') {
       g.fillStyle(0x1a2540, 0.2).fillRect(0, 0, l.w, l.h);
       g.fillStyle(0xcfe0f5, 0.55);
-      for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect((i * 37 + Math.floor(this.clock * 30)) % l.w, (i * 53 + i * i + Math.floor(this.clock * 190)) % l.h, this.closer ? 0.4 : 0.6, 4);
+      // each drop one drawn pixel wide
+      for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect(this.snap((i * 37 + this.clock * 30) % l.w), this.snap((i * 53 + i * i + this.clock * 190) % l.h), 1 / this.fine, this.snap(4));
     }
   }
 
@@ -250,46 +263,109 @@ export class Street extends Phaser.Scene {
     return this.texture(`flask-${d}`, () => paintFineFlask(d));
   }
 
-  /** Where the chai is poured: the right-hand end of the table, under the chai maker's hand. */
-  private fillSpot(woman: boolean): Spot {
-    const { stall } = this.place;
-    return { x: stall.x + 44.6, y: stall.base - (woman ? 16.4 : 15.1) };
+  /** A small thing on or by the table, put exactly here. */
+  private put(image: Phaser.GameObjects.Image | null, key: string, x: number, y: number, depth: number): Phaser.GameObjects.Image {
+    const out = image ?? this.add.image(x, y, key);
+    return out.setTexture(key).setScale(1 / this.fine).setPosition(this.snap(x), this.snap(y)).setDepth(depth).setVisible(true);
   }
 
-  private fly(texture: (d: number) => string, from: Spot, to: Spot): Flight {
-    const image = this.add.image(from.x, from.y, texture(this.fine)).setScale(1 / this.fine).setDepth(9000);
-    const flight = { image, texture, from, to, t: 0 };
-    this.flights.push(flight);
-    return flight;
-  }
-
-  private moveFlights(dt: number): void {
-    this.flights = this.flights.filter((f) => {
-      f.t += dt;
-      const k = Math.min(1, f.t / HANDOVER), ease = k * k * (3 - 2 * k);
-      const x = f.from.x + (f.to.x - f.from.x) * ease, y = f.from.y + (f.to.y - f.from.y) * ease - Math.sin(k * Math.PI) * 7;
-      f.image.setTexture(f.texture(this.fine)).setScale(1 / this.fine).setPosition(this.snap(x), this.snap(y));
-      if (k >= 1) f.image.destroy();
-      return k < 1;
-    });
-  }
-
-  /** The chai maker fills the measure, pours it into the glass, and the glass fills. */
-  private pourChai(): void {
+  /**
+   * The chai maker's work and every glass in sight. A glass is taken from the clean ones, filled, carried along
+   * the table and put into a hand; it comes back to the tub, is washed there and goes back with the clean ones.
+   */
+  private tend(dt: number): void {
+    const bar = this.bar, k = this.keeper, l = this.place, { x: x0, base } = l.stall, d = this.fine;
+    if (bar.morning !== this.morning) { bar.morning = this.morning; bar.dirty = 0; bar.rinsed = false; bar.washing = 0; }
     const who = this.morning?.customers.find((c) => c.id === this.morning!.pouringId);
-    const t = who?.t ?? 0, pouring = t >= 0.5 && t < MORNING.pour - 0.5;
-    this.show(this.keeper, !who ? 'stand' : !pouring ? 'pawa' : Math.floor(this.clock * 7) % 2 ? 'pour' : 'pour2');
-    const level = !who || t < 0.5 ? 0 : Math.min(4, 1 + Math.floor(((t - 0.5) / (MORNING.pour - 1)) * 4));
-    const d = this.fine, woman = who?.woman ?? false, at = this.fillSpot(woman);
-    const key = woman ? this.flask(d) : this.glass(level, d);
-    this.cup ??= this.add.image(at.x, at.y, key).setDepth(this.place.stall.base + 3);
-    this.cup.setTexture(key).setScale(1 / d).setPosition(this.snap(at.x), this.snap(at.y));
+    const t = who?.t ?? 0;
+    const tubSide = { x: x0 + 11, y: l.keeper.y }, womanSide = { x: x0 + 40, y: l.keeper.y };
+    let pose: Pose = 'stand';
+    let hand: 'none' | 'clean' | 'full' | 'flask' = bar.rinsed ? 'clean' : 'none';
+    let pouring = -1;
+    const atTub = Math.abs(k.x - tubSide.x) < 3;
+    const wash = bar.dirty > 0 && (who ? t < WASHED_BY && atTub : true);
+    if (wash) {
+      if (this.walk(k, tubSide, dt, KEEPER_SPEED)) {
+        k.dir = -1;
+        pose = Math.floor(this.clock * 8) % 2 ? 'wash' : 'wash2';
+        bar.washing += dt;
+        if (bar.washing >= WASH) { bar.dirty = 0; bar.washing = 0; bar.rinsed = true; }
+      }
+    } else if (who && t >= 2) {
+      // along to whoever it is for
+      if (who.woman) hand = 'flask';
+      else hand = 'full';
+      if (this.walk(k, who.woman ? womanSide : tubSide, dt, KEEPER_SPEED)) k.dir = who.woman ? 1 : -1;
+      pose = 'give';
+    } else {
+      // back to the right-hand end, where the chai is poured
+      if (this.walk(k, l.keeper, dt, KEEPER_SPEED)) {
+        k.dir = 1;
+        bar.rinsed = false;
+        hand = 'none';
+        if (who && t >= 0.8) {
+          pose = t < 1 ? 'pawa' : Math.floor(this.clock * 7) % 2 ? 'pour' : 'pour2';
+          pouring = who.woman ? 0 : Math.max(0, Math.min(4, 1 + Math.floor((t - 1.1) * 4)));
+        }
+      } else if (hand !== 'none') pose = 'give';
+    }
+    this.show(k, pose);
+
+    // what is in the maker's hand
+    const at = { x: k.x + k.dir * 10.1, y: k.y - 14.5 };
+    if (hand === 'none') bar.held?.setVisible(false);
+    else if (hand === 'flask') bar.held = this.put(bar.held, this.flask(d), at.x, at.y + 5, base + 3);
+    else bar.held = this.put(bar.held, this.glass(hand === 'full' ? 4 : 0, d), at.x, at.y, k.sprite.depth + 0.1);
+    // what is under the stream
+    if (pouring < 0) bar.filling?.setVisible(false);
+    else {
+      const woman = who!.woman;
+      bar.filling = this.put(bar.filling, woman ? this.flask(d) : this.glass(pouring, d), x0 + 44.6, base - (woman ? 16.4 : 15.1), base + 3);
+    }
+    // the clean ones: all there are, less those anywhere else
+    let out = bar.dirty + (hand === 'full' || hand === 'clean' ? 1 : 0) + (pouring >= 0 && !who!.woman ? 1 : 0);
+    for (const a of this.actors.values()) if (a.glass) out++;
+    const clean = Math.max(0, GLASSES - out);
+    for (let i = 0; i < GLASSES; i++) {
+      const col = i % 3, row = Math.floor(i / 3);
+      bar.clean[i] = this.put(bar.clean[i] ?? null, this.glass(0, d), x0 + 36.7 + col * 2.6 + row * 1.2, base - 15.1 - row * 2.6, base + 3 - row * 0.1);
+      bar.clean[i].setVisible(i < clean);
+    }
+    // the dirty ones stand in the tub with their tops showing
+    for (let i = 0; i < bar.used.length || i < Math.min(3, bar.dirty); i++) {
+      bar.used[i] = this.put(bar.used[i] ?? null, this.glass(-1, d), x0 + 2.4 + i * 2.6, base - 16.6, base + 2.5);
+      bar.used[i].setVisible(i < bar.dirty && i < 3);
+    }
+    bar.tub = this.put(bar.tub, this.texture(`tub-${d}`, () => paintFineTub(d)), x0 + 4.8, base - 14.6, base + 3.2);
+    // water thrown up while washing
+    bar.splash.clear();
+    if (pose === 'wash' || pose === 'wash2') {
+      const px = 1 / d;
+      for (let i = 0; i < 10; i++) {
+        const q = (this.clock * 2.2 + i / 10) % 1;
+        const x = x0 + 4.8 + Math.sin(i * 2.4) * (1.5 + q * 3.5), y = base - 16.5 - Math.sin(q * Math.PI) * (2 + (i % 3));
+        bar.splash.fillStyle(i % 2 ? 0xffffff : 0x8fd4ee, 1).fillRect(this.snap(x), this.snap(y), px, px);
+      }
+    }
+  }
+
+  private clearBar(): void {
+    if (!this.bar) return;
+    for (const o of [this.bar.held, this.bar.filling, this.bar.tub, this.bar.splash, ...this.bar.clean, ...this.bar.used]) o?.destroy();
   }
 
   private actor(name: string, look: Look, at: Spot): Actor {
-    const shadow = this.add.ellipse(at.x, at.y, 11, 3, 0x2a1430, 0.28);
-    const sprite = this.add.image(at.x, at.y, this.pose(name, look, 'stand', this.fine)).setScale(1 / this.fine).setOrigin(SPRITE.footX / SPRITE.w, SPRITE.footY / SPRITE.h);
-    return { sprite, shadow, look, key: name, pose: 'stand', x: at.x, y: at.y, dir: 1 };
+    const shadow = this.add.image(at.x, at.y, this.shadowTexture(this.fine)).setScale(1 / this.fine);
+    const sprite = this.add.image(at.x, at.y, this.pose(name, look, 'stand', this.fine)).setScale(1 / this.fine);
+    return { sprite, shadow, look, key: name, pose: 'stand', x: at.x, y: at.y, dir: 1, putting: 0 };
+  }
+
+  private shadowTexture(d: number): string {
+    return this.texture(`shadow-${d}`, () => {
+      const c = sheet(11 * d, 3 * d);
+      new Pen(c.getContext('2d')!, d).oval(5.5, 1.5, 5.5, 1.5, 'rgba(42,20,48,.28)');
+      return c;
+    });
   }
 
   private pose(name: string, look: Look, pose: Pose, d: number): string {
@@ -302,9 +378,10 @@ export class Street extends Phaser.Scene {
     a.sprite.setTexture(this.pose(a.key, a.look, pose, d)).setScale(1 / d);
     // the picture faces right, and its feet are not in the middle, so a turned one needs its own anchor
     a.sprite.setFlipX(a.dir < 0);
-    a.sprite.setOrigin((a.dir < 0 ? SPRITE.w - SPRITE.footX : SPRITE.footX) / SPRITE.w, SPRITE.footY / SPRITE.h);
+    const wide = a.sprite.width, foot = Math.round(SPRITE.footX * d);
+    a.sprite.setOrigin((a.dir < 0 ? wide - foot : foot) / wide, Math.round(SPRITE.footY * d) / a.sprite.height);
     a.sprite.setPosition(this.snap(a.x), this.snap(a.y));
-    a.shadow.setPosition(this.snap(a.x), this.snap(a.y));
+    a.shadow.setTexture(this.shadowTexture(d)).setScale(1 / d).setPosition(this.snap(a.x), this.snap(a.y));
   }
 
   /** To the nearest pixel of the drawing. */
@@ -332,20 +409,10 @@ export class Street extends Phaser.Scene {
     const step = `walk${frame}` as Pose;
     const edge = c.side < 0 ? l.edge.left : l.edge.right;
     let pose: Pose = 'stand';
-    // the chai just poured leaves the table for their hand, and a man's empty glass goes back when he is done
-    if (a.was === 'pouring' && c.stage !== 'pouring' && c.served) {
-      const to = c.woman ? { x: a.x + a.dir * 7, y: a.y - 9 } : { x: a.x + a.dir * 10.1, y: a.y - 14.5 };
-      a.taking = this.fly(c.woman ? (d) => this.flask(d) : (d) => this.glass(4, d), this.fillSpot(c.woman), to);
-    } else if (a.was === 'drinking' && c.stage === 'leaving' && !c.woman) {
-      this.fly((d) => this.glass(0, d), { x: a.x + a.dir * 10.1, y: a.y - 14.5 }, { x: l.stall.x + 40.6, y: l.stall.base - 15.1 });
-    }
+    const { x: x0, base } = l.stall;
+    // the glass put into his hand stays there until he brings it back
+    if (a.was === 'pouring' && c.stage !== 'pouring' && c.served && !c.woman) a.glass = true;
     a.was = c.stage;
-    if (a.taking && a.taking.t >= HANDOVER) a.taking = null;
-    if (a.taking) {
-      // they stand until it reaches them
-      this.show(a, 'stand');
-      return;
-    }
     if (c.stage === 'coming') {
       // walks from the edge to the front of the stall in exactly the time the rules allow
       const k = Math.min(1, c.t / MORNING.walkIn), stop = this.stopFor(c);
@@ -359,14 +426,27 @@ export class Street extends Phaser.Scene {
       if (!this.walk(a, spotFor(l, c.place!), dt)) pose = step;
       else a.dir = c.woman ? -1 : 1;
     } else if (c.stage === 'pouring') {
-      // a man steps up to the kettle; a woman is handed hers where she stands
-      if (!this.walk(a, c.woman ? spotFor(l, c.place!) : l.counter, dt)) pose = step;
-      else a.dir = c.woman ? -1 : 1;
+      // up to their own end of the table: the men's on the left, the women's on the right
+      if (!this.walk(a, c.woman ? { x: x0 + 57, y: base - 4 } : l.counter, dt, WALK_SPEED * 1.3)) pose = step;
+      else {
+        a.dir = c.woman ? -1 : 1;
+        // his hand goes out to meet the glass
+        if (!c.woman && c.t >= 2.4) pose = 'give';
+      }
     } else if (c.stage === 'drinking') {
       if (!this.walk(a, spotFor(l, c.place!), dt)) pose = `carry${frame}` as Pose;
       else {
         a.dir = a.x < l.keeper.x ? 1 : -1;
         pose = 'hold';
+      }
+    } else if (c.stage === 'leaving' && a.glass) {
+      // back to the tub with the empty one first
+      if (!this.walk(a, { x: x0 - 7, y: base + 1 }, dt, WALK_SPEED * 1.2)) pose = `carry${frame}` as Pose;
+      else {
+        a.dir = 1;
+        pose = 'hold';
+        a.putting += dt;
+        if (a.putting >= 0.35) { a.glass = false; this.bar.dirty++; }
       }
     } else if (c.stage === 'leaving') {
       // leaves by the side they came from, fast enough to be gone in time
@@ -377,9 +457,9 @@ export class Street extends Phaser.Scene {
     a.sprite.setDepth(Math.round(a.y));
     a.shadow.setDepth(Math.round(a.y) - 0.5);
     if (c.woman && c.served) {
-      const d = this.fine, key = this.flask(d);
-      a.flask ??= this.add.image(a.x, a.y, key);
-      a.flask.setTexture(key).setScale(1 / d).setPosition(this.snap(a.x) + a.dir * 7, this.snap(a.y) - 9).setDepth(Math.round(a.y) + 0.5);
+      // while she is still at the table it shows above its edge
+      const depth = a.y < base + 4 && a.x < x0 + l.stall.width + 10 ? base + 3 : Math.round(a.y) + 0.5;
+      a.flask = this.put(a.flask ?? null, this.flask(this.fine), a.x + a.dir * 7, a.y - 9, depth);
     }
   }
 
@@ -412,7 +492,8 @@ export class Street extends Phaser.Scene {
     this.vehicles = this.vehicles.filter((v) => {
       v.x += v.dir * RIDES[v.ride].speed * dt;
       // the road is behind whoever has come this close: what passes on it is not in the picture
-      v.sprite.setX(Math.round(v.x * 2) / 2).setVisible(!this.closer);
+      const far = this.scaleFor(false).fine;
+      v.sprite.setPosition(Math.round(v.x * far) / far, Math.round((v.dir > 0 ? l.farLane : l.nearLane) * far) / far).setVisible(!this.closer);
       const gone = v.dir > 0 ? v.x > l.w + 4 : v.x < -RIDES[v.ride].w - 4;
       if (gone) v.sprite.destroy();
       return !gone;
@@ -431,6 +512,8 @@ export class Street extends Phaser.Scene {
       if (!a) {
         const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' && !c.woman ? l.counter : spotFor(l, c.place!);
         a = this.actor(`c${c.look}${c.woman ? 'w' : 'm'}`, lookFor(c.look, c.woman), at);
+        a.glass = c.stage === 'drinking' && !c.woman;
+        a.was = c.stage;
         this.actors.set(c.id, a);
       }
       this.stepCustomer(c, a, dt);
@@ -440,16 +523,25 @@ export class Street extends Phaser.Scene {
       this.remove(a);
       this.actors.delete(id);
     }
-    this.moveFlights(dt);
-    this.pourChai();
+    this.tend(dt);
     // steam off the kettle
     this.steam.clear();
-    const x0 = l.stall.x + 20, y0 = l.stall.base - 22;
+    const x0 = l.stall.x + 25, y0 = l.stall.base - 22;
     for (let i = 0; i < 12; i++) {
       const k = (this.clock * 0.45 + i / 12) % 1, x = x0 + Math.sin(k * 7 + i) * 2, y = y0 - k * 18;
-      this.steam.fillStyle(0xffffff, (1 - k) * 0.4).fillCircle(x, y, 0.5 + k * 1.8);
+      this.puff(x, y, 0.5 + k * 1.8, (1 - k) * 0.4);
     }
     this.paintAhead();
+  }
+
+  /** A round puff of steam made of whole drawn pixels. */
+  private puff(x: number, y: number, radius: number, alpha: number): void {
+    const px = 1 / this.fine, r = Math.max(1, Math.round(radius * this.fine)), cx = this.snap(x), cy = this.snap(y);
+    this.steam.fillStyle(0xffffff, alpha);
+    for (let row = -r; row < r; row++) {
+      const half = Math.round(Math.sqrt(r * r - (row + 0.5) * (row + 0.5)));
+      this.steam.fillRect(cx - half * px, cy + row * px, 2 * half * px, px);
+    }
   }
 
   /** Where a customer's head is, for the words above it. */
