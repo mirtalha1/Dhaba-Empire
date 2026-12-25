@@ -16,5 +16,6 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Lines from the wrong person, hour, weather | Each line says who may speak it and when | tests/ (from step 4) |
 | Progress lost | Versioned save, never overwrite newer, erasing asks twice | tests/ (from step 3) |
 | Crowd bigger than the sales | Only customers from src/rules are drawn at the stall | By construction |
+| Picture left at its old size on some screens | Set Phaser's zoom after its size: resize alone skips the screen size when zoom is exactly 1 | tools/look.mjs fails if the picture does not fill its space |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).

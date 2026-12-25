@@ -1,0 +1,72 @@
+// The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { MORNING, PRICE } from '../content/economy.ts';
+import { cupCost } from '../rules/cup.ts';
+import { advice, type Morning, type Settings } from '../rules/morning.ts';
+
+export type Phase = 'before' | 'open' | 'done';
+export interface View {
+  phase: Phase;
+  day: number;
+  settings: Settings;
+  morning: Morning | null;
+  starsBefore: number;
+  changing: boolean;
+}
+
+const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
+const NAMES = [['milk', 'Doodh (milk)'], ['patti', 'Patti (tea)'], ['sugar', 'Cheeni (sugar)']] as const;
+
+function stepper(id: string, label: string, shown: string, atLow: boolean, atHigh: boolean): string {
+  return `<div class="step"><span>${label}</span><button data-step="${id}:-1" aria-label="Less ${label}"${atLow ? ' disabled' : ''}>−</button><output>${shown}</output><button data-step="${id}:1" aria-label="More ${label}"${atHigh ? ' disabled' : ''}>+</button></div>`;
+}
+
+function steppers(s: Settings): string {
+  const cup = NAMES.map(([, label], i) => stepper(String(i), label, `${s.recipe[i]} of 5`, s.recipe[i] <= 1, s.recipe[i] >= 5)).join('');
+  return `<div class="steps">${cup}${stepper('price', 'Price of a cup', `Rs ${s.price}`, s.price <= PRICE.min, s.price >= PRICE.max)}</div>
+    <p class="soft">A cup like this costs you ${rupees(cupCost(s.recipe))} to make.</p>`;
+}
+
+const clock = (t: number): string => {
+  // the five minutes of a morning run from six to noon
+  const mins = 360 + Math.floor((Math.min(t, MORNING.seconds) / MORNING.seconds) * 36) * 10;
+  const h = Math.floor(mins / 60), m = String(mins % 60).padStart(2, '0');
+  return `${h > 12 ? h - 12 : h}:${m} ${h >= 12 ? 'pm' : 'am'}`;
+};
+
+export function panelHtml(v: View): string {
+  if (v.phase === 'before') {
+    return `<h2>Morning ${v.day}</h2>
+      <p class="soft intro">A cold, clear morning on the GT Road. Make the cup, name your price, and listen to what people say.</p>
+      ${steppers(v.settings)}
+      <button class="go" data-do="open">Open the stall</button>`;
+  }
+  const m = v.morning!;
+  if (v.phase === 'open') {
+    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time)}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div>`;
+    return v.changing
+      ? `${head}${steppers(v.settings)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
+      : `${head}<button class="quiet" data-do="change">Cup and price</button>`;
+  }
+  const t = m.tally, made = t.took + t.tips - t.cost;
+  const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
+  return `<h2>Morning ${v.day} is over</h2>
+    <div class="result">
+      ${row('Cups sold', String(t.sold))}
+      ${row('Money taken', rupees(t.took))}
+      ${t.tips ? row('Tips', rupees(t.tips)) : ''}
+      ${row('Milk, patti, sugar and gas', `− ${rupees(t.cost)}`)}
+      ${row('You made', rupees(made), 'total')}
+    </div>
+    <p>${advice(t)}</p>
+    <p class="soft">Your name: ${v.starsBefore.toFixed(2)} → ${m.stars.toFixed(2)} stars.</p>
+    <button class="go" data-do="next">Set up morning ${v.day + 1}</button>`;
+}
+
+/** The numbers that move while the stall is open, changed in place so buttons under a thumb stay put. */
+export function updateLive(root: HTMLElement, m: Morning): void {
+  const set = (name: string, text: string) => { const el = root.querySelector<HTMLElement>(`[data-live="${name}"]`); if (el && el.textContent !== text) el.textContent = text; };
+  set('clock', m.time >= MORNING.seconds ? 'Last cups' : clock(m.time));
+  set('sold', `${m.tally.sold} ${m.tally.sold === 1 ? 'cup' : 'cups'} · ${rupees(m.tally.took + m.tally.tips)}`);
+  const bar = root.querySelector<HTMLElement>('[data-live="bar"]');
+  if (bar) bar.style.width = `${Math.min(100, (m.time / MORNING.seconds) * 100)}%`;
+}
