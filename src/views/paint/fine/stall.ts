@@ -1,4 +1,4 @@
-// The table and what stands on it, drawn finely. Everything sits where the far-off drawing puts it (../stall.ts).
+// The first stall: one wooden table by the road, a gas cylinder, a kettle and a few glasses.
 import { C, mix, type Ctx } from '../draw.ts';
 import type { Layout } from '../../layout.ts';
 import { edged, Pen, type Pt } from './pen.ts';

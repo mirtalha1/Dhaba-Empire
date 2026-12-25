@@ -1,4 +1,4 @@
-// Sky, far village, fields, yard and road, drawn finely. The lines between them are the same as far off (../ground.ts).
+// Sky, far village, fields, yard and road, drawn finely. The sun is its own picture, so it can climb.
 import { C, mix, type Ctx } from '../draw.ts';
 import type { Layout } from '../../layout.ts';
 import type { Weather } from '../../../rules/weather.ts';
@@ -23,7 +23,12 @@ export function paintFineSky(c: Ctx, l: Layout, weather: Weather, d: number): vo
     p.oval(x + 6 * s, y + 2.6 * s, 17 * s, 2.4 * s, under);
   };
   if (weather === 'rain') for (let i = 0; i < w / 30; i++) cloud(at(i, 71, w), hz - 62 + at(i, 29, 24), 1.2, i % 2 ? '#6b7789' : '#77849a', '#5d6879');
-  if (weather === 'clear') for (let i = 0; i < 3; i++) cloud(at(i, 83, w) + 8, hz - 46 + i * 7, 0.7 - i * 0.12, mix('#ffffff', low, 0.2 + i * 0.15), mix('#e9d3c0', low, 0.4));
+  if (weather === 'clear') {
+    for (let i = 0; i < 3; i++) cloud(at(i, 83, w) + 8, hz - 58 + i * 7, 0.7 - i * 0.12, mix('#ffffff', low, 0.2 + i * 0.15), mix('#e9d3c0', low, 0.4));
+    // a tall screen has a lot of sky: higher clouds, and a skein of birds
+    for (let i = 0; i < Math.floor((hz - 70) / 24); i++) cloud(at(i + 2, 67, w - 20), hz - 80 - i * 23, 0.85 - (i % 2) * 0.25, mix('#ffffff', top, 0.12), mix('#ffffff', top, 0.3));
+    if (hz > 66) for (const [x, y] of [[0, 0], [7, 3], [13, -2], [20, 5], [28, 1]]) p.line([[w * 0.52 + x - 1.8, hz - 60 + y], [w * 0.52 + x, hz - 58.8 + y], [w * 0.52 + x + 1.8, hz - 60 + y]], 0.5, '#3a3a5a');
+  }
 }
 
 export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): void {
@@ -32,6 +37,15 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
   const far = (col: string, k: number) => mix(col, low, k);
   // hills
   for (let x = 0; x < w; x += 1 / d) p.rect(x, hz - 16 - Math.sin(x * 0.031 + 1) * 6 - Math.sin(x * 0.09) * 2.2, 1 / d, 24, far('#7f8fc0', 0.55));
+  // the town behind the village, taller and paler for being further, where there is sky for it to stand in
+  const tall = Math.max(0, Math.min(16, (hz - 40) * 0.3));
+  for (let i = 0, x = -2; tall > 6 && x < w; i++) {
+    const bw = 10 + at(i, 19, 8), bh = 9 + at(i, 31, Math.round(tall)), col = far(['#c9a0a0', '#b9a5c0', '#d9b99a', '#a8b0c8'][i % 4], 0.62), y = hz - bh - 8;
+    p.rect(x, y, bw, bh + 8, col).rect(x, y, bw, 0.8, mix(col, '#ffffff', 0.4));
+    for (let ry = y + 3; ry < hz - 16; ry += 5) for (let j = 0; j * 3.6 + 3 < bw - 1; j++) p.rect(x + 1.5 + j * 3.6, ry, 1.3, 2, mix(col, '#4a3a6a', 0.22));
+    if (i % 4 === 1) p.rect(x + bw / 2 - 2, y - 3.4, 4, 3.4, mix(col, '#4a3a5a', 0.3)).rect(x + bw / 2 - 0.2, y - 7, 0.4, 3.6, mix(col, '#2a1430', 0.3));
+    x += bw + at(i, 23, 9) - 1;
+  }
   // a village far off: flat roofs, lit windows, a water tank, a mosque
   for (let i = 0, x = -4; x < w; i++) {
     const bw = 9 + at(i, 13, 9), bh = 8 + at(i, 29, 9), col = far(['#d9a679', '#e8cfa4', '#b98a78', '#cfa0a0', '#e2b98a'][i % 5], 0.42), y = hz - bh - 3;
@@ -69,6 +83,21 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
       if (i % 2) p.oval(x - 0.5, y - tall + 0.8, 0.4, 0.3, '#d9a81e');
     }
   }
+  // the electricity poles that follow the road, their wires sagging from one to the next
+  const poles = [w * 0.2, w * 0.82], wireY = hz - Math.min(52, Math.max(30, hz * 0.4));
+  for (let k = 0; k < 2; k++) {
+    let last = -w * 0.2;
+    for (const x of [...poles, w * 1.2]) {
+      const sag: [number, number][] = [];
+      for (let i = 0; i <= 12; i++) { const t = i / 12; sag.push([last + (x - last) * t, wireY + k * 4 + Math.sin(t * Math.PI) * 5]); }
+      p.line(sag, 0.25, far('#3a2c4a', 0.25));
+      last = x;
+    }
+  }
+  for (const x of poles) {
+    p.rect(x - 0.7, wireY - 3, 1.4, yard - wireY + 3, '#6a5248').rect(x - 0.7, wireY - 3, 0.5, yard - wireY + 3, '#8a7060');
+    for (const y of [wireY - 1, wireY + 3]) { p.rect(x - 4, y, 8, 0.8, '#5a4440'); for (const dx of [-3.6, 3]) p.rect(x + dx, y - 1, 0.8, 1, '#9fd0d8'); }
+  }
   // the yard: beaten earth, lighter towards the road
   const yh = road - yard, a = '#cf9355', b = '#e6b476';
   for (let y = 0; y < yh; y += 1) p.rect(0, yard + y, w, 1.2, mix(a, b, y / yh));
@@ -97,6 +126,19 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
     for (let y = ny + 2; y < h; y++) p.rect(0, y, w, 1.2, mix(a, '#8a5a30', Math.min(1, (y - ny) / 40)));
     p.rect(0, ny + 9, w, h - ny - 9, '#5c9440');
     for (let i = 0; i < w * 2; i++) { const x = at(i, 19, w * 2) / 2; p.line([[x, ny + 10 + at(i, 3, 5) / 3], [x + 0.5, ny + 6 + at(i, 5, 7) / 2]], 0.3, '#76ac4a'); }
+    // across the road, a water channel between its banks, then mustard again
+    if (h > ny + 16) {
+      p.rect(0, ny + 13, w, 7, '#8a6038').rect(0, ny + 14.4, w, 4.2, '#4f93ad').rect(0, ny + 14.4, w, 0.8, '#356a84');
+      for (let i = 0; i < w / 6; i++) p.rect(at(i, 41, w), ny + 15.6 + at(i, 7, 5) / 2, 2.5 + (i % 3), 0.35, '#bfe6ee');
+    }
+    for (let row = 0; ny + 24 + row * 2.6 < h + 2; row++) {
+      const y = ny + 24 + row * 2.6;
+      for (let i = 0, x = (row % 3) * 0.8; x < w; i++, x += 1.9 + at(i + row, 3, 3) * 0.35) {
+        const t = 2.2 + at(i, 7 + row, 4) * 0.45;
+        p.line([[x, y + 1], [x + 0.3, y - t]], 0.3, row % 2 ? '#7aa63e' : '#8db84a');
+        if ((i + row * 3) % 4) p.oval(x + 0.3, y - t, 0.75, 0.55, (i + row) % 7 ? '#f2d13a' : '#ffe980');
+      }
+    }
   }
   if (weather === 'rain') for (let i = 0; i < 7; i++) {
     const x = at(i, 83, w) + 3, y = yard + 8 + at(i, 17, yh - 11), r = 7 + (i % 4);
@@ -115,6 +157,9 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
     q.rect(sx + 2, sy - 6.4, 5, 0.9, C.ink).rect(sx + 3, sy - 4, 3, 0.9, C.ink).rect(sx + 7.6, sy - 8.4, 1.4, 8.4, '#d9ccb4');
   });
 }
+
+/** The width and height of the sun's picture. */
+export const SUN = 32;
 
 export function paintFineSun(c: Ctx, size: number, d: number): void {
   const p = new Pen(c, d), m = size / 2, low = '#ffe3b8';

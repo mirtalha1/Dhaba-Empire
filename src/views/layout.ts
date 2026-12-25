@@ -28,6 +28,18 @@ export interface Layout {
 /** The smallest picture the stall fits in, in picture pixels. */
 export const SMALLEST = { w: 160, h: 130 } as const;
 
+/**
+ * From far off: how many screen pixels one unit of the street takes, and how many drawn pixels it holds.
+ * `px` is the most a unit could take and still fit the stall on the screen.
+ */
+export function farScale(px: number, dpr: number): { unit: number; fine: number } {
+  const each = dpr >= 2.5 ? 3 : 2;
+  const fine = Math.max(2, Math.floor(px / each));
+  const unit = fine * Math.floor(px / fine);
+  // rather than shrink the picture much to get that, draw one pixel to each screen pixel
+  return unit >= px * 0.8 ? { unit, fine } : { unit: px, fine: px };
+}
+
 export function layout(w: number, h: number): Layout {
   // the road is deep, so that a truck in the near lane hides no more than the customers' feet
   const road = h - 50 - Math.max(0, Math.min(70, Math.floor((h - 180) * (w > 230 ? 0.4 : 0.5))));

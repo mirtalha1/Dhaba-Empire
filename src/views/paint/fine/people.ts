@@ -1,4 +1,4 @@
-// People drawn finely, for when the stall is seen from near. They fill the same box and stand on the same spot as the far-off ones.
+// People. Each fills the same box and stands on the same spot, however finely drawn.
 import { C, mix, sheet } from '../draw.ts';
 import { SPRITE, type Look, type Pose } from '../people.ts';
 import { edged, type Pen, type Pt } from './pen.ts';
