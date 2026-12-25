@@ -11,7 +11,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over');
 
 // What the player has. It is not saved yet: saving arrives with the first week (step 3).
-const stall = { cash: START_CASH, stars: NAME.start as number, day: 1 };
+const stall = { cash: START_CASH, stars: NAME.start as number, day: 1, heard: [] as string[] };
 const settings: Settings = { recipe: [3, 3, 3], price: PRICE.start };
 let phase: Phase = 'before';
 let morning: Morning | null = null;
@@ -89,7 +89,7 @@ panel.addEventListener('click', (e) => {
     if ((act === 'open' || act === 'next') && performance.now() - changedAt < 600) return;
     if (act === 'open') {
       starsBefore = stall.stars;
-      morning = openMorning(Math.floor(Math.random() * 1e9), stall.stars, settings);
+      morning = openMorning(Math.floor(Math.random() * 1e9), stall.stars, settings, stall.heard);
       street.morning = morning;
       phase = 'open';
       changing = false;
@@ -158,6 +158,7 @@ function tick(seconds: number): void {
   if (morning.done) {
     stall.cash += made(morning);
     stall.stars = morning.stars;
+    stall.heard = morning.heard;
     phase = 'done';
     changedAt = performance.now();
     render();

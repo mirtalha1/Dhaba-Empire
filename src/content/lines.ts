@@ -1,25 +1,28 @@
-// What customers say. Roman Urdu, carried over from the current game. Each line says something true.
+// What customers say. Roman Urdu. Each line says something true.
+// {man|woman} picks the word for who is speaking. {p} is the price asked.
+// Nobody repeats a line until the others in its list have had their turn, so no list may be short.
 
 /** For milk, patti and sugar: [when there is too little, when there is too much]. */
 export const CUP_LINES: readonly (readonly [readonly string[], readonly string[]])[] = [
   [
-    ['Doodh to daalo, ustaad!', 'Pani wali chai hai.', 'Doodh thora aur hota!'],
-    ['Yeh chai hai ya doodh?', 'Doodh zyada ho gaya.', 'Bachon wali chai lagti hai.'],
+    ['Doodh to daalo, ustaad!', 'Pani wali chai hai.', 'Doodh thora aur hota!', 'Doodh wala aaj nahi aaya?', 'Itni kali? Doodh kahan hai?', 'Thora doodh aur, meharbani.', 'Bhains se naraz ho, ustaad?'],
+    ['Yeh chai hai ya doodh?', 'Doodh zyada ho gaya.', 'Bachon wali chai lagti hai.', 'Chai kahan gayi? Sab doodh hai.', 'Kheer bana di, ustaad?', 'Itna doodh! Bas karo.', 'Doodh pe itni meharbani!'],
   ],
   [
-    ['Patti zyada daalo!', 'Karak banao, ustaad!', 'Itni halki? Neend nahi khulegi.'],
-    ['Bohat karvi hai!', 'Patti kam karo, bhai.', 'Karvi hai, ustaad. Patti kam.'],
+    ['Patti zyada daalo!', 'Karak banao, ustaad!', 'Itni halki? Neend nahi khulegi.', 'Rang hi nahi charha.', 'Patti sirf dikhai thi kya?', 'Is se aankh nahi khulti.', 'Thori aur patti, ustaad.'],
+    ['Bohat karvi hai!', 'Patti kam karo, bhai.', 'Karvi hai, ustaad. Patti kam.', 'Kaleja jal gaya!', 'Yeh chai hai ya kaarha?', 'Itni patti! Raat tak jaagun {ga|gi}.', 'Zabaan pe karvahat reh gayi.'],
   ],
   [
-    ['Cheeni kam hai.', 'Thori meethi karo!', 'Pheeki hai yaar.'],
-    ['Itni meethi? Tauba!', 'Cheeni kam, ustaad!', 'Chai hai ya sharbat?'],
+    ['Cheeni kam hai.', 'Thori meethi karo!', 'Pheeki hai yaar.', 'Cheeni mehngi ho gayi kya?', 'Ek chamach aur, ustaad.', 'Meetha dhoondti reh jaaye zabaan.', 'Cheeni bhool gaye?'],
+    ['Itni meethi? Tauba!', 'Cheeni kam, ustaad!', 'Chai hai ya sharbat?', 'Honth chipak gaye!', 'Poori bori daal di?', 'Subah subah itna meetha!', 'Mithai ki dukaan khol lo.'],
   ],
 ];
 
-export const HAPPY_LINES = ['Wah, maza aa gaya!', 'Kya baat hai, ustaad!', 'Ek aur cup!', 'Dil khush ho gaya.'] as const;
-export const FINE_LINES = ['Theek hai chai.', 'Achi hai, bhai.'] as const;
-/** {p} is the price asked. */
-export const DEAR_LINES = ['{p} rupay? Rehne do.', 'Itna mehnga? Na bhai.', 'Thora kam karo na, ustaad.'] as const;
+export const HAPPY_LINES = ['Wah, maza aa gaya!', 'Kya baat hai, ustaad!', 'Dil khush ho gaya.', 'Yeh hui na chai!', 'Aankhein khul gayin.', 'Thakan utar gayi.', 'Haath mein jadoo hai.', 'Bilkul sahi bani hai.', 'Subah ban gayi.', 'Shabash, ustaad!'] as const;
+export const FINE_LINES = ['Theek hai chai.', 'Chalegi.', 'Guzara ho gaya.', 'Theek thaak hai.', 'Garam hai, bas.', 'Chalo, chai to mili.', 'Safar lamba hai, chai zaroori thi.', 'Abhi door jaana hai.'] as const;
+/** Said by a woman taking her chai with her. She has not tasted it yet. */
+export const PARCEL_LINES = ['Shopper mein bandh do.', 'Ghar walay intezaar mein hain.', 'Jaldi, thandi na ho jaaye.', 'Khushbu to achi hai.', 'Raaste mein piyen ge.', 'Dhakkan zor se band karna.', 'Mehmaan aaye hue hain.', 'Ghar mein gas khatam hai aaj.'] as const;
+export const DEAR_LINES = ['{p} rupay? Rehne do.', 'Itna mehnga? Na bhai.', 'Thora kam karo na, ustaad.', '{p} ki ek pyali? Tauba!', 'Itne paise nahi hain.', 'Is bhaao pe nahi.', 'Chai hai ya sona?', 'Aage sasti mil jaaye gi.', 'Na ji, {p} bohat hai.', 'Mehngai pehle hi bohat hai.'] as const;
 /** Said by someone who would have bought a good cup at this price. */
-export const POOR_CUP_LINES = ['Suna hai chai mein dam nahi.', 'Is se achi ghar pe bana lun.', 'Recipe theek karo, phir aate hain.'] as const;
-export const WAIT_LINES = ['Bohat der lagti hai.', 'Phir aaun ga.'] as const;
+export const POOR_CUP_LINES = ['Suna hai chai mein dam nahi.', 'Is se achi ghar pe bana lun.', 'Chai theek karo, phir aate hain.', 'Log kehte hain maza nahi.', 'Rang dekh ke mann nahi kiya.', 'Peene walay khush nahi lagte.', 'Aaj rehne hi do.', 'Aage walay dhabay pe dekhte hain.'] as const;
+export const WAIT_LINES = ['Bohat der lagti hai.', 'Phir {aaun ga|aaun gi}.', 'Itni lambi line!', 'Bus nikal jaaye gi.', 'Ek hi ketli hai kya?', 'Der ho rahi hai.', 'Kal jaldi {aaun ga|aaun gi}.', 'Chai bante bante shaam ho jaaye gi.'] as const;

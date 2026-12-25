@@ -5,8 +5,8 @@ import type { Customer, Morning } from '../rules/morning.ts';
 import { layout, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet } from './paint/draw.ts';
 import { paintGround } from './paint/ground.ts';
-import { KEEPER, SPRITE, lookFor, paintPerson, type Look, type Pose } from './paint/people.ts';
-import { paintBench, paintCounter, paintStallBack } from './paint/stall.ts';
+import { KEEPER, SPRITE, lookFor, paintFlask, paintPerson, type Look, type Pose } from './paint/people.ts';
+import { paintStall } from './paint/stall.ts';
 import { RIDES, paintRide, type Ride } from './paint/vehicles.ts';
 
 interface Actor {
@@ -17,6 +17,8 @@ interface Actor {
   x: number;
   y: number;
   dir: 1 | -1;
+  /** The chai a woman carries away. */
+  flask?: Phaser.GameObjects.Image;
 }
 
 interface Vehicle { sprite: Phaser.GameObjects.Image; ride: Ride; x: number; dir: 1 | -1 }
@@ -66,7 +68,7 @@ export class Street extends Phaser.Scene {
     const l = this.place;
     for (const o of this.fixed) o.destroy();
     this.fixed = [];
-    for (const a of this.actors.values()) { a.sprite.destroy(); a.shadow.destroy(); }
+    for (const a of this.actors.values()) this.remove(a);
     this.actors.clear();
     for (const v of this.vehicles) v.sprite.destroy();
     this.vehicles = [];
@@ -76,10 +78,7 @@ export class Street extends Phaser.Scene {
 
     this.layer('ground', 0, paintGround);
     // the stall sorts by the line it stands on, so people in front of it are drawn over it
-    this.layer('back', l.stall.base - 20, paintStallBack);
-    this.layer('counter', l.stall.base + 2, paintCounter);
-    const bench = this.texture('bench', () => { const c = sheet(32, 9); paintBench(c.getContext('2d')!); return c; });
-    for (const b of l.benches) this.fixed.push(this.add.image(b.x - 1, b.y - 7, bench).setOrigin(0).setDepth(b.y - 1));
+    this.layer('stall', l.stall.base + 2, paintStall);
     this.keeper = this.actor('keeper', KEEPER, l.keeper);
     this.keeper.shadow.setVisible(false);
     this.keeper.sprite.setDepth(l.stall.base - 5);
@@ -115,35 +114,38 @@ export class Street extends Phaser.Scene {
     return false;
   }
 
+  /** Where someone stops to look at the price before joining a line. */
+  private stopFor(c: Customer): Spot {
+    const l = this.place;
+    return c.woman ? { x: l.apart[0].x + (c.id % 3) * 10, y: l.edge.right.y } : { x: l.counter.x - 8 + (c.id % 5) * 9, y: l.edge.left.y };
+  }
+
   private stepCustomer(c: Customer, a: Actor, dt: number): void {
     const l = this.place;
     const step = `walk${Math.floor(this.clock * 7 + c.id) % 4}` as Pose;
     const edge = c.side < 0 ? l.edge.left : l.edge.right;
     let pose: Pose = 'stand';
-    let seated = false;
     if (c.stage === 'coming') {
       // walks from the edge to the front of the stall in exactly the time the rules allow
-      const k = Math.min(1, c.t / MORNING.walkIn), stop = { x: l.counter.x - 8 + (c.id % 5) * 9, y: l.edge.left.y };
+      const k = Math.min(1, c.t / MORNING.walkIn), stop = this.stopFor(c);
       a.dir = c.side < 0 ? 1 : -1;
       a.x = edge.x + (stop.x - edge.x) * k;
       a.y = edge.y + (stop.y - edge.y) * k;
       if (k < 1) pose = step;
     } else if (c.stage === 'thinking') {
-      a.dir = 1;
+      a.dir = c.woman ? -1 : 1;
     } else if (c.stage === 'waiting') {
       if (!this.walk(a, spotFor(l, c.place!), dt)) pose = step;
-      else a.dir = 1;
+      else a.dir = c.woman ? -1 : 1;
     } else if (c.stage === 'pouring') {
-      if (!this.walk(a, l.counter, dt)) pose = step;
-      else a.dir = 1;
+      // a man steps up to the kettle; a woman is handed hers where she stands
+      if (!this.walk(a, c.woman ? spotFor(l, c.place!) : l.counter, dt)) pose = step;
+      else a.dir = c.woman ? -1 : 1;
     } else if (c.stage === 'drinking') {
       if (!this.walk(a, spotFor(l, c.place!), dt)) pose = step;
       else {
-        seated = c.place!.kind === 'bench';
-        a.dir = c.place!.kind === 'bench' ? (c.place!.index % 2 ? -1 : 1) : -1;
-        // a sip now and then
-        const sip = (c.t + c.id) % 4 < 1.6;
-        pose = seated ? (sip ? 'sithold' : 'sit') : 'hold';
+        a.dir = a.x < l.keeper.x ? 1 : -1;
+        pose = 'hold';
       }
     } else if (c.stage === 'leaving') {
       // leaves by the side they came from, fast enough to be gone in time
@@ -151,8 +153,18 @@ export class Street extends Phaser.Scene {
       if (!this.walk(a, edge, dt, Math.max(WALK_SPEED, need))) pose = step;
     }
     this.show(a, pose);
-    a.sprite.setDepth(Math.round(a.y) + (seated ? 0.5 : 0));
-    a.shadow.setVisible(!seated).setDepth(Math.round(a.y) - 0.5);
+    a.sprite.setDepth(Math.round(a.y));
+    a.shadow.setDepth(Math.round(a.y) - 0.5);
+    if (c.woman && c.served) {
+      a.flask ??= this.add.image(a.x, a.y, this.texture('flask', paintFlask));
+      a.flask.setPosition(Math.round(a.x) + a.dir * 7, Math.round(a.y) - 9).setDepth(Math.round(a.y) + 0.5);
+    }
+  }
+
+  private remove(a: Actor): void {
+    a.sprite.destroy();
+    a.shadow.destroy();
+    a.flask?.destroy();
   }
 
   private traffic(dt: number): void {
@@ -161,7 +173,7 @@ export class Street extends Phaser.Scene {
       if ((this.nextRide[lane] -= dt) > 0 || this.vehicles.some((v) => (v.dir > 0) === (lane === 'far'))) continue;
       // trucks pass now and then, not one after another: they cross in front of the customers
       this.nextRide[lane] = lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14;
-      // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the benches
+      // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
       const ride: Ride = lane === 'far' ? (Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);
       const key = this.texture(ride, () => paintRide(ride));
@@ -188,23 +200,22 @@ export class Street extends Phaser.Scene {
     for (const c of people) {
       let a = this.actors.get(c.id);
       if (!a) {
-        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? { x: l.counter.x, y: l.edge.left.y } : c.stage === 'pouring' ? l.counter : spotFor(l, c.place!);
-        a = this.actor(`c${c.look}`, lookFor(c.look), at);
+        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' && !c.woman ? l.counter : spotFor(l, c.place!);
+        a = this.actor(`c${c.look}${c.woman ? 'w' : 'm'}`, lookFor(c.look, c.woman), at);
         this.actors.set(c.id, a);
       }
       this.stepCustomer(c, a, dt);
     }
     for (const [id, a] of this.actors) {
       if (people.some((c) => c.id === id)) continue;
-      a.sprite.destroy();
-      a.shadow.destroy();
+      this.remove(a);
       this.actors.delete(id);
     }
     const pouring = this.morning?.pouringId != null;
     this.show(this.keeper, pouring && Math.sin(this.clock * 9) > 0 ? 'pour' : 'stand');
     // steam off the kettle
     this.steam.clear();
-    const x0 = l.stall.x + 15, y0 = l.stall.base - 25;
+    const x0 = l.stall.x + 11, y0 = l.stall.base - 25;
     for (let i = 0; i < 4; i++) {
       const k = (this.clock * 0.45 + i / 4) % 1;
       this.steam.fillStyle(0xffffff, (1 - k) * 0.6).fillRect(Math.round(x0 + Math.sin(k * 7 + i) * 2), Math.round(y0 - k * 18), 2 + Math.round(k * 2), 2);

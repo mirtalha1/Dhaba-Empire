@@ -14,10 +14,10 @@ export interface Layout {
   keeper: Spot;
   /** Where the glass being poured is handed over. */
   counter: Spot;
-  benches: Spot[];
-  seats: Spot[];
   standing: Spot[];
   queue: Spot[];
+  /** The women's end of the counter, with a clear gap from where the men sit and stand. */
+  apart: Spot[];
   /** The height of the lane beside the stall (runs rightward) and the near lane (runs leftward). Keep left. */
   farLane: number;
   nearLane: number;
@@ -26,27 +26,26 @@ export interface Layout {
 }
 
 /** The smallest picture the stall fits in, in picture pixels. */
-export const SMALLEST = { w: 186, h: 150 } as const;
+export const SMALLEST = { w: 160, h: 130 } as const;
 
 export function layout(w: number, h: number): Layout {
   // the road is deep, so that a truck in the near lane hides no more than the customers' feet
   const road = h - 50 - Math.max(0, Math.min(70, Math.floor((h - 180) * (w > 230 ? 0.4 : 0.5))));
-  const width = 104;
-  const x = Math.max(36, Math.round((w - width) / 2));
+  // a stall is one small table by the road: no roof, no walls, nowhere to sit
+  const width = 48;
+  const x = Math.round((w - width) / 2);
   const base = road - 24;
-  const benches = [{ x: x + 26, y: road - 5 }, { x: x + 62, y: road - 5 }];
   return {
     w, h,
     horizon: road - 48,
     yard: road - 34,
     road,
     stall: { x, width, base },
-    keeper: { x: x + 36, y: base - 5 },
-    counter: { x: x + 16, y: base + 8 },
-    benches,
-    seats: benches.flatMap((b) => [{ x: b.x + 9, y: b.y }, { x: b.x + 21, y: b.y }]),
-    standing: [{ x: x + width - 4, y: base + 9 }, { x: x + width + 10, y: base + 13 }, { x: x + width + 6, y: base + 3 }],
-    queue: [0, 1, 2, 3].map((i) => ({ x: x - 2 - i * 10, y: base + 9 + (i % 2) * 3 })),
+    keeper: { x: x + 29, y: base - 4 },
+    counter: { x: x + 4, y: base + 8 },
+    standing: [{ x: x + 6, y: base + 20 }, { x: x - 14, y: base + 22 }, { x: x + 24, y: base + 23 }, { x: x - 32, y: base + 20 }],
+    queue: [0, 1, 2, 3].map((i) => ({ x: x - 8 - i * 11, y: base + 9 + (i % 2) * 3 })),
+    apart: [{ x: x + 62, y: base + 9 }, { x: x + 75, y: base + 12 }, { x: x + 87, y: base + 7 }],
     farLane: road + 14,
     nearLane: Math.min(h - 2, road + 42),
     edge: { left: { x: -12, y: base + 15 }, right: { x: w + 12, y: base + 15 } },
@@ -54,7 +53,7 @@ export function layout(w: number, h: number): Layout {
 }
 
 export function spotFor(l: Layout, place: Place): Spot {
-  if (place.kind === 'bench') return l.seats[place.index];
   if (place.kind === 'stand') return l.standing[place.index];
+  if (place.kind === 'apart') return l.apart[place.index];
   return l.queue[place.index];
 }

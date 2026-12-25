@@ -48,23 +48,3 @@ export function outlined(w: number, h: number, paint: (c: Ctx) => void): HTMLCan
   x.drawImage(a, 0, 0);
   return out;
 }
-
-const FONT: Record<string, string[]> = {
-  C: ['01110', '11001', '11000', '11000', '11000', '11001', '01110'],
-  H: ['11001', '11001', '11001', '11111', '11001', '11001', '11001'],
-  A: ['01110', '11001', '11001', '11111', '11001', '11001', '11001'],
-  I: ['1111', '0110', '0110', '0110', '0110', '0110', '1111'],
-  D: ['11110', '11001', '11001', '11001', '11001', '11001', '11110'],
-  B: ['11110', '11001', '11001', '11110', '11001', '11001', '11110'],
-  ' ': ['000', '000', '000', '000', '000', '000', '000'],
-};
-
-export const textWidth = (s: string): number => [...s].reduce((a, ch) => a + FONT[ch][0].length + 1, -1);
-
-export function text(c: Ctx, s: string, x: number, y: number, col: string): void {
-  for (const ch of s) {
-    const f = FONT[ch];
-    f.forEach((row, j) => [...row].forEach((b, i) => b === '1' && R(c, x + i, y + j, 1, 1, col)));
-    x += f[0].length + 1;
-  }
-}

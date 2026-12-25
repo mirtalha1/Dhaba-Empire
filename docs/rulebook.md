@@ -16,6 +16,9 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Lines from the wrong person, hour, weather | Each line says who may speak it and when | tests/ (from step 4) |
 | Progress lost | Versioned save, never overwrite newer, erasing asks twice | tests/ (from step 3) |
 | Crowd bigger than the sales | Only customers from src/rules are drawn at the stall | By construction |
+| The same remark over and over | A line is not said again until the rest of its list has been. No short lists | tests/ |
+| Seating that would not happen in rural Punjab | Women never sit or stand among men they do not know: they wait apart and take their chai with them. Any seating added later keeps this | tests/ |
+| Too much on day one | A new stall is one table with no stars. Seats, roof, walls and the rest are each earned | By hand, tests/ for the stars |
 | Picture left at its old size on some screens | Set Phaser's zoom after its size: resize alone skips the screen size when zoom is exactly 1 | tools/look.mjs fails if the picture does not fill its space |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).

@@ -24,10 +24,9 @@ export const SPRITE = { w: 36, h: 38, footX: 15, footY: 35 } as const;
 const KURTA = ['#e9e2cf', '#7fa6c9', '#5d8a62', '#b9a5d6', '#c98f4e', '#6d7886', '#d5c7a1', '#3f6d8c', '#d9738d', '#e2a23b'];
 
 /** The same number always gives the same person. */
-export function lookFor(seed: number): Look {
+export function lookFor(seed: number, f: boolean): Look {
   const r = makeRng(seed);
   const pickOf = <T>(list: readonly T[]): T => list[Math.floor(r() * list.length)];
-  const f = r() < 0.3;
   return {
     skin: pickOf(C.skin), top: pickOf(KURTA), f,
     dup: pickOf([C.pink, C.gold, C.teal, C.red, '#8e5bd0']),
@@ -96,4 +95,12 @@ export function paintPerson(look: Look, pose: Pose): HTMLCanvasElement {
   const step = pose.startsWith('walk') ? Number(pose[4]) : 0;
   const sit = pose === 'sit' || pose === 'sithold';
   return outlined(SW, SH, (c) => slim(c, look, step, sit, pose === 'hold' || pose === 'sithold', pose === 'pour'));
+}
+
+/** A small steel flask of chai, to carry away. */
+export function paintFlask(): HTMLCanvasElement {
+  return outlined(7, 10, (c) => {
+    c.fillStyle = C.teal; c.fillRect(1, 3, 5, 6);
+    c.fillStyle = C.steel; c.fillRect(2, 1, 3, 2); c.fillRect(1, 5, 5, 1); c.fillRect(2, 3, 1, 2);
+  });
 }

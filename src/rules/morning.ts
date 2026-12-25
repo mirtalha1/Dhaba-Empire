@@ -1,17 +1,20 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { MOOD, MORNING, ROAD_LIKES } from '../content/economy.ts';
-import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, POOR_CUP_LINES, WAIT_LINES } from '../content/lines.ts';
+import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, WAIT_LINES } from '../content/lines.ts';
 import { cupCost, fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { makeRng } from './rng.ts';
 
 export type Stage = 'coming' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
-export type Place = { kind: 'bench' | 'stand' | 'queue'; index: number };
+/** 'apart' is the women's end of the counter. Nobody else is ever given it, and women are given nothing else. */
+export type Place = { kind: 'stand' | 'queue' | 'apart'; index: number };
 
 export interface Customer {
   id: number;
   /** Which way they came and will go: -1 from the left, 1 from the right. */
   side: -1 | 1;
   look: number;
+  /** Women wait apart from the men and take their chai with them. */
+  woman: boolean;
   stage: Stage;
   /** Seconds since this stage began. */
   t: number;
@@ -52,6 +55,8 @@ export interface Morning {
   /** Arrival times still to come, in seconds. */
   due: number[];
   nextId: number;
+  /** Lines already said, oldest first. Carried from one morning to the next. */
+  heard: string[];
   pouringId: number | null;
   random: () => number;
 }
@@ -82,7 +87,7 @@ function arrivals(random: () => number, stars: number): number[] {
   return times;
 }
 
-export function openMorning(seed: number, stars: number, settings: Settings): Morning {
+export function openMorning(seed: number, stars: number, settings: Settings, heard: readonly string[] = []): Morning {
   const random = makeRng(seed);
   return {
     seed,
@@ -94,6 +99,7 @@ export function openMorning(seed: number, stars: number, settings: Settings): Mo
     tally: { sold: 0, took: 0, tips: 0, cost: 0, tooDear: 0, poorCup: 0, gaveUp: 0, grumbles: [[0, 0], [0, 0], [0, 0]], happiness: 0 },
     due: arrivals(random, stars),
     nextId: 1,
+    heard: [...heard],
     pouringId: null,
     random,
   };
@@ -115,7 +121,12 @@ function move(c: Customer, stage: Stage): void {
   c.t = 0;
 }
 
-function say(m: Morning, c: Customer, text: string, out: Happening[]): void {
+/** Says one of these lines: one not said yet if there is one, else the one said longest ago. */
+function say(m: Morning, c: Customer, lines: readonly string[], out: Happening[]): void {
+  const fresh = lines.filter((line) => !m.heard.includes(line));
+  const line = fresh.length ? pick(m.random, fresh) : [...lines].sort((a, b) => m.heard.indexOf(a) - m.heard.indexOf(b))[0];
+  m.heard = [...m.heard.filter((l) => l !== line), line];
+  const text = line.replace(/\{p\}/g, String(m.settings.price)).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, man, woman) => (c.woman ? woman : man));
   c.says = { text, until: m.time + 3.5 };
   out.push({ type: 'said', id: c.id });
 }
@@ -143,16 +154,20 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
   if (wrong && m.random() < MOOD.grumble + off * MOOD.grumblePerStep) {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
-    say(m, c, pick(m.random, CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1]), out);
-  } else if (!wrong && m.random() < MOOD.praise) say(m, c, pick(m.random, HAPPY_LINES), out);
-  else if (m.random() < MOOD.remark) say(m, c, pick(m.random, FINE_LINES), out);
+    say(m, c, CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1], out);
+  } else if (c.woman) {
+    if (m.random() < MOOD.praise) say(m, c, PARCEL_LINES, out);
+  } else if (!wrong && m.random() < MOOD.praise) say(m, c, HAPPY_LINES, out);
+  else if (m.random() < MOOD.remark) say(m, c, FINE_LINES, out);
 }
 
 function stepOne(m: Morning, out: Happening[]): void {
   m.time += STEP;
   while (m.due.length && m.due[0] <= m.time) {
     m.due.shift();
-    m.customers.push({ id: m.nextId++, side: m.random() < 0.55 ? -1 : 1, look: Math.floor(m.random() * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null });
+    const woman = m.random() < MORNING.women;
+    // women come and go by the side they wait on, so they do not walk through the men
+    m.customers.push({ id: m.nextId++, woman, side: woman || m.random() >= 0.55 ? 1 : -1, look: Math.floor(m.random() * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null });
   }
   for (const c of m.customers) {
     c.t += STEP;
@@ -165,18 +180,18 @@ function stepOne(m: Morning, out: Happening[]): void {
         // with the same dice: would a good cup at this price have done it? Then it was the cup, not the price
         if (roll < willing(price, fairPrice([...ROAD_LIKES], m.stars))) {
           m.tally.poorCup++;
-          say(m, c, pick(m.random, POOR_CUP_LINES), out);
+          if (m.random() < MOOD.sayAway) say(m, c, POOR_CUP_LINES, out);
         } else {
           m.tally.tooDear++;
-          say(m, c, pick(m.random, DEAR_LINES).replace('{p}', String(price)), out);
+          if (m.random() < MOOD.sayAway) say(m, c, DEAR_LINES, out);
         }
         leave(c);
         continue;
       }
-      const spot = freePlace(m, 'queue', MORNING.queuePlaces);
+      const spot = c.woman ? freePlace(m, 'apart', MORNING.apartPlaces) : freePlace(m, 'queue', MORNING.queuePlaces);
       if (!spot) {
         m.tally.gaveUp++;
-        say(m, c, pick(m.random, WAIT_LINES), out);
+        if (m.random() < MOOD.sayAway) say(m, c, WAIT_LINES, out);
         leave(c);
         continue;
       }
@@ -186,22 +201,23 @@ function stepOne(m: Morning, out: Happening[]): void {
       c.queued += STEP;
       if (c.queued > MORNING.patience) {
         m.tally.gaveUp++;
-        say(m, c, pick(m.random, WAIT_LINES), out);
+        if (m.random() < MOOD.sayAway) say(m, c, WAIT_LINES, out);
         leave(c);
       }
     } else if (c.stage === 'pouring' && c.t >= MORNING.pour) {
       serve(m, c, out);
       m.pouringId = null;
-      move(c, 'drinking');
+      // she takes it with her; a man drinks his at the stall
+      move(c, c.woman ? 'leaving' : 'drinking');
     } else if (c.stage === 'drinking' && c.t >= MORNING.drink) leave(c);
     else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');
   }
-  // the kettle takes whoever has waited longest, once there is somewhere for them to drink it
+  // the kettle takes whoever has waited longest of those who can be served: a man once there is somewhere for him to stand with it
   if (m.pouringId === null) {
-    const next = m.customers.filter((c) => c.stage === 'waiting').sort((a, b) => b.queued - a.queued)[0];
-    const spot = next && (freePlace(m, 'bench', MORNING.benchSeats) ?? freePlace(m, 'stand', MORNING.standingPlaces));
-    if (next && spot) {
-      next.place = spot;
+    const room = freePlace(m, 'stand', MORNING.standingPlaces);
+    const next = m.customers.filter((c) => c.stage === 'waiting' && (c.woman || room)).sort((a, b) => b.queued - a.queued)[0];
+    if (next) {
+      if (!next.woman) next.place = room;
       m.pouringId = next.id;
       move(next, 'pouring');
     }

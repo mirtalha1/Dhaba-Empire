@@ -75,6 +75,43 @@ test('the right cup earns more, and no price at either end wins', () => {
   assert.ok(at(55) > at(PRICE.max));
 });
 
+test('a woman waits apart and takes her chai away, and no man is given her end', () => {
+  const m = openMorning(21, 3, good);
+  let women = 0;
+  while (!m.done) {
+    advance(m, 0.1);
+    for (const c of m.customers) {
+      if (c.woman) {
+        women++;
+        assert.ok(!c.place || c.place.kind === 'apart');
+        assert.notEqual(c.stage, 'drinking');
+        assert.equal(c.side, 1);
+      } else assert.notEqual(c.place?.kind, 'apart');
+    }
+  }
+  assert.ok(women > 0);
+});
+
+test('no line is said again until several others have been', () => {
+  let heard: string[] = [];
+  const said: string[] = [];
+  for (let day = 0; day < 4; day++) {
+    const m = openMorning(31 + day, 1, { recipe: [2, 2, 2], price: 70 }, heard);
+    while (!m.done) for (const h of advance(m, 0.1)) if (h.type === 'said') said.push(m.customers.find((c) => c.id === h.id)!.says!.text);
+    heard = m.heard;
+  }
+  assert.ok(said.length > 30);
+  said.forEach((text, i) => assert.ok(!said.slice(Math.max(0, i - 6), i).includes(text), `"${text}" came round again too soon`));
+  assert.ok(said.every((text) => !/[{}|]/.test(text)));
+});
+
+test('a new stall starts at no stars and good mornings lift it, slowly', () => {
+  assert.equal(NAME.start, 0);
+  const one = play({ recipe: [3, 4, 3], price: 55 }), ten = play({ recipe: [3, 4, 3], price: 55 }, 30, 10);
+  assert.ok(one.sold >= 10 && one.profit > 0);
+  assert.ok(ten.stars > 0.7 && ten.stars <= 1 + 1e-9);
+});
+
 test('a name grows slowly: one morning adds at most a tenth of a star', () => {
   assert.ok(play({ recipe: [3, 4, 3], price: PRICE.min }).stars <= NAME.start + NAME.mostPerMorning + 1e-9);
 });

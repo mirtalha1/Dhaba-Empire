@@ -27,9 +27,13 @@ export const MORNING = {
   walkOut: 5,
   /** How long someone waits in line before giving up. */
   patience: 24,
-  benchSeats: 4,
-  standingPlaces: 3,
+  /** How many men can stand by the stall with a glass. There is nowhere to sit yet. */
+  standingPlaces: 4,
   queuePlaces: 4,
+  /** How many women can wait at their own end of the counter. They take their chai with them. */
+  apartPlaces: 3,
+  /** How many of those who come by are women. */
+  women: 0.3,
 } as const;
 
 export const MOOD = {
@@ -45,12 +49,15 @@ export const MOOD = {
   /** A cup made exactly as the road likes it sometimes brings a tip. */
   tipChance: 0.35,
   tip: 10,
+  /** How often someone who walks away says why. */
+  sayAway: 0.55,
   /** How much someone who walked away counts against the morning, next to someone served. */
   turnedAway: 0.5,
 } as const;
 
 export const NAME = {
-  start: 1.5,
+  /** A new stall is not known to anyone. */
+  start: 0,
   /** The most stars one morning can add or take while nobody knows the stall yet. */
   mostPerMorning: 0.1,
   /** How fast a name moves towards what people thought of the morning. */
