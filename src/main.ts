@@ -1,26 +1,29 @@
 import Phaser from 'phaser';
 import './screens/style.css';
-import { NAME, PRICE, START_CASH } from './content/economy.ts';
+import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { weatherFor } from './rules/weather.ts';
-import { advance, openMorning, type Happening, type Morning, type Settings } from './rules/morning.ts';
-import { panelHtml, updateLive, type Phase, type View } from './screens/panel.ts';
+import { borrow, buy, buySlate, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game } from './rules/game.ts';
+import type { Happening } from './rules/morning.ts';
+import type { Good } from './rules/stock.ts';
+import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
+import { panelHtml, updateLive, type View } from './screens/panel.ts';
 import { SMALLEST } from './views/layout.ts';
 import { Street } from './views/street.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over');
 
-// What the player has. It is not saved yet: saving arrives with the first week (step 3).
-const stall = { cash: START_CASH, stars: NAME.start as number, day: 1, heard: [] as string[] };
-const seed = Math.floor(Math.random() * 1e9);
-const today = () => weatherFor(stall.day, seed);
-const settings: Settings = { recipe: [3, 3, 3], price: PRICE.start };
-let phase: Phase = 'before';
-let morning: Morning | null = null;
-let starsBefore = stall.stars;
-let changing = false;
+// What the player has, as it was left.
+const fresh = () => newGame(Math.floor(Math.random() * 1e9), Date.now());
+const saved = readLocal(localStorage);
+let g: Game = saved && saved !== 'newer' ? saved : fresh();
+/** A save from a newer version of the game is left alone: nothing is written over it. */
+const tooNew = saved === 'newer';
+let market = false, changing = false, erasing = false;
+/** With nothing kept in this browser, the other copy is waited for before a new stall is begun. */
+let looking = !saved;
 let changedAt = 0;
+comeBack(g, Date.now());
 
 const street = new Street();
 const game = new Phaser.Game({
@@ -56,65 +59,133 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ phase, day: stall.day, weather: today(), settings, morning, starsBefore, changing });
-const made = (m: Morning) => m.tally.took + m.tally.tips - m.tally.cost;
+const view = (): View => ({ g, market, changing, erasing, looking });
 
 function hud(): void {
-  const cash = stall.cash + (phase === 'open' && morning ? made(morning) : 0);
-  const text = `Rs ${cash.toLocaleString('en-PK')}`;
+  const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
   if ($('cash').textContent !== text) $('cash').textContent = text;
-  const stars = stall.stars.toFixed(2);
+  const stars = g.stars.toFixed(2);
   if ($('stars').dataset.v !== stars) {
     $('stars').dataset.v = stars;
-    $('stars').setAttribute('aria-label', `${stall.stars.toFixed(1)} of 5 stars`);
-    $('stars').innerHTML = [0, 1, 2, 3, 4].map((i) => `<i style="--f:${Math.round(Math.min(1, Math.max(0, stall.stars - i)) * 100)}%"></i>`).join('');
+    $('stars').setAttribute('aria-label', `${g.stars.toFixed(1)} of 5 stars`);
+    $('stars').innerHTML = [0, 1, 2, 3, 4].map((i) => `<i style="--f:${Math.round(Math.min(1, Math.max(0, g.stars - i)) * 100)}%"></i>`).join('');
   }
 }
 
+/** Brings the picture into step with the game. */
+function show(): void {
+  street.morning = g.morning;
+  street.setWeather(weatherOf(g));
+  street.setSlate(g.slate ? g.settings.price : null);
+}
+
 function render(): void {
-  app.dataset.phase = phase;
+  app.dataset.phase = g.phase;
   panel.innerHTML = panelHtml(view());
-  if (morning && phase === 'open') updateLive(panel, morning);
+  if (g.morning && g.phase === 'open') updateLive(panel, g);
+  show();
   hud();
+}
+
+// ---- keeping it
+let cloud: Awaited<ReturnType<typeof cloudDoc>> = null;
+/** True until the private copy has answered for a stall that this browser did not already have. */
+let unmet = !saved;
+let sending = 0, queue: Promise<void> = Promise.resolve();
+/** Carry on from another copy that has been saved more often than this one. */
+function adopt(other: Game): void {
+  g = other;
+  market = changing = erasing = false;
+  comeBack(g, Date.now());
+  clearOver();
+  render();
+}
+/** One exchange with the private copy at a time. */
+function sync(): Promise<void> {
+  queue = queue.then(async () => {
+    if (!cloud || tooNew) return;
+    const got = await syncCloud(cloud, g, unmet);
+    if (got === 'unsure') return;
+    unmet = false;
+    if (got !== 'kept') { looking = false; adopt(got); save(); }
+  }).catch(() => {
+    // no answer is not the same as nothing there: the next save tries again
+  });
+  return queue;
+}
+function save(): void {
+  if (tooNew || looking) return;
+  const theirs = writeLocal(localStorage, g);
+  if (theirs) { adopt(theirs); return; }
+  clearTimeout(sending);
+  sending = window.setTimeout(sync, 1500);
+}
+void (async () => {
+  const give = window.setTimeout(() => { if (looking) { looking = false; render(); } }, 5000);
+  cloud = await cloudDoc();
+  await sync();
+  clearTimeout(give);
+  if (looking) { looking = false; render(); }
+  save();
+})();
+addEventListener('storage', (e) => {
+  const other = e.key === KEY ? parse(e.newValue) : null;
+  if (other && other !== 'newer' && other.saves > g.saves) adopt(other);
+});
+
+function clearOver(): void {
+  over.replaceChildren();
+  bubbles.clear();
 }
 
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, do: act } = button.dataset;
+  const { cup, price, buy: pack, do: act } = button.dataset;
   if (cup || price) {
-    if (price) settings.price = Math.min(PRICE.max, Math.max(PRICE.min, settings.price + Number(price) * PRICE.step));
+    const next = structuredClone(g.settings);
+    if (price) next.price = Math.min(PRICE.max, Math.max(PRICE.min, next.price + Number(price) * PRICE.step));
     else {
       // "1.4" is the second thing in the cup, set to four bars
       const [i, level] = cup!.split('.').map(Number);
-      if (i < PARTS.length) settings.recipe[i as 0 | 1 | 2] = level;
+      if (i < PARTS.length) next.recipe[i as 0 | 1 | 2] = level;
     }
-    if (morning && phase === 'open') morning.settings = structuredClone(settings);
+    change(g, next);
+  } else if (pack) {
+    const [good, n] = pack.split('.');
+    buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if ((act === 'open' || act === 'next') && performance.now() - changedAt < 600) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'slate'].includes(act!) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
-      starsBefore = stall.stars;
-      morning = openMorning(Math.floor(Math.random() * 1e9), stall.stars, settings, stall.heard, today());
-      street.morning = morning;
-      phase = 'open';
-      changing = false;
+      if (open(g)) changing = false;
       owed = 0;
-      last = Date.now();
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
-    else if (act === 'next') {
-      stall.day++;
-      morning = null;
-      street.morning = null;
-      over.replaceChildren();
-      bubbles.clear();
-      phase = 'before';
-      street.setWeather(today());
+    else if (act === 'market') market = true;
+    else if (act === 'stall') market = false;
+    else if (act === 'topup') topUp(g, likelyCups(g));
+    else if (act === 'borrow') borrow(g);
+    else if (act === 'slate') buySlate(g);
+    else if (act === 'thanks') g.away = null;
+    else if (act === 'erase') erasing = true;
+    else if (act === 'keep') erasing = false;
+    else if (act === 'erase-yes') {
+      // the count of saves carries on, so that the old stall cannot come back from another copy
+      g = { ...fresh(), saves: g.saves };
+      erasing = false;
+      clearOver();
+    } else if (act === 'next') {
+      nextDay(g);
+      market = false;
+      clearOver();
     }
     changedAt = performance.now();
+    if (['open', 'next', 'market', 'stall', 'erase-yes'].includes(act!)) panel.scrollTop = 0;
   }
+  g.seen = Date.now();
   render();
+  save();
 });
 
 // ---- near or far
@@ -161,7 +232,7 @@ function coin(h: Extract<Happening, { type: 'paid' }>): void {
 
 function speak(): void {
   // only the two newest remarks, so the picture is never buried in words
-  const talking = (morning?.customers ?? []).filter((c) => c.says).sort((a, b) => b.says!.until - a.says!.until).slice(0, 2);
+  const talking = (g.morning?.customers ?? []).filter((c) => c.says).sort((a, b) => b.says!.until - a.says!.until).slice(0, 2);
   for (const [id, el] of bubbles) if (!talking.some((c) => c.id === id)) { el.remove(); bubbles.delete(id); }
   for (const c of talking) {
     const at = street.headOf(c.id);
@@ -174,38 +245,54 @@ function speak(): void {
 }
 
 // ---- time. It runs by the clock, so a morning goes on while the page is out of sight
-let last = Date.now(), owed = 0;
+let owed = 0, kept = Date.now();
 function tick(seconds: number): void {
-  if (!morning || phase !== 'open') return;
+  if (g.phase !== 'open') return;
   owed += seconds;
   const steps = Math.floor(owed * 10);
   if (!steps) return;
   owed -= steps / 10;
-  const happened = advance(morning, steps / 10);
+  const happened = run(g, steps / 10);
   const paid = happened.filter((h) => h.type === 'paid');
   // after time away there is no shower of coins for cups already sold
   if (paid.length <= 3) paid.forEach(coin);
-  if (morning.done) {
-    stall.cash += made(morning);
-    stall.stars = morning.stars;
-    stall.heard = morning.heard;
-    phase = 'done';
+  if ((g.phase as string) === 'done') {
     changedAt = performance.now();
+    changing = false;
+    clearOver();
     render();
+    panel.scrollTop = 0;
+    save();
   }
 }
 
 function frame(): void {
   const now = Date.now();
-  tick((now - last) / 1000);
-  last = now;
+  if (now - g.seen > 30000) {
+    // the page slept: the stall catches up, and a long absence is counted
+    comeBack(g, now);
+    changing = false;
+    render();
+    save();
+  } else {
+    const seconds = (now - g.seen) / 1000;
+    g.seen = now;
+    tick(seconds);
+  }
   speak();
-  if (phase === 'open' && morning) { updateLive(panel, morning); hud(); }
+  if (g.phase === 'open') {
+    updateLive(panel, g);
+    hud();
+    if (now - kept > 5000) { kept = now; save(); }
+  }
   requestAnimationFrame(frame);
 }
+// on the way out there may be no time to wait, so the private copy is sent at once
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { save(); clearTimeout(sending); void sync(); } });
+addEventListener('pagehide', save);
 
 render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), state: () => ({ phase, stall: { ...stall }, morning }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { stall.day = d; street.setWeather(weather); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, slate: g.slate }, morning: g.morning, game: g }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { g.day = d; street.setWeather(weather); }, give: (rupees: number) => { g.cash += rupees; render(); } };

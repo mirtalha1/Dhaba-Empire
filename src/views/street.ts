@@ -1,14 +1,15 @@
 // The street view. It draws what the rules say is happening and decides nothing about money.
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
-import type { Customer, Morning } from '../rules/morning.ts';
+import { spotOf, type Customer, type Morning } from '../rules/morning.ts';
+import { endFor } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, lookFor, type Look, type Pose } from './paint/people.ts';
 import { SUN, paintFineLand, paintFineSky, paintFineSun } from './paint/fine/ground.ts';
 import { paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
-import { paintFineCup, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCup, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
@@ -26,7 +27,7 @@ interface Actor {
   flask?: Phaser.GameObjects.Image;
   /** What they were doing when last looked at. */
   was?: Customer['stage'];
-  /** A man with a glass in his hand that has to come back, and how long he has been putting it down. */
+  /** Someone with a glass in hand that has to come back, and how long they have been putting it down. */
   glass?: boolean;
   putting: number;
 }
@@ -38,12 +39,16 @@ interface Bar {
   morning: Morning | null;
   /** Glasses in the tub waiting to be washed, how long this wash has gone on, and one washed and not yet put back. */
   dirty: number;
+  /** Empty ones put down at the right-hand end, those the maker is carrying to the tub, and the clean ones last counted. */
+  aside: number;
+  carrying: number;
+  clean: number;
   washing: number;
   rinsed: boolean;
   held: Phaser.GameObjects.Image | null;
   filling: Phaser.GameObjects.Image | null;
   tub: Phaser.GameObjects.Image | null;
-  clean: Phaser.GameObjects.Image[];
+  stack: Phaser.GameObjects.Image[];
   used: Phaser.GameObjects.Image[];
   splash: Phaser.GameObjects.Graphics;
 }
@@ -51,7 +56,7 @@ interface Bar {
 const WALK_SPEED = 34;
 const KEEPER_SPEED = 62;
 /** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
-const GLASSES = 6, WASH = 0.65, WASHED_BY = 0.7;
+const GLASSES = 8, WASH = 0.65, WASHED_BY = 0.7;
 
 export class Street extends Phaser.Scene {
   /** Filled in by the page: the morning being played, if one is open. */
@@ -65,6 +70,9 @@ export class Street extends Phaser.Scene {
   private bar!: Bar;
   private nextRide = { far: 2, near: 5 };
   private weather: Weather = 'clear';
+  /** The price chalked on the slate, once there is one. */
+  private slate: number | null = null;
+  private slateSign: Phaser.GameObjects.Image | null = null;
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
   private closer = false;
@@ -100,12 +108,26 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.rebuild();
   }
 
+  setSlate(price: number | null): void {
+    if (price === this.slate) return;
+    this.slate = price;
+    if (this.ready) this.hangSlate();
+  }
+
+  private hangSlate(): void {
+    const { stall } = this.place, d = this.fine;
+    if (this.slate === null) { this.slateSign?.setVisible(false); return; }
+    const price = this.slate;
+    this.slateSign = this.put(this.slateSign, this.texture(`slate-${price}-${d}`, () => paintFineSlate(d, price)), stall.x + 24, stall.base - 7, stall.base + 3.3);
+  }
+
   /** The close view is this same street seen from nearer, so the two can never disagree. Nearer is drawn finer. */
   setCloser(closer: boolean): void {
     this.closer = closer;
     if (!this.ready) return;
     this.aim();
     this.paintScene();
+    this.hangSlate();
   }
 
   /** Whether a tap, in screen pixels from the corner of the picture, landed on the stall or on those crowding it. */
@@ -228,7 +250,10 @@ export class Street extends Phaser.Scene {
     this.keeper = this.actor('keeper', KEEPER, l.keeper);
     this.keeper.shadow.setVisible(false);
     this.keeper.sprite.setDepth(l.stall.base - 5);
-    this.bar = { morning: this.morning, dirty: 0, rinsed: false, washing: 0, held: null, filling: null, tub: null, clean: [], used: [], splash: this.add.graphics().setDepth(l.stall.base + 3.4) };
+    this.bar = { morning: this.morning, dirty: 0, aside: 0, carrying: 0, clean: GLASSES, rinsed: false, washing: 0, held: null, filling: null, tub: null, stack: [], used: [], splash: this.add.graphics().setDepth(l.stall.base + 3.4) };
+    this.slateSign?.destroy();
+    this.slateSign = null;
+    this.hangSlate();
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
@@ -273,17 +298,25 @@ export class Street extends Phaser.Scene {
    * The chai maker's work and every glass in sight. A glass is taken from the clean ones, filled, carried along
    * the table and put into a hand; it comes back to the tub, is washed there and goes back with the clean ones.
    */
+  /** Where every glass is, for the check that none goes missing. */
+  glasses(): { clean: number; dirty: number; aside: number; carrying: number; out: number } {
+    const { clean, dirty, aside, carrying } = this.bar;
+    return { clean, dirty, aside, carrying, out: [...this.actors.values()].filter((a) => a.glass).length };
+  }
+
   private tend(dt: number): void {
     const bar = this.bar, k = this.keeper, l = this.place, { x: x0, base } = l.stall, d = this.fine;
-    if (bar.morning !== this.morning) { bar.morning = this.morning; bar.dirty = 0; bar.rinsed = false; bar.washing = 0; }
+    if (bar.morning !== this.morning) { bar.morning = this.morning; bar.dirty = bar.aside = bar.carrying = 0; bar.rinsed = false; bar.washing = 0; }
     const who = this.morning?.customers.find((c) => c.id === this.morning!.pouringId);
     const t = who?.t ?? 0;
-    const tubSide = { x: x0 + 11, y: l.keeper.y }, womanSide = { x: x0 + 40, y: l.keeper.y };
+    const tubSide = { x: x0 + 11, y: l.keeper.y }, rightEnd = { x: x0 + 40, y: l.keeper.y };
     let pose: Pose = 'stand';
-    let hand: 'none' | 'clean' | 'full' | 'flask' = bar.rinsed ? 'clean' : 'none';
+    let hand: 'none' | 'clean' | 'full' | 'flask' | 'dirty' = bar.rinsed ? 'clean' : 'none';
     let pouring = -1;
     const atTub = Math.abs(k.x - tubSide.x) < 3;
     const wash = bar.dirty > 0 && (who ? t < WASHED_BY && atTub : true);
+    // empties left at the far end are fetched when there is time, or when the clean ones have run out
+    const fetch = !wash && (bar.carrying > 0 || (bar.aside > 0 && (!who || bar.clean === 0)));
     if (wash) {
       if (this.walk(k, tubSide, dt, KEEPER_SPEED)) {
         k.dir = -1;
@@ -291,21 +324,26 @@ export class Street extends Phaser.Scene {
         bar.washing += dt;
         if (bar.washing >= WASH) { bar.dirty = 0; bar.washing = 0; bar.rinsed = true; }
       }
+    } else if (fetch) {
+      if (!bar.carrying) {
+        if (this.walk(k, l.keeper, dt, KEEPER_SPEED)) { k.dir = 1; bar.carrying = bar.aside; bar.aside = 0; }
+      } else if (this.walk(k, tubSide, dt, KEEPER_SPEED)) { bar.dirty += bar.carrying; bar.carrying = 0; }
+      if (bar.carrying) { hand = 'dirty'; pose = 'give'; }
     } else if (who && t >= 2) {
-      // along to whoever it is for
-      if (who.woman) hand = 'flask';
-      else hand = 'full';
-      if (this.walk(k, who.woman ? womanSide : tubSide, dt, KEEPER_SPEED)) k.dir = who.woman ? 1 : -1;
+      // along to whichever end it is for
+      const right = endFor(spotOf(who.place!)) === 'right';
+      hand = who.takeaway ? 'flask' : 'full';
+      if (this.walk(k, right ? rightEnd : tubSide, dt, KEEPER_SPEED)) k.dir = right ? 1 : -1;
       pose = 'give';
     } else {
-      // back to the right-hand end, where the chai is poured
+      // back to where the chai is poured
       if (this.walk(k, l.keeper, dt, KEEPER_SPEED)) {
         k.dir = 1;
         bar.rinsed = false;
         hand = 'none';
         if (who && t >= 0.8) {
           pose = t < 1 ? 'pawa' : Math.floor(this.clock * 7) % 2 ? 'pour' : 'pour2';
-          pouring = who.woman ? 0 : Math.max(0, Math.min(4, 1 + Math.floor((t - 1.1) * 4)));
+          pouring = who.takeaway ? 0 : Math.max(0, Math.min(4, 1 + Math.floor((t - 1.1) * 4)));
         }
       } else if (hand !== 'none') pose = 'give';
     }
@@ -315,26 +353,32 @@ export class Street extends Phaser.Scene {
     const at = { x: k.x + k.dir * 10.1, y: k.y - 14.5 };
     if (hand === 'none') bar.held?.setVisible(false);
     else if (hand === 'flask') bar.held = this.put(bar.held, this.flask(d), at.x, at.y + 5, base + 3);
-    else bar.held = this.put(bar.held, this.glass(hand === 'full' ? 4 : 0, d), at.x, at.y, k.sprite.depth + 0.1);
+    else bar.held = this.put(bar.held, this.glass(hand === 'full' ? 4 : hand === 'dirty' ? -1 : 0, d), at.x, at.y, k.sprite.depth + 0.1);
     // what is under the stream
     if (pouring < 0) bar.filling?.setVisible(false);
     else {
-      const woman = who!.woman;
-      bar.filling = this.put(bar.filling, woman ? this.flask(d) : this.glass(pouring, d), x0 + 44.6, base - (woman ? 16.4 : 15.1), base + 3);
+      const flask = who!.takeaway;
+      bar.filling = this.put(bar.filling, flask ? this.flask(d) : this.glass(pouring, d), x0 + 44.6, base - (flask ? 16.4 : 15.1), base + 3);
     }
     // the clean ones: all there are, less those anywhere else
-    let out = bar.dirty + (hand === 'full' || hand === 'clean' ? 1 : 0) + (pouring >= 0 && !who!.woman ? 1 : 0);
+    let out = bar.dirty + bar.aside + bar.carrying + (hand === 'full' || hand === 'clean' ? 1 : 0) + (pouring >= 0 && !who!.takeaway ? 1 : 0);
     for (const a of this.actors.values()) if (a.glass) out++;
-    const clean = Math.max(0, GLASSES - out);
+    bar.clean = Math.max(0, GLASSES - out);
     for (let i = 0; i < GLASSES; i++) {
       const col = i % 3, row = Math.floor(i / 3);
-      bar.clean[i] = this.put(bar.clean[i] ?? null, this.glass(0, d), x0 + 36.7 + col * 2.6 + row * 1.2, base - 15.1 - row * 2.6, base + 3 - row * 0.1);
-      bar.clean[i].setVisible(i < clean);
+      bar.stack[i] = this.put(bar.stack[i] ?? null, this.glass(0, d), x0 + 36.7 + col * 2.6 + row * 1.2, base - 15.1 - row * 2.6, base + 3 - row * 0.1);
+      bar.stack[i].setVisible(i < bar.clean);
+    }
+    // and those put down at the right-hand end, waiting to be fetched
+    for (let i = 0; i < 2; i++) {
+      const slot = bar.used.length > 3 + i ? bar.used[3 + i] : null;
+      bar.used[3 + i] = this.put(slot, this.glass(-1, d), x0 + 47.6 + i * 1.8, base - 15.1 + i * 0.8, base + 3.2 + i * 0.01);
+      bar.used[3 + i].setVisible(i < bar.aside);
     }
     // the dirty ones stand in the tub with their tops showing
-    for (let i = 0; i < bar.used.length || i < Math.min(3, bar.dirty); i++) {
+    for (let i = 0; i < 3; i++) {
       bar.used[i] = this.put(bar.used[i] ?? null, this.glass(-1, d), x0 + 2.4 + i * 2.6, base - 16.6, base + 2.5);
-      bar.used[i].setVisible(i < bar.dirty && i < 3);
+      bar.used[i].setVisible(i < bar.dirty);
     }
     bar.tub = this.put(bar.tub, this.texture(`tub-${d}`, () => paintFineTub(d)), x0 + 4.8, base - 14.6, base + 3.2);
     // water thrown up while washing
@@ -351,7 +395,7 @@ export class Street extends Phaser.Scene {
 
   private clearBar(): void {
     if (!this.bar) return;
-    for (const o of [this.bar.held, this.bar.filling, this.bar.tub, this.bar.splash, ...this.bar.clean, ...this.bar.used]) o?.destroy();
+    for (const o of [this.bar.held, this.bar.filling, this.bar.tub, this.bar.splash, ...this.bar.stack, ...this.bar.used]) o?.destroy();
   }
 
   private actor(name: string, look: Look, at: Spot): Actor {
@@ -400,7 +444,9 @@ export class Street extends Phaser.Scene {
   /** Where someone stops to look at the price before joining a line. */
   private stopFor(c: Customer): Spot {
     const l = this.place;
-    return c.woman ? { x: l.apart[0].x + (c.id % 3) * 10, y: l.edge.right.y } : { x: l.counter.x - 20 + (c.id % 4) * 6, y: l.edge.left.y };
+    // those who came together stop together
+    const x = c.side < 0 ? l.stall.x - 27 + (c.party % 3) * 4 - c.member * 9 : l.stall.x + 64 + (c.party % 3) * 4 + c.member * 9;
+    return { x, y: c.side < 0 ? l.edge.left.y : l.edge.right.y };
   }
 
   private stepCustomer(c: Customer, a: Actor, dt: number): void {
@@ -410,8 +456,9 @@ export class Street extends Phaser.Scene {
     const edge = c.side < 0 ? l.edge.left : l.edge.right;
     let pose: Pose = 'stand';
     const { x: x0, base } = l.stall;
-    // the glass put into his hand stays there until he brings it back
-    if (a.was === 'pouring' && c.stage !== 'pouring' && c.served && !c.woman) a.glass = true;
+    // the glass put into their hand stays there until they bring it back
+    if (a.was === 'pouring' && c.stage !== 'pouring' && c.served && !c.takeaway) a.glass = true;
+    const end = c.place ? endFor(spotOf(c.place)) : c.side < 0 ? 'left' : 'right';
     a.was = c.stage;
     if (c.stage === 'coming') {
       // walks from the edge to the front of the stall in exactly the time the rules allow
@@ -421,32 +468,35 @@ export class Street extends Phaser.Scene {
       a.y = edge.y + (stop.y - edge.y) * k;
       if (k < 1) pose = step;
     } else if (c.stage === 'thinking') {
-      a.dir = c.woman ? -1 : 1;
+      a.dir = c.side < 0 ? 1 : -1;
     } else if (c.stage === 'waiting') {
       if (!this.walk(a, spotFor(l, c.place!), dt)) pose = step;
-      else a.dir = c.woman ? -1 : 1;
+      else a.dir = end === 'right' ? -1 : 1;
     } else if (c.stage === 'pouring') {
-      // up to their own end of the table: the men's on the left, the women's on the right
-      if (!this.walk(a, c.woman ? { x: x0 + 57, y: base - 4 } : l.counter, dt, WALK_SPEED * 1.3)) pose = step;
+      // up to the end of the table they are nearest
+      if (!this.walk(a, l.ends[end], dt, WALK_SPEED * 1.3)) pose = step;
       else {
-        a.dir = c.woman ? -1 : 1;
-        // his hand goes out to meet the glass
-        if (!c.woman && c.t >= 2.4) pose = 'give';
+        a.dir = end === 'right' ? -1 : 1;
+        // a hand goes out to meet what is handed over
+        if (c.t >= 2.4) pose = 'give';
       }
     } else if (c.stage === 'drinking') {
       if (!this.walk(a, spotFor(l, c.place!), dt)) pose = `carry${frame}` as Pose;
       else {
-        a.dir = a.x < l.keeper.x ? 1 : -1;
+        // turned to whoever they came with, or else to the stall
+        const friend = this.morning!.customers.find((o) => o !== c && o.party === c.party && o.stage === 'drinking');
+        const at = friend ? spotFor(l, friend.place!).x : l.keeper.x;
+        a.dir = a.x < at ? 1 : -1;
         pose = 'hold';
       }
     } else if (c.stage === 'leaving' && a.glass) {
-      // back to the tub with the empty one first
-      if (!this.walk(a, { x: x0 - 7, y: base + 1 }, dt, WALK_SPEED * 1.2)) pose = `carry${frame}` as Pose;
+      // the empty one first: into the tub from the left, or down on the right-hand end of the table
+      if (!this.walk(a, { x: end === 'left' ? x0 - 7 : x0 + 57.7, y: base + 1 }, dt, WALK_SPEED * 1.2)) pose = `carry${frame}` as Pose;
       else {
-        a.dir = 1;
+        a.dir = end === 'left' ? 1 : -1;
         pose = 'hold';
         a.putting += dt;
-        if (a.putting >= 0.35) { a.glass = false; this.bar.dirty++; }
+        if (a.putting >= 0.35) { a.glass = false; if (end === 'left') this.bar.dirty++; else this.bar.aside++; }
       }
     } else if (c.stage === 'leaving') {
       // leaves by the side they came from, fast enough to be gone in time
@@ -456,8 +506,8 @@ export class Street extends Phaser.Scene {
     this.show(a, pose);
     a.sprite.setDepth(Math.round(a.y));
     a.shadow.setDepth(Math.round(a.y) - 0.5);
-    if (c.woman && c.served) {
-      // while she is still at the table it shows above its edge
+    if (c.takeaway && c.served) {
+      // while they are still at the table it shows above its edge
       const depth = a.y < base + 4 && a.x < x0 + l.stall.width + 10 ? base + 3 : Math.round(a.y) + 0.5;
       a.flask = this.put(a.flask ?? null, this.flask(this.fine), a.x + a.dir * 7, a.y - 9, depth);
     }
@@ -510,9 +560,9 @@ export class Street extends Phaser.Scene {
     for (const c of people) {
       let a = this.actors.get(c.id);
       if (!a) {
-        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' && !c.woman ? l.counter : spotFor(l, c.place!);
+        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? l.ends[endFor(spotOf(c.place!))] : spotFor(l, c.place!);
         a = this.actor(`c${c.look}${c.woman ? 'w' : 'm'}`, lookFor(c.look, c.woman), at);
-        a.glass = c.stage === 'drinking' && !c.woman;
+        a.glass = c.stage === 'drinking';
         a.was = c.stage;
         this.actors.set(c.id, a);
       }

@@ -1,5 +1,6 @@
 // The one list of where things are. Every view of the stall draws from this, so two views cannot disagree.
 import type { Place } from '../rules/morning.ts';
+import { ENDS, STAND, WAIT } from '../rules/places.ts';
 
 export interface Spot { x: number; y: number }
 
@@ -12,12 +13,11 @@ export interface Layout {
   road: number;
   stall: { x: number; width: number; base: number };
   keeper: Spot;
-  /** Where a man stands to take his glass, at the left end of the table. */
-  counter: Spot;
+  /** Where someone stands to take what is handed to them, at each end of the table. */
+  ends: Record<'left' | 'right', Spot>;
+  /** Where people stand to drink, and where they wait their turn: the lists the rules choose from, put on the street. */
   standing: Spot[];
-  queue: Spot[];
-  /** The women's end of the counter, with a clear gap from where the men sit and stand. */
-  apart: Spot[];
+  waiting: Spot[];
   /** The height of the lane beside the stall (runs rightward) and the near lane (runs leftward). Keep left. */
   farLane: number;
   nearLane: number;
@@ -43,6 +43,7 @@ export function layout(w: number, h: number): Layout {
   const width = 48;
   const x = Math.round((w - width) / 2);
   const base = road - 24;
+  const on = (p: Spot): Spot => ({ x: x + p.x, y: base + p.y });
   return {
     w, h,
     horizon: road - 48,
@@ -50,11 +51,9 @@ export function layout(w: number, h: number): Layout {
     road,
     stall: { x, width, base },
     keeper: { x: x + 37, y: base - 4 },
-    counter: { x: x - 9, y: base - 4 },
-    // far enough down that their heads stay under the table top, so the kettle is never hidden
-    standing: [{ x: x + 6, y: base + 23 }, { x: x - 13, y: base + 22 }, { x: x + 25, y: base + 23 }, { x: x - 31, y: base + 21 }],
-    queue: [0, 1, 2, 3].map((i) => ({ x: x - 17 - i * 11, y: base + 9 + (i % 2) * 3 })),
-    apart: [{ x: x + 62, y: base + 9 }, { x: x + 75, y: base + 12 }, { x: x + 87, y: base + 7 }],
+    ends: { left: on(ENDS.left), right: on(ENDS.right) },
+    standing: STAND.map(on),
+    waiting: WAIT.map(on),
     farLane: road + 14,
     nearLane: Math.min(h - 2, road + 42),
     edge: { left: { x: -12, y: base + 15 }, right: { x: w + 12, y: base + 15 } },
@@ -62,7 +61,5 @@ export function layout(w: number, h: number): Layout {
 }
 
 export function spotFor(l: Layout, place: Place): Spot {
-  if (place.kind === 'stand') return l.standing[place.index];
-  if (place.kind === 'apart') return l.apart[place.index];
-  return l.queue[place.index];
+  return (place.kind === 'stand' ? l.standing : l.waiting)[place.index];
 }

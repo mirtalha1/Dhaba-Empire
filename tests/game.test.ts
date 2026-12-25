@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AWAY, FIRST_SHELF, PRICE, SLATE, START_CASH } from '../src/content/economy.ts';
+import { borrow, buy, comeBack, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, type Game } from '../src/rules/game.ts';
+import { noStock } from '../src/rules/stock.ts';
+import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
+import { week } from '../tools/players.ts';
+
+const HOUR = 3600_000;
+const good = (seed = 1): Game => ({ ...newGame(seed, 0), settings: { recipe: [3, 4, 3], price: PRICE.start } });
+const finish = (g: Game) => { while (g.phase === 'open') run(g, 10); };
+const morning = (g: Game) => { topUp(g, likelyCups(g)); assert.ok(open(g)); finish(g); };
+const box = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }; };
+
+test('the cash box adds up, line by line, every morning', () => {
+  const g = good();
+  for (let d = 0; d < 6; d++) {
+    const had = g.cash;
+    morning(g);
+    const r = g.report!;
+    assert.equal(r.before, had);
+    assert.equal(r.before - r.bought + r.took + r.tips - r.gas - r.lent, r.after);
+    assert.equal(r.after, g.cash);
+    nextDay(g);
+  }
+});
+
+test('when the shelf runs out, nobody else is served and nothing goes below nothing', () => {
+  const g = good();
+  assert.ok(cupsReady(g) < 20, 'a new stall has only a little on the shelf');
+  assert.ok(open(g));
+  finish(g);
+  const r = g.report!;
+  assert.equal(r.sold, Math.floor(FIRST_SHELF.patti / 4));
+  assert.ok(/ran out/.test(r.advice), r.advice);
+  assert.ok(Object.values(g.shelf).every((n) => n >= 0));
+});
+
+test('nobody can get stuck: with no money and an empty shelf the shopkeeper lends, and is paid back', () => {
+  const g = good();
+  g.cash = 0;
+  g.shelf = noStock();
+  assert.equal(open(g), false);
+  for (let d = 0; d < 8; d++) {
+    if (needsUdhaar(g)) assert.ok(borrow(g));
+    topUp(g, likelyCups(g));
+    assert.ok(open(g), `morning ${d + 1} could not open`);
+    finish(g);
+    assert.ok(g.cash >= 0);
+    nextDay(g);
+  }
+  assert.equal(g.owed, 0);
+  assert.ok(g.cash > 1000);
+});
+
+test('a pack bought this morning can be put back for what it cost; last week\'s stock cannot', () => {
+  const g = good();
+  const shelf = { ...g.shelf };
+  assert.equal(buy(g, 'milk', -1), false);
+  assert.ok(buy(g, 'milk', 1) && buy(g, 'patti', 1));
+  assert.ok(buy(g, 'milk', -1) && buy(g, 'patti', -1));
+  assert.equal(g.cash, START_CASH);
+  assert.deepEqual(g.shelf, shelf);
+});
+
+test('half the milk left over turns; patti and sugar keep', () => {
+  const g = good();
+  g.cash = 10_000;
+  topUp(g, 120);
+  open(g);
+  finish(g);
+  const used = g.report!.sold;
+  assert.ok(g.report!.soured > 0);
+  assert.equal(g.shelf.milk + g.report!.soured, g.morning!.shelf.milk);
+  assert.equal(g.shelf.patti, g.morning!.shelf.patti);
+  assert.ok(used > 0);
+});
+
+test('time away never moves the calendar, never costs, and is counted for no more than a night', () => {
+  const g = good();
+  comeBack(g, 100 * HOUR);
+  assert.equal(g.away, null, 'a stall that has never opened earns nothing');
+  morning(g);
+  nextDay(g);
+  const { day, cash, shelf } = structuredClone(g);
+  comeBack(g, g.seen + HOUR);
+  assert.equal(g.away, null);
+  comeBack(g, g.seen + 1000 * HOUR);
+  assert.equal(g.away!.times, AWAY.most);
+  assert.equal(g.day, day);
+  assert.deepEqual(g.shelf, shelf);
+  assert.equal(g.cash, cash + g.away!.share);
+  assert.ok(g.away!.share >= 0);
+});
+
+test('a morning left open is finished by the clock', () => {
+  const g = good();
+  topUp(g, 40);
+  open(g);
+  run(g, 30);
+  comeBack(g, g.seen + HOUR);
+  assert.equal(g.phase, 'done');
+  assert.ok(g.report!.sold > 0);
+  assert.equal(g.day, 1);
+});
+
+test('one played morning earns more than a whole night away', () => {
+  const g = good();
+  morning(g);
+  nextDay(g);
+  const had = g.cash;
+  morning(g);
+  const played = g.cash - had;
+  nextDay(g);
+  comeBack(g, g.seen + 24 * HOUR);
+  assert.ok(played > g.away!.share, `${played} against ${g.away!.share}`);
+});
+
+test('a saved morning carries on exactly as if it had never stopped', () => {
+  const a = good(), b = good();
+  for (const g of [a, b]) { topUp(g, 40); open(g); run(g, 47.3); }
+  const c = parse(JSON.stringify(b)) as Game;
+  finish(a);
+  finish(c);
+  assert.deepEqual(c.report, a.report);
+  assert.deepEqual(c.shelf, a.shelf);
+});
+
+test('an older copy is never written over a newer one, and an unreadable one is kept', () => {
+  const store = box(), g = good();
+  assert.equal(writeLocal(store, g), null);
+  const old = structuredClone(g);
+  writeLocal(store, g);
+  writeLocal(store, g);
+  assert.equal(writeLocal(store, old)!.saves, g.saves);
+  assert.equal((parse(store.getItem(KEY)) as Game).saves, g.saves);
+
+  store.setItem(KEY, '{broken');
+  assert.equal(readLocal(store), null);
+  assert.equal(store.getItem(`${KEY}-unreadable`), '{broken');
+
+  store.setItem(KEY, JSON.stringify({ v: 99 }));
+  assert.equal(readLocal(store), 'newer');
+  assert.equal(writeLocal(store, g), null);
+  assert.equal(store.getItem(KEY), JSON.stringify({ v: 99 }));
+});
+
+/** A stand-in for the private copy on the page's database. */
+const elsewhere = (g: Game | null, fromCache = false) => {
+  const d = { kept: (g ? toCloud(g) : null) as unknown, get: async () => ({ exists: d.kept !== null, data: () => d.kept, metadata: { fromCache } }), set: async (v: unknown) => void (d.kept = v) };
+  return d satisfies Doc;
+};
+const kept = (d: { kept: unknown }) => parse((d.kept as { game: string }).game) as Game;
+
+test('the private copy is read before it is written, and a newer one is carried on from', async () => {
+  const theirs = { ...good(1), saves: 40, cash: 9000 }, mine = { ...good(2), saves: 12 };
+  const d = elsewhere(theirs);
+  const got = await syncCloud(d, mine, false) as Game;
+  assert.equal(got.cash, 9000);
+  assert.equal(kept(d).cash, 9000);
+  assert.equal(await syncCloud(d, { ...mine, saves: 41 }, false), 'kept');
+  assert.equal(kept(d).saves, 41);
+});
+
+test('a stall begun in an empty browser never replaces one kept elsewhere, however often it was saved', async () => {
+  const d = elsewhere({ ...good(1), saves: 30, cash: 9000 });
+  const got = await syncCloud(d, { ...good(2), saves: 80 }, true) as Game;
+  assert.equal(got.cash, 9000);
+  assert.equal(got.saves, 80);
+  assert.equal(kept(d).cash, 9000);
+});
+
+test('nothing is written on a doubtful answer, or over a copy it cannot read', async () => {
+  const cached = elsewhere(null, true);
+  assert.equal(await syncCloud(cached, good(), true), 'unsure');
+  assert.equal(cached.kept, null);
+  const later = elsewhere(null);
+  later.kept = { saves: 5, game: JSON.stringify({ v: 99 }) };
+  assert.equal(await syncCloud(later, { ...good(), saves: 500 }, false), 'unsure');
+  assert.deepEqual(later.kept, { saves: 5, game: JSON.stringify({ v: 99 }) });
+  const empty = elsewhere(null);
+  assert.equal(await syncCloud(empty, good(), true), 'kept');
+  assert.notEqual(empty.kept, null);
+});
+
+test('a first week: there is always money for stock, and the slate is within reach after a few days', () => {
+  const runs = Array.from({ length: 12 }, (_, seed) => week(seed, { recipe: [3, 4, 3], price: 55 }));
+  for (const r of runs) {
+    assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
+    assert.ok(r.slateDay !== null && r.slateDay >= SLATE.day && r.slateDay <= 6, `slate on day ${r.slateDay}`);
+  }
+});

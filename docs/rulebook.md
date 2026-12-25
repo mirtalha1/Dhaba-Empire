@@ -17,7 +17,9 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Progress lost | Versioned save, never overwrite newer, erasing asks twice | tests/ (from step 3) |
 | Crowd bigger than the sales | Only customers from src/rules are drawn at the stall | By construction |
 | The same remark over and over | A line is not said again until the rest of its list has been. No short lists | tests/ |
-| Seating that would not happen in rural Punjab | Women never sit or stand among men they do not know: they wait apart and take their chai with them. Any seating added later keeps this | tests/ |
+| Seating that would not happen in rural Punjab | Women come alone and drink at the stall as men do, and anyone may take chai away. A woman and a man who are strangers keep well apart; friends and family stand together. One rule (src/rules/places.ts) for every place to wait, stand or sit | tests/ |
+| A main button fell below the screen on a small phone | The button that moves the game on stays in reach, and the rest scrolls | tools/look.mjs at 320 wide |
+| The copy kept online could be overwritten by an older or empty one | Read before writing. A doubtful answer, or a copy that cannot be read, is left alone | tests/ |
 | Too much on day one | A new stall is one table with no stars. Seats, roof, walls and the rest are each earned | By hand, tests/ for the stars |
 | Something familiar from the old game dropped or changed without a word (tap to look closer, recipe bars) | Compare each step with the old game. Keep what is familiar, or say what differs when delivering | By hand against the old game; tools/look.mjs taps the stall |
 | Coming closer only made the same pixels bigger | Nearer and bigger screens bring new detail: art is drawn finer, in the same places | Screenshots at all three sizes, looked at before sending |
@@ -32,4 +34,4 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Smoother art lost the pixel-art look | A drawn pixel is the same size in far and near views and is big enough to see; nearer means more of them. Steam, rain and shadows are pixels too | Screenshots of far and near at all sizes, looked at before sending |
 | Small faces turned into white blobs | At small sizes draw the few pixels that read (an eye is one dark pixel) | Enlarge a face in the far view and look |
 
-How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).
+How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3): ask Mir before making it public.

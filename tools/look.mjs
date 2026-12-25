@@ -29,13 +29,26 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
       const panel = document.getElementById('panel');
       const scene = document.getElementById('scene').getBoundingClientRect(), canvas = document.querySelector('#game canvas').getBoundingClientRect();
       const short = canvas.width < scene.width - 0.5 || canvas.height < scene.height - 0.5 ? [`the picture is ${canvas.width}x${canvas.height} in a ${scene.width}x${scene.height} space`] : [];
-      return short.concat([...panel.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map((b) => `off screen: ${b.getAttribute('aria-label') || b.textContent}`));
+      // the main button must be on screen; the others may be a scroll away, but never off to the side
+      const scrolls = panel.scrollHeight > panel.clientHeight && getComputedStyle(panel).overflowY === 'auto';
+      return short.concat([...panel.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || (r.bottom > innerHeight + 1 && (b.classList.contains('go') || !scrolls)); }).map((b) => `off screen: ${b.getAttribute('aria-label') || b.textContent}`));
     });
     if (bad.length) problems.push(`${name} ${s}: ${bad.join(', ')}`);
   };
   await shot('1-before');
   await fits('before');
   // tap the way a player would
+  await page.click('[data-do="market"]');
+  await page.waitForTimeout(600);
+  await shot('1b-market');
+  await fits('market');
+  await page.click('[data-buy="milk.1"]');
+  await page.click('[data-buy="milk.-1"]');
+  await page.click('[data-do="topup"]');
+  await page.waitForTimeout(600);
+  await shot('1c-stocked');
+  await page.click('[data-do="stall"]');
+  await page.waitForTimeout(600);
   await page.click('[data-cup="1.4"]');
   await page.click('[data-price="1"]');
   await page.click('[data-do="open"]');
@@ -81,12 +94,71 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('5-done');
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
-  const made = s.morning.tally.took + s.morning.tally.tips - s.morning.tally.cost;
-  if (s.phase !== 'done' || s.stall.cash !== 1500 + made) problems.push(`${name}: money does not add up: ${JSON.stringify(s.stall)} made ${made}`);
+  const r = s.game.report;
+  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips - r.gas - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
   await page.click('[data-do="next"]');
   await page.waitForTimeout(800);
   await shot('6-next');
-  console.log(name, 'sold', s.morning.tally.sold, 'made', made, 'stars', s.stall.stars.toFixed(2));
+  // close it and come back: the same stall, on the same morning
+  await page.reload();
+  await page.waitForTimeout(6000);
+  const again = await page.evaluate(() => window.chaiCheck.state().stall);
+  if (again.day !== 2 || again.cash !== r.after) problems.push(`${name}: the stall was not kept: ${JSON.stringify(again)}`);
+  // six hours later
+  await page.evaluate(() => {
+    const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
+    g.seen -= 6 * 3600 * 1000;
+    g.saves += 5;
+    dispatchEvent(new StorageEvent('storage', { key: 'chai-dhaba-2', newValue: JSON.stringify(g) }));
+  });
+  await page.waitForTimeout(1500);
+  await shot('7-away');
+  await fits('away');
+  const back = await page.evaluate(() => window.chaiCheck.state());
+  if (back.stall.day !== 2 || !back.game.away || back.stall.cash !== r.after + back.game.away.share) problems.push(`${name}: time away went wrong: ${JSON.stringify(back.game.away)}`);
+  await page.click('[data-do="thanks"]');
+  // the slate, on the third morning
+  await page.evaluate(() => { window.chaiCheck.day(3, 'clear'); window.chaiCheck.give(3000); });
+  await page.waitForTimeout(600);
+  await shot('8-slate-for-sale');
+  await page.click('[data-do="slate"]');
+  await page.waitForTimeout(1500);
+  await page.click('#closer');
+  await page.waitForTimeout(2500);
+  await shot('9-slate');
+  // starting over asks twice
+  await page.click('[data-do="erase"]');
+  await page.waitForTimeout(600);
+  await page.click('[data-do="erase-yes"]');
+  await page.waitForTimeout(600);
+  const gone = await page.evaluate(() => window.chaiCheck.state().stall);
+  if (gone.day !== 1 || gone.cash !== 1500 || gone.slate) problems.push(`${name}: starting over left something: ${JSON.stringify(gone)}`);
+  console.log(name, 'sold', r.sold, 'box', r.after, 'stars', s.stall.stars.toFixed(2));
+  await page.close();
+}
+// the copy kept online: a stand-in for the page's database, holding a stall played on another device
+{
+  const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+  page.on('pageerror', (e) => problems.push(`online copy: ${e.message}`));
+  const url = `http://127.0.0.1:${server.address().port}/?check`;
+  await page.goto(url);
+  await page.waitForTimeout(1500);
+  const other = await page.evaluate(() => { const g = window.chaiCheck.state().game; return { ...g, saves: 40, cash: 9000, day: 5 }; });
+  await page.addInitScript((g) => {
+    window.stored = { saves: g.saves, game: JSON.stringify(g) };
+    const doc = { get: async () => ({ exists: true, data: () => window.stored, metadata: { fromCache: false } }), set: async (v) => { window.stored = v; } };
+    window.claude = { use: async (name) => (name === 'db' ? { doc: () => doc } : { id: async () => 'me' }) };
+  }, other);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(url);
+  await page.waitForTimeout(2500);
+  const here = await page.evaluate(() => window.chaiCheck.state().stall);
+  if (here.cash !== 9000 || here.day !== 5) problems.push(`online copy: an empty browser did not pick up the stall: ${JSON.stringify(here)}`);
+  await page.click('[data-price="1"]');
+  await page.waitForTimeout(2500);
+  const sent = await page.evaluate(() => JSON.parse(window.stored.game));
+  if (sent.cash !== 9000 || sent.settings.price !== other.settings.price + 5) problems.push(`online copy: a change was not sent: ${JSON.stringify(sent.settings)} Rs ${sent.cash}`);
+  console.log('online copy', sent.saves, 'saves');
   await page.close();
 }
 await browser.close();

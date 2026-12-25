@@ -1,9 +1,7 @@
-import { CUP, NAME, PRICE, ROAD_LIKES } from '../content/economy.ts';
+import { NAME, PRICE, ROAD_LIKES } from '../content/economy.ts';
 
 export type Recipe = [milk: number, patti: number, sugar: number];
 export const PARTS = ['milk', 'patti', 'sugar'] as const;
-
-export const cupCost = (r: Recipe): number => r[0] * CUP.milk + r[1] * CUP.patti + r[2] * CUP.sugar + CUP.gas;
 
 /** How well the cup suits this road, 1 for exactly right. */
 export const tasteOf = (r: Recipe): number => Math.exp(-r.reduce((a, v, i) => a + (v - ROAD_LIKES[i]) ** 2, 0) / 4);

@@ -1,0 +1,231 @@
+// Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
+// saved as it stands. No drawing and no page code.
+import { AWAY, FIRST_SHELF, GAS, GOODS, MORNING, NAME, PRICE, SLATE, SOURS, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { fairPrice, willing } from './cup.ts';
+import { advance, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
+import { makeRng } from './rng.ts';
+import { GOOD_IDS, amount, costOfCup, costOfPacks, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
+import { weatherFor, type Weather } from './weather.ts';
+
+export const VERSION = 1;
+
+export interface Report {
+  day: number;
+  sold: number;
+  /** The cash box: what it held before the morning's shopping, and everything that went in or out. */
+  before: number;
+  bought: number;
+  took: number;
+  tips: number;
+  gas: number;
+  lent: number;
+  after: number;
+  /** Steps of milk that had turned by the next morning. */
+  soured: number;
+  starsBefore: number;
+  stars: number;
+  advice: string;
+}
+
+export interface AwayReport { times: number; cups: number; share: number }
+
+export type Phase = 'before' | 'open' | 'done';
+
+export interface Game {
+  v: typeof VERSION;
+  /** Goes up with every save, so that an older copy is never written over a newer one. */
+  saves: number;
+  seed: number;
+  day: number;
+  cash: number;
+  stars: number;
+  heard: string[];
+  settings: Settings;
+  shelf: Stock;
+  /** Packs bought since the last morning, which may still be taken back. */
+  basket: Stock;
+  /** Rupees of the basket that the shopkeeper lent. */
+  lent: number;
+  /** Rupees still owed to the shopkeeper. */
+  owed: number;
+  slate: boolean;
+  phase: Phase;
+  morning: Morning | null;
+  report: Report | null;
+  away: AwayReport | null;
+  /** When the player was last here. */
+  seen: number;
+}
+
+export const newGame = (seed: number, now: number): Game => ({
+  v: VERSION, saves: 0, seed, day: 1, cash: START_CASH, stars: NAME.start, heard: [],
+  settings: { recipe: [3, 3, 3], price: PRICE.start },
+  shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, slate: false,
+  phase: 'before', morning: null, report: null, away: null, seen: now,
+});
+
+export const weatherOf = (g: Game): Weather => weatherFor(g.day, g.seed);
+export const pricesOf = (g: Game): Record<Good, number> => packPrices(g.day, g.seed);
+export const cupsReady = (g: Game): number => cupsFrom(g.shelf, g.settings.recipe);
+export const cupCostOf = (g: Game): number => costOfCup(g.settings.recipe, stepPrices(pricesOf(g)));
+export const basketCost = (g: Game): number => costOfPacks(g.basket, pricesOf(g));
+
+/** About how many cups a morning like this one may want: what was wanted last time, moved by the weather. */
+export function likelyCups(g: Game): number {
+  const last = g.report ? g.report.sold : 32;
+  return Math.max(15, Math.round((Math.max(last, 25) * WEATHER_PEOPLE[weatherOf(g)] * 1.1) / 5) * 5);
+}
+
+/** Buys a pack, or takes back one bought this morning. */
+export function buy(g: Game, good: Good, packs: 1 | -1): boolean {
+  if (g.phase !== 'before') return false;
+  const price = pricesOf(g)[good];
+  if (packs > 0) {
+    if (g.cash < price) return false;
+    g.cash -= price;
+    g.basket[good]++;
+    g.shelf[good] += GOODS[good].pack;
+  } else {
+    if (g.basket[good] < 1 || g.shelf[good] < GOODS[good].pack) return false;
+    g.basket[good]--;
+    g.shelf[good] -= GOODS[good].pack;
+    // what was lent goes back to the shopkeeper before any money comes back
+    const returned = Math.min(price, g.lent);
+    g.lent -= returned;
+    g.cash += price - returned;
+  }
+  return true;
+}
+
+export const topUpCost = (g: Game, cups: number): number => costOfPacks(packsFor(g.shelf, g.settings.recipe, cups), pricesOf(g));
+
+/** The most cups up to this many that the money will stock the shelf for. */
+export function affordable(g: Game, cups: number): number {
+  let n = cups;
+  while (n > 0 && topUpCost(g, n) > g.cash) n--;
+  return n;
+}
+
+export function topUp(g: Game, cups: number): boolean {
+  const packs = packsFor(g.shelf, g.settings.recipe, affordable(g, cups));
+  let bought = false;
+  for (const good of GOOD_IDS) for (let i = 0; i < packs[good]; i++) bought = buy(g, good, 1) || bought;
+  return bought;
+}
+
+/** Whether the shelf and the money together still fall short of a few cups. */
+export const needsUdhaar = (g: Game): boolean => g.phase === 'before' && cupsReady(g) < UDHAAR_CUPS && topUpCost(g, UDHAAR_CUPS) > g.cash;
+
+/** The shopkeeper makes up a few cups' worth, to be paid from the takings. So nobody is ever stuck. */
+export function borrow(g: Game): boolean {
+  if (!needsUdhaar(g)) return false;
+  const packs = packsFor(g.shelf, g.settings.recipe, UDHAAR_CUPS), cost = costOfPacks(packs, pricesOf(g));
+  for (const good of GOOD_IDS) { g.basket[good] += packs[good]; g.shelf[good] += packs[good] * GOODS[good].pack; }
+  g.lent += cost;
+  return true;
+}
+
+export const slateForSale = (g: Game): boolean => !g.slate && g.day >= SLATE.day;
+
+export function buySlate(g: Game): boolean {
+  if (g.phase !== 'before' || !slateForSale(g) || g.cash < SLATE.rupees) return false;
+  g.cash -= SLATE.rupees;
+  g.slate = true;
+  return true;
+}
+
+export function open(g: Game): boolean {
+  if (g.phase !== 'before' || cupsReady(g) < 1) return false;
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), slate: g.slate }, g.settings, g.heard);
+  g.phase = 'open';
+  g.away = null;
+  return true;
+}
+
+/** A new cup or price during the morning counts from the next cup. */
+export function change(g: Game, settings: Settings): void {
+  g.settings = settings;
+  if (g.morning && g.phase === 'open') g.morning.settings = structuredClone(settings);
+}
+
+/** The one thing most worth doing differently tomorrow. */
+export function advice(m: Morning, soured: number): string {
+  const t = m.tally;
+  const names = ['doodh (milk)', 'patti (tea)', 'cheeni (sugar)'];
+  if (m.soldOut) {
+    const at = Math.min(MORNING.seconds, m.soldOut.time) / MORNING.seconds, hour = 6 + Math.floor(at * 6);
+    return `The ${GOODS[m.soldOut.good].name.split(' ')[0].toLowerCase()} ran out around ${hour} o'clock and about ${t.missed} more came after that. Stock up for more cups.`;
+  }
+  let most = 0, part = 0, way = 0;
+  t.grumbles.forEach((pair, p) => pair.forEach((n, w) => { if (n > most) { most = n; part = p; way = w; } }));
+  if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere for a better cup. Change the cup, one bar at a time.`;
+  if (most >= 3) return `${most} said it wanted ${way === 0 ? 'more' : 'less'} ${names[part]}. ${way === 0 ? 'Add' : 'Take away'} one bar.`;
+  // some always walk on; it is worth a word only when they are many
+  if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} walked away at your price. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
+  if (soured * GOODS.milk.step >= 500) return `${amount('milk', soured)} of milk turned overnight. Buy less of it.`;
+  if (t.gaveUp >= 8) return `${t.gaveUp} left because the line was slow. There is only one pair of hands for now.`;
+  return t.sold ? 'A good morning. Nobody had much to complain about.' : 'Nobody bought a cup.';
+}
+
+/** Cash in hand, counting what the open stall has taken so far. */
+export const cashNow = (g: Game): number => (g.morning && g.phase === 'open' ? g.cash + g.morning.tally.took + g.morning.tally.tips : g.cash);
+
+function close(g: Game): void {
+  const m = g.morning!, t = m.tally;
+  const gas = t.sold * GAS, bought = basketCost(g), lent = g.lent;
+  // the shopkeeper is paid first, out of what came in; the box never goes below nothing
+  const due = g.owed + lent;
+  const box = g.cash + t.took + t.tips - gas;
+  const paid = Math.min(due, Math.max(0, box));
+  const before = g.cash + bought - lent;
+  g.cash = Math.max(0, box - paid);
+  g.owed = due - paid;
+  g.lent = 0;
+  g.basket = noStock();
+  g.shelf = { ...m.shelf };
+  const soured = Math.floor(g.shelf.milk * SOURS);
+  g.shelf.milk -= soured;
+  g.report = { day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, gas, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  g.stars = m.stars;
+  g.heard = m.heard;
+  g.phase = 'done';
+}
+
+/** Moves an open morning on, and closes the books when it ends. */
+export function run(g: Game, seconds: number): Happening[] {
+  if (g.phase !== 'open' || !g.morning) return [];
+  const out = advance(g.morning, seconds);
+  if (g.morning.done) close(g);
+  return out;
+}
+
+export function nextDay(g: Game): boolean {
+  if (g.phase !== 'done') return false;
+  g.day++;
+  g.morning = null;
+  g.phase = 'before';
+  return true;
+}
+
+/**
+ * Time the player was not here. It never moves the calendar, never costs anything, and takes nothing off the shelf.
+ * An open stall is finished by the clock first.
+ */
+export function comeBack(g: Game, now: number): void {
+  let gone = Math.max(0, (now - g.seen) / 1000);
+  g.seen = now;
+  if (g.phase === 'open' && g.morning) {
+    const left = Math.max(0, MORNING.seconds - g.morning.time);
+    run(g, Math.min(gone, MORNING.seconds * 2));
+    gone -= left;
+  }
+  // nobody minds a stall that has never opened
+  if (g.phase === 'before' && g.day === 1) return;
+  const times = Math.min(AWAY.most, Math.floor(gone / (AWAY.hours * 3600)));
+  if (times < 1) return;
+  const { recipe, price } = g.settings;
+  const cups = Math.round(AWAY.cups * willing(price, fairPrice(recipe, g.stars))) * times;
+  const share = Math.max(0, Math.floor((cups * (price - cupCostOf(g))) / 2));
+  g.cash += share;
+  g.away = { times: (g.away?.times ?? 0) + times, cups: (g.away?.cups ?? 0) + cups, share: (g.away?.share ?? 0) + share };
+}

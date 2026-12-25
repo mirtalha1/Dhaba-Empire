@@ -20,12 +20,15 @@ export const CUP_LINES: readonly (readonly [readonly string[], readonly string[]
 
 export const HAPPY_LINES = ['Wah, maza aa gaya!', 'Kya baat hai, ustaad!', 'Dil khush ho gaya.', 'Yeh hui na chai!', 'Aankhein khul gayin.', 'Thakan utar gayi.', 'Haath mein jadoo hai.', 'Bilkul sahi bani hai.', 'Subah ban gayi.', 'Shabash, ustaad!'] as const;
 export const FINE_LINES = ['Theek hai chai.', 'Chalegi.', 'Guzara ho gaya.', 'Theek thaak hai.', 'Garam hai, bas.', 'Chalo, chai to mili.', 'Safar lamba hai, chai zaroori thi.', 'Abhi door jaana hai.'] as const;
-/** Said by a woman taking her chai with her. She has not tasted it yet. */
+/** Said by someone taking their chai away. They have not tasted it yet. */
 export const PARCEL_LINES = ['Shopper mein bandh do.', 'Ghar walay intezaar mein hain.', 'Jaldi, thandi na ho jaaye.', 'Khushbu to achi hai.', 'Raaste mein piyen ge.', 'Dhakkan zor se band karna.', 'Mehmaan aaye hue hain.', 'Ghar mein gas khatam hai aaj.'] as const;
 export const DEAR_LINES = ['{p} rupay? Rehne do.', 'Itna mehnga? Na bhai.', 'Thora kam karo na, ustaad.', '{p} ki ek pyali? Tauba!', 'Itne paise nahi hain.', 'Is bhaao pe nahi.', 'Chai hai ya sona?', 'Aage sasti mil jaaye gi.', 'Na ji, {p} bohat hai.', 'Mehngai pehle hi bohat hai.'] as const;
 /** Said by someone who would have bought a good cup at this price. */
 export const POOR_CUP_LINES = ['Suna hai chai mein dam nahi.', 'Is se achi ghar pe bana lun.', 'Chai theek karo, phir aate hain.', 'Log kehte hain maza nahi.', 'Rang dekh ke mann nahi kiya.', 'Peene walay khush nahi lagte.', 'Aaj rehne hi do.', 'Aage walay dhabay pe dekhte hain.'] as const;
 export const WAIT_LINES = ['Bohat der lagti hai.', 'Phir {aaun ga|aaun gi}.', 'Itni lambi line!', 'Bus nikal jaaye gi.', 'Ek hi ketli hai kya?', 'Der ho rahi hai.', 'Kal jaldi {aaun ga|aaun gi}.', 'Chai bante bante shaam ho jaaye gi.'] as const;
+
+/** Said by someone who came for a cup after something on the shelf ran out. */
+export const SOLD_OUT_LINES = ['Chai khatam?', 'Itni jaldi khatam?', 'Saman pura rakha karo, ustaad.', 'Ab kahan se piyen?', 'Kal pehle {aaun ga|aaun gi}.', 'Dukaan khuli hai, chai nahi?', 'Aage dekhte hain phir.', 'Chalo, koi baat nahi.'] as const;
 
 /** Said only on a day with that weather. */
 export const WEATHER_LINES = {

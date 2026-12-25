@@ -1,12 +1,29 @@
 // Every number that decides money, pace and how many people come. Nothing else in the game holds one.
 
-export const CUP = {
-  // what one step of each costs for one cup, in rupees (from today's bazaar prices)
-  milk: 4,
-  patti: 2,
-  sugar: 1,
-  gas: 5,
+/** What is kept on the shelf. A cup uses as many steps of each as its recipe says. */
+export const GOODS = {
+  milk: { name: 'Doodh (milk)', step: 20, unit: 'ml', pack: 25, rupees: 100, swing: [0.9, 1.15] },
+  patti: { name: 'Patti (tea)', step: 1, unit: 'g', pack: 50, rupees: 100, swing: [0.9, 1.1] },
+  sugar: { name: 'Cheeni (sugar)', step: 6.25, unit: 'g', pack: 40, rupees: 40, swing: [0.85, 1.25] },
 } as const;
+
+/** Gas for one cup, paid out of the takings. */
+export const GAS = 5;
+
+/** The shelf of a brand new stall, in steps: enough for a few cups, not for a whole morning. */
+export const FIRST_SHELF = { milk: 50, patti: 50, sugar: 80 } as const;
+
+/** What share of the milk left over has turned by the next morning. */
+export const SOURS = 0.5;
+
+/** When the money will not stretch to this many cups, the shopkeeper lends the rest. */
+export const UDHAAR_CUPS = 10;
+
+/** A thing to save for: a black slate with the price chalked on it. */
+export const SLATE = { rupees: 2500, day: 3, more: 1.05 } as const;
+
+/** While you are away a cousin minds the stall, brings his own milk and keeps half. */
+export const AWAY = { hours: 2, most: 4, cups: 8 } as const;
 
 /** What this road likes: [milk, patti, sugar], each 1 to 5. */
 export const ROAD_LIKES = [3, 4, 3] as const;
@@ -27,13 +44,12 @@ export const MORNING = {
   walkOut: 5,
   /** How long someone waits in line before giving up. */
   patience: 24,
-  /** How many men can stand by the stall with a glass. There is nowhere to sit yet. */
-  standingPlaces: 4,
-  queuePlaces: 4,
-  /** How many women can wait at their own end of the counter. They take their chai with them. */
-  apartPlaces: 3,
-  /** How many of those who come by are women. */
+  /** How many of those who come by are women, among people on their own. */
   women: 0.3,
+  /** How often people come on their own, in twos and in threes. */
+  party: [0.76, 0.19, 0.05],
+  /** How often a cup is taken away in a flask instead of drunk at the stall. */
+  takeaway: 0.22,
 } as const;
 
 /** How many of the usual passers-by come in each weather. Cold brings people to the kettle, rain keeps them moving. */

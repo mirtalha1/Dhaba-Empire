@@ -111,6 +111,27 @@ export function paintFineStall(c: Ctx, l: Layout, d: number): void {
 /** How far along the table the kettle, the tin and the jar stand. */
 const KETTLE = 5, TIN = 5, JAR = 3.5;
 
+// each figure as three across and five down, chalked a pixel at a time
+const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
+
+/** A black slate, 10 by 8, with the price of a cup chalked on it. */
+export function paintFineSlate(d: number, price: number): HTMLCanvasElement {
+  const out = sheet(10 * d, 8 * d);
+  const c = out.getContext('2d')!;
+  edged(c, d, (p) => {
+    p.rect(0.5, 0.5, 9, 7, C.wood);
+    p.rect(1.2, 1.2, 7.6, 5.6, '#1d2226');
+  });
+  // chalk, in whole drawn pixels and as big as fits
+  const text = String(price), k = Math.max(1, Math.floor((7.6 * d) / (text.length * 4 - 1)));
+  const w = (text.length * 4 - 1) * k, x0 = Math.round((out.width - w) / 2), y0 = Math.round((out.height - 5 * k) / 2);
+  c.fillStyle = '#f4f4ee';
+  [...text].forEach((ch, n) => {
+    [...DIGITS[Number(ch)]].forEach((on, i) => { if (on === '1') c.fillRect(x0 + (n * 4 + (i % 3)) * k, y0 + Math.floor(i / 3) * k, k, k); });
+  });
+  return out;
+}
+
 /** The wash tub, 10 by 6: a steel basin with water in it. */
 export function paintFineTub(d: number): HTMLCanvasElement {
   const out = sheet(10 * d, 6 * d);

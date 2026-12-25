@@ -1,18 +1,18 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
-import { MORNING, PRICE } from '../content/economy.ts';
-import { cupCost } from '../rules/cup.ts';
-import { advice, type Morning, type Settings } from '../rules/morning.ts';
+import { GOODS, MORNING, PRICE, SLATE, SOURS, UDHAAR_CUPS } from '../content/economy.ts';
+import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, slateForSale, topUpCost, weatherOf, type Game } from '../rules/game.ts';
+import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
+import type { Morning } from '../rules/morning.ts';
 import type { Weather } from '../rules/weather.ts';
 
-export type Phase = 'before' | 'open' | 'done';
 export interface View {
-  phase: Phase;
-  day: number;
-  weather: Weather;
-  settings: Settings;
-  morning: Morning | null;
-  starsBefore: number;
+  g: Game;
+  /** Which of the two faces of the morning is up. */
+  market: boolean;
   changing: boolean;
+  erasing: boolean;
+  /** Still asking whether there is a saved stall to carry on with. */
+  looking: boolean;
 }
 
 const TODAY: Record<Weather, readonly [string, string]> = {
@@ -22,7 +22,7 @@ const TODAY: Record<Weather, readonly [string, string]> = {
 };
 
 const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
-const NAMES = [['milk', 'Doodh (milk)'], ['patti', 'Patti (tea)'], ['sugar', 'Cheeni (sugar)']] as const;
+const cups = (n: number): string => `${n} ${n === 1 ? 'cup' : 'cups'}`;
 
 /** How much of one thing goes in the cup: five bars, filled up to the amount. Tap a bar to set it, as in the first game. */
 function bars(i: number, label: string, level: number): string {
@@ -35,10 +35,10 @@ function priceRow(price: number): string {
   return `<div class="step"><span>${label}</span><button data-price="-1" aria-label="Lower the price"${price <= PRICE.min ? ' disabled' : ''}>−</button><output>Rs ${price}</output><button data-price="1" aria-label="Raise the price"${price >= PRICE.max ? ' disabled' : ''}>+</button></div>`;
 }
 
-function controls(s: Settings): string {
-  const cup = NAMES.map(([, label], i) => bars(i, label, s.recipe[i])).join('');
-  return `<div class="steps">${cup}${priceRow(s.price)}</div>
-    <p class="soft">A cup like this costs you ${rupees(cupCost(s.recipe))} to make.</p>`;
+function controls(g: Game): string {
+  const cup = GOOD_IDS.map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
+  return `<div class="steps">${cup}${priceRow(g.settings.price)}</div>
+    <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
 
 const clock = (t: number): string => {
@@ -48,41 +48,78 @@ const clock = (t: number): string => {
   return `${h > 12 ? h - 12 : h}:${m} ${h >= 12 ? 'pm' : 'am'}`;
 };
 
+function away(g: Game): string {
+  const a = g.away;
+  if (!a) return '';
+  return `<div class="note"><p>While you were away your cousin minded the stall ${a.times === 1 ? 'once' : `${a.times} times`}. He brought his own supplies, sold ${cups(a.cups)} and kept half of what was made. Your share: <b>${rupees(a.share)}</b>.</p><button class="quiet" data-do="thanks">Good</button></div>`;
+}
+
+/** Whether a thing is cheaper or dearer than usual today. */
+function tag(good: Good, price: number): string {
+  const usual = GOODS[good].rupees;
+  return price < usual ? '<em class="cheap">cheap today</em>' : price > usual ? '<em class="dear">dear today</em>' : '';
+}
+
+function market(v: View): string {
+  const g = v.g, prices = pricesOf(g), likely = likelyCups(g), cost = topUpCost(g, likely), can = affordable(g, likely);
+  const rows = GOOD_IDS.map((id) => `<div class="good"><span><b>${GOODS[id].name}</b>${tag(id, prices[id])}<small>${amount(id, g.shelf[id])} on the shelf</small></span>
+      <button data-buy="${id}.-1" aria-label="Put back ${amount(id, GOODS[id].pack)} of ${id}"${g.basket[id] ? '' : ' disabled'}>−</button>
+      <button class="pack" data-buy="${id}.1" aria-label="Buy ${amount(id, GOODS[id].pack)} of ${id}"${g.cash >= prices[id] ? '' : ' disabled'}>+ ${amount(id, GOODS[id].pack)}<small>${rupees(prices[id])}</small></button></div>`).join('');
+  const top = cost === 0 ? '' : can > 0 ? `<button class="quiet" data-do="topup">Stock up for ${cups(Math.min(likely, can))} · ${rupees(topUpCost(g, can))}</button>` : '';
+  const lend = needsUdhaar(g) ? `<button class="quiet" data-do="borrow">Take ${cups(UDHAAR_CUPS)} on udhaar, pay from the takings</button>` : '';
+  return `<h2>Market · morning ${g.day}</h2>
+    <p class="soft">Enough to make <b>${cups(cupsReady(g))}</b> your way. About ${likely} may want one today.</p>
+    ${rows}${top}${lend}
+    <p class="soft">${basketCost(g) ? `Spent this morning: ${rupees(basketCost(g) - g.lent)}${g.lent ? `, and ${rupees(g.lent)} on udhaar` : ''}. ` : ''}${SOURS === 0.5 ? 'Half' : 'Some'} of any milk left over turns overnight. Patti and sugar keep.</p>
+    <button class="go" data-do="stall">Done</button>`;
+}
+
 export function panelHtml(v: View): string {
-  if (v.phase === 'before') {
-    const [name, about] = TODAY[v.weather];
-    return `<h2>Morning ${v.day} · ${name}</h2>
+  const g = v.g;
+  if (g.phase === 'before') {
+    if (v.market) return market(v);
+    const [name, about] = TODAY[weatherOf(g)], ready = cupsReady(g);
+    const slate = slateForSale(g) ? `<div class="shelf"><span>A price slate for the table<small>More people stop when they can see the price.</small></span><button class="pack" data-do="slate"${g.cash >= SLATE.rupees ? '' : ' disabled'}>Buy<small>${rupees(SLATE.rupees)}</small></button></div>` : '';
+    return `${away(g)}<h2>Morning ${g.day} · ${name}</h2>
       <p class="soft intro">${about}</p>
-      ${controls(v.settings)}
-      <button class="go" data-do="open">Open the stall</button>`;
+      ${controls(g)}
+      <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
+      ${slate}
+      <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>
+      ${g.day > 1 ? (v.erasing ? '<div class="row"><button class="quiet" data-do="keep">Keep my stall</button><button class="link danger" data-do="erase-yes">Erase it and start again</button></div>' : '<button class="link" data-do="erase">Start over</button>') : ''}`;
   }
-  const m = v.morning!;
-  if (v.phase === 'open') {
-    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time)}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div>`;
+  if (g.phase === 'open') {
+    const m = g.morning!;
+    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time)}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p>`;
     return v.changing
-      ? `${head}${controls(v.settings)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
+      ? `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
       : `${head}<button class="quiet" data-do="change">Cup and price</button>`;
   }
-  const t = m.tally, made = t.took + t.tips - t.cost;
+  const r = g.report!;
   const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
-  return `<h2>Morning ${v.day} is over</h2>
+  return `${away(g)}<h2>Morning ${r.day} is over · ${cups(r.sold)} sold</h2>
     <div class="result">
-      ${row('Cups sold', String(t.sold))}
-      ${row('Money taken', rupees(t.took))}
-      ${t.tips ? row('Tips', rupees(t.tips)) : ''}
-      ${row('Milk, patti, sugar and gas', `− ${rupees(t.cost)}`)}
-      ${row('You made', rupees(made), 'total')}
+      ${row('Cash box this morning', rupees(r.before))}
+      ${r.bought ? row('Bought for the shelf', `− ${rupees(r.bought)}`) : ''}
+      ${row('Taken for chai', `+ ${rupees(r.took)}`)}
+      ${r.tips ? row('Tips', `+ ${rupees(r.tips)}`) : ''}
+      ${row('Gas', `− ${rupees(r.gas)}`)}
+      ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
+      ${row('Cash box now', rupees(r.after), 'total')}
     </div>
-    <p>${advice(t)}</p>
-    <p class="soft">Your name: ${v.starsBefore.toFixed(2)} → ${m.stars.toFixed(2)} stars.</p>
-    <button class="go" data-do="next">Set up morning ${v.day + 1}</button>`;
+    <p><b>Tomorrow:</b> ${r.advice}</p>
+    <p class="soft">${r.soured ? `${amount('milk', r.soured)} of milk will have turned by morning. ` : ''}Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>
+    <button class="go" data-do="next">Set up morning ${g.day + 1}</button>`;
 }
 
 /** The numbers that move while the stall is open, changed in place so buttons under a thumb stay put. */
-export function updateLive(root: HTMLElement, m: Morning): void {
+export function updateLive(root: HTMLElement, g: Game): void {
+  const m: Morning = g.morning!;
   const set = (name: string, text: string) => { const el = root.querySelector<HTMLElement>(`[data-live="${name}"]`); if (el && el.textContent !== text) el.textContent = text; };
   set('clock', m.time >= MORNING.seconds ? 'Last cups' : clock(m.time));
-  set('sold', `${m.tally.sold} ${m.tally.sold === 1 ? 'cup' : 'cups'} · ${rupees(m.tally.took + m.tally.tips)}`);
+  set('sold', `${cups(m.tally.sold)} · ${rupees(m.tally.took + m.tally.tips)}`);
+  const left = Math.floor(Math.min(...GOOD_IDS.map((id, i) => m.shelf[id] / m.settings.recipe[i])));
+  set('shelf', m.soldOut ? `Sold out: the ${m.soldOut.good === 'patti' ? 'patti' : m.soldOut.good} ran out.` : `Left on the shelf: enough for ${cups(left)}.`);
   const bar = root.querySelector<HTMLElement>('[data-live="bar"]');
   if (bar) bar.style.width = `${Math.min(100, (m.time / MORNING.seconds) * 100)}%`;
 }

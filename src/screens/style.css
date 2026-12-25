@@ -68,3 +68,27 @@ button:disabled { opacity: .35; cursor: default; }
   #hud { grid-column: 1 / -1; }
   #panel { max-height: none; align-content: start; }
 }
+
+/* The shelf, the market and notes. */
+.shelf, .good { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card); padding: 3px 3px 3px 10px; font-weight: 600; }
+.shelf small, .good small { display: block; font-weight: 400; font-size: 13px; color: var(--soft); line-height: 1.2; }
+.good > span { flex: 1; }
+.good em { font-style: normal; font-size: 13px; margin-left: 6px; }
+.cheap { color: var(--gold); }
+.dear { color: #ff9aa8; }
+.good > button { min-width: 48px; min-height: 44px; background: var(--well); font-size: 24px; }
+button.pack { min-width: 92px; min-height: 40px; padding: 2px 8px; background: var(--well); font-weight: 700; font-size: 16px; line-height: 1.15; }
+button.pack small { display: block; color: var(--soft); }
+.note { display: grid; gap: 6px; background: var(--card); padding: 8px 10px; border-left: 4px solid var(--gold); }
+.note .quiet { background: var(--well); }
+.link { justify-self: center; min-height: 32px; padding: 0 12px; color: var(--soft); text-decoration: underline; font-size: 14px; }
+.danger { color: #ff9aa8; }
+.go:disabled { opacity: .5; }
+/* The main button stays in reach when a short screen has to scroll. */
+#panel .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -6px 0 var(--ground), 0 14px 0 var(--ground); }
+#panel .go:disabled { opacity: 1; background: #8d7a3a; }
+@media (max-height: 660px) and (max-width: 819px) {
+  .shelf small, .good small { font-size: 12px; }
+  .good > button, button.pack { min-height: 34px; }
+  .shelf { padding-block: 1px; }
+}

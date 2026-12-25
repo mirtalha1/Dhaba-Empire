@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MORNING, NAME, PRICE } from '../src/content/economy.ts';
-import { cupCost, tasteOf, worstPart } from '../src/rules/cup.ts';
-import { advance, openMorning, type Morning, type Settings } from '../src/rules/morning.ts';
+import { tasteOf, worstPart } from '../src/rules/cup.ts';
+import { advance, openMorning, spotOf, usualStall, type Morning, type Settings } from '../src/rules/morning.ts';
+import { KEEP_APART, apartBy, mayBeBeside } from '../src/rules/places.ts';
+import { costOfCup, packPrices, stepPrices } from '../src/rules/stock.ts';
 import { weatherFor } from '../src/rules/weather.ts';
 import { play } from '../tools/players.ts';
 
@@ -14,23 +16,23 @@ const run = (m: Morning) => {
 };
 
 test('the same morning gives the same day', () => {
-  const a = openMorning(5, NAME.start, good), b = openMorning(5, NAME.start, good);
+  const a = openMorning(5, usualStall(NAME.start), good), b = openMorning(5, usualStall(NAME.start), good);
   run(a);
   run(b);
   assert.deepEqual(a.tally, b.tally);
 });
 
 test('every rupee taken is a cup somebody was poured', () => {
-  const m = openMorning(9, NAME.start, good);
+  const m = openMorning(9, usualStall(NAME.start), good);
   const paid = run(m).filter((h) => h.type === 'paid');
   assert.equal(paid.length, m.tally.sold);
   assert.equal(paid.reduce((a, h) => a + (h.type === 'paid' ? h.rupees : 0), 0), m.tally.took);
   assert.equal(paid.reduce((a, h) => a + (h.type === 'paid' ? h.tip : 0), 0), m.tally.tips);
-  assert.equal(m.tally.cost, m.tally.sold * cupCost(good.recipe));
+  assert.equal(m.tally.cost, m.tally.sold * costOfCup(good.recipe, stepPrices(packPrices(1, 0))));
 });
 
 test('the morning lasts at least five minutes and then ends', () => {
-  const m = openMorning(3, NAME.start, good);
+  const m = openMorning(3, usualStall(NAME.start), good);
   advance(m, MORNING.seconds - 1);
   assert.equal(m.done, false);
   advance(m, 90);
@@ -39,7 +41,7 @@ test('the morning lasts at least five minutes and then ends', () => {
 });
 
 test('a new price and a new cup count from the next cup poured', () => {
-  const m = openMorning(4, NAME.start, good);
+  const m = openMorning(4, usualStall(NAME.start), good);
   advance(m, 60);
   m.settings.price = 55;
   m.settings.recipe = [2, 2, 2];
@@ -47,14 +49,16 @@ test('a new price and a new cup count from the next cup poured', () => {
   const paid = run(m).filter((h) => h.type === 'paid');
   assert.ok(paid.length > 0);
   assert.ok(paid.every((h) => h.type === 'paid' && h.rupees === 55));
-  assert.equal(m.tally.cost - before.cost, paid.length * cupCost([2, 2, 2]));
+  assert.equal(m.tally.cost - before.cost, paid.length * costOfCup([2, 2, 2], stepPrices(packPrices(1, 0))));
 });
 
+const present = (m: Morning) => m.customers.filter((c) => c.place && c.stage !== 'leaving' && c.stage !== 'gone');
+
 test('nobody shares a place', () => {
-  const m = openMorning(11, 5, good);
+  const m = openMorning(11, usualStall(5), good);
   while (!m.done) {
     advance(m, 0.1);
-    const held = m.customers.filter((c) => c.place && c.stage !== 'leaving').map((c) => `${c.place!.kind}${c.place!.index}`);
+    const held = present(m).map((c) => `${c.place!.kind}${c.place!.index}`);
     assert.equal(new Set(held).size, held.length);
   }
 });
@@ -76,28 +80,33 @@ test('the right cup earns more, and no price at either end wins', () => {
   assert.ok(at(55) > at(PRICE.max));
 });
 
-test('a woman waits apart and takes her chai away, and no man is given her end', () => {
-  const m = openMorning(21, 3, good);
-  let women = 0;
-  while (!m.done) {
-    advance(m, 0.1);
-    for (const c of m.customers) {
-      if (c.woman) {
-        women++;
-        assert.ok(!c.place || c.place.kind === 'apart');
-        assert.notEqual(c.stage, 'drinking');
-        assert.equal(c.side, 1);
-      } else assert.notEqual(c.place?.kind, 'apart');
+test('a woman and a man who do not know each other are never beside one another', () => {
+  let together = 0, drinking = 0, alone = 0, carried = { woman: 0, man: 0 };
+  for (let seed = 0; seed < 25; seed++) {
+    const m = openMorning(seed, usualStall(3), good);
+    while (!m.done) {
+      advance(m, 0.1);
+      const here = present(m);
+      for (const a of here) for (const b of here) {
+        if (a === b || apartBy(spotOf(a.place!), spotOf(b.place!)) >= KEEP_APART) continue;
+        assert.ok(mayBeBeside(a, b), `strangers side by side in morning ${seed}`);
+        if (a.woman !== b.woman) together++;
+      }
+      for (const c of m.customers) {
+        if (c.woman && c.stage === 'drinking') { drinking++; if (!m.customers.some((o) => o !== c && o.party === c.party)) alone++; }
+        if (c.takeaway && c.served) carried[c.woman ? 'woman' : 'man']++;
+      }
     }
   }
-  assert.ok(women > 0);
+  // women come on their own and drink at the stall, friends and family stand together, and either may carry chai away
+  assert.ok(drinking > 0 && alone > 0 && together > 0 && carried.woman > 0 && carried.man > 0);
 });
 
 test('no line is said again until several others have been', () => {
   let heard: string[] = [];
   const said: string[] = [];
   for (let day = 0; day < 4; day++) {
-    const m = openMorning(31 + day, 1, { recipe: [2, 2, 2], price: 70 }, heard);
+    const m = openMorning(31 + day, usualStall(1), { recipe: [2, 2, 2], price: 70 }, heard);
     while (!m.done) for (const h of advance(m, 0.1)) if (h.type === 'said') said.push(m.customers.find((c) => c.id === h.id)!.says!.text);
     heard = m.heard;
   }
@@ -121,7 +130,7 @@ test('weather is picked once per day, and it changes who comes', () => {
   assert.equal(weatherFor(1, 5), 'clear');
   assert.equal(weatherFor(2, 5), 'fog');
   assert.equal(weatherFor(9, 5), weatherFor(9, 5));
-  const many = (weather: 'clear' | 'fog' | 'rain') => openMorning(8, 1, good, [], weather).due.length;
+  const many = (weather: 'clear' | 'fog' | 'rain') => openMorning(8, usualStall(1, weather), good).due.length;
   assert.ok(many('fog') > many('clear'));
   assert.ok(many('rain') < many('clear'));
 });
