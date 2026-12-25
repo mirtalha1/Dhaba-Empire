@@ -37,3 +37,5 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Small faces turned into white blobs | At small sizes draw the few pixels that read (an eye is one dark pixel) | Enlarge a face in the far view and look |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3): ask Mir before making it public.
+| Someone who never gives up waiting kept a morning from ever ending once the shelf ran out | Anyone who waits without limit is sent on their way when nothing can be poured | tests/, and many pretend mornings (tools/players.ts) |
+| A scene happens where it could not (a class sitting out in the rain) | Each thing shown outdoors has its weather | By hand against each weather |

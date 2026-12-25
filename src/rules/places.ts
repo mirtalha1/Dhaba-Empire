@@ -14,10 +14,10 @@ export const ENDS: Record<'left' | 'right', Spot> = { left: { x: -9, y: -4 }, ri
 /** A woman and a man who are strangers keep at least this far apart: wide enough that they never look like company. */
 export const KEEP_APART = 40;
 
-export interface Person { woman: boolean; party: number }
+export interface Person { woman: boolean; party: number; friend?: boolean }
 
-/** People who came together know each other: friends, family. */
-export const knows = (a: Person, b: Person): boolean => a.party === b.party;
+/** People who came together know each other, and so do the townsfolk you have come to know by name. */
+export const knows = (a: Person, b: Person): boolean => a.party === b.party || (!!a.friend && !!b.friend);
 
 /** A woman and a man who do not know each other are never put beside one another. */
 export const mayBeBeside = (a: Person, b: Person): boolean => a.woman === b.woman || knows(a, b);

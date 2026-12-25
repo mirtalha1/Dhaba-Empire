@@ -1,6 +1,7 @@
 // Keeping the game. A copy in this browser, and, where the page offers it, a private copy that follows the player
 // to their other phone or computer. An older copy is never written over a newer one.
 import { VERSION, type Game } from './rules/game.ts';
+import { blankMemories } from './rules/people.ts';
 
 export const KEY = 'chai-dhaba-2';
 
@@ -11,7 +12,11 @@ export function parse(text: string | null): Game | 'newer' | null {
     const g = JSON.parse(text) as Game;
     if (!g || typeof g !== 'object' || typeof g.v !== 'number') return null;
     if (g.v > VERSION) return 'newer';
-    return typeof g.cash === 'number' && typeof g.day === 'number' && g.shelf && g.settings ? g : null;
+    if (!(typeof g.cash === 'number' && typeof g.day === 'number' && g.shelf && g.settings)) return null;
+    // a stall saved before the people with names keeps everything, and meets them from here
+    g.people ??= blankMemories();
+    g.v = VERSION;
+    return g;
   } catch {
     return null;
   }

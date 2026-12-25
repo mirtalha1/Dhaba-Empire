@@ -134,6 +134,38 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('#closer');
   await page.waitForTimeout(2500);
   await shot('9-slate');
+  // the two with names: a question, its answer, and a page with a cup of their own
+  await page.evaluate(() => {
+    const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
+    g.saves += 5;
+    g.phase = 'before'; g.day = 9; g.cash = 2000; g.morning = null; g.report = null; g.away = null;
+    Object.assign(g.people.master, { met: 2, cups: 4, right: 3, scene: 3, sceneDay: 8, pending: true });
+    Object.assign(g.people.amma, { met: 4, cups: 1, right: 0, scene: 1, sceneDay: 5, last: { day: 8, off: 2, line: 'Rang halka hai, puttar.' } });
+    dispatchEvent(new StorageEvent('storage', { key: 'chai-dhaba-2', newValue: JSON.stringify(g) }));
+  });
+  await page.waitForTimeout(1500);
+  await shot('10-question');
+  await fits('question');
+  await page.click('[data-do="ans.master.yes"]');
+  await page.waitForTimeout(700);
+  await shot('10b-answered');
+  await page.click('[data-do="heard"]');
+  await page.waitForTimeout(700);
+  await page.click('[data-do="page.amma"]');
+  await page.waitForTimeout(700);
+  await shot('11-page');
+  await fits('page');
+  await page.click('[data-pcup="0.5"]');
+  await page.click('[data-pcup="1.2"]');
+  await page.waitForTimeout(300);
+  await shot('11b-own-cup');
+  await fits('own cup');
+  await page.click('[data-do="closepage"]');
+  await page.waitForTimeout(700);
+  const two = await page.evaluate(() => window.chaiCheck.state().game);
+  if (two.cash !== 1400 || two.people.master.answers.slates !== 'yes' || String(two.people.amma.cup) !== '5,2,3' || two.settings.recipe.join() === '5,2,3') problems.push(`${name}: the two with names went wrong: Rs ${two.cash} ${JSON.stringify(two.people)}`);
+  await shot('12-people');
+  await fits('people');
   // starting over asks twice
   await page.click('[data-do="erase"]');
   await page.waitForTimeout(600);

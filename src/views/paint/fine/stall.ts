@@ -115,6 +115,17 @@ const KETTLE = 5, TIN = 5, JAR = 3.5;
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
 
 /** A black slate, 10 by 8, with the price of a cup chalked on it. */
+/** A steel milk can standing on the ground. */
+export function paintFineMilkCan(d: number): HTMLCanvasElement {
+  const out = sheet(7 * d, 9 * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    p.poly([[1, 2.4], [6, 2.4], [5.8, 8.4], [1.2, 8.4]], '#b9c6cc');
+    p.rect(0.8, 1.8, 5.4, 1, '#8697a2').line([[2.2, 3.6], [2.3, 7.6]], 0.8, '#eef4f6').line([[1.2, 6], [5.8, 6]], 0.35, '#8697a2');
+    p.line([[1.8, 2], [3.5, 0.8], [5.2, 2]], 0.5, '#5d6b74');
+  });
+  return out;
+}
+
 export function paintFineSlate(d: number, price: number): HTMLCanvasElement {
   const out = sheet(10 * d, 8 * d);
   const c = out.getContext('2d')!;

@@ -1,5 +1,7 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { GOODS, MORNING, PRICE, SLATE, SOURS, UDHAAR_CUPS } from '../content/economy.ts';
+import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, slateForSale, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -11,6 +13,10 @@ export interface View {
   market: boolean;
   changing: boolean;
   erasing: boolean;
+  /** Whose page is open. */
+  person: Who | null;
+  /** What came of the answer just given. */
+  said: { who: Who; text: string } | null;
   /** Still asking whether there is a saved stall to carry on with. */
   looking: boolean;
 }
@@ -25,9 +31,47 @@ const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
 const cups = (n: number): string => `${n} ${n === 1 ? 'cup' : 'cups'}`;
 
 /** How much of one thing goes in the cup: five bars, filled up to the amount. Tap a bar to set it, as in the first game. */
-function bars(i: number, label: string, level: number): string {
-  const five = [1, 2, 3, 4, 5].map((v) => `<button data-cup="${i}.${v}" class="${v <= level ? 'on' : ''}" aria-label="${label} ${v} of 5" aria-pressed="${v === level}"></button>`).join('');
+function bars(i: number, label: string, level: number, as = 'cup'): string {
+  const five = [1, 2, 3, 4, 5].map((v) => `<button data-${as}="${i}.${v}" class="${v <= level ? 'on' : ''}" aria-label="${label} ${v} of 5" aria-pressed="${v === level}"></button>`).join('');
   return `<div class="rec"><span>${label}</span><div class="pips" role="group" aria-label="${label}">${five}</div></div>`;
+}
+
+/** Their face, painted into the canvas by the page once it is up. */
+const face = (who: Who): string => `<canvas data-face="${who}" aria-hidden="true"></canvas>`;
+
+/** What came of an answer, and the parts of a story still waiting: to be read, or answered. */
+function cards(v: View): string {
+  const g = v.g;
+  const after = v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
+  return after + WHO.map((who) => {
+    const card = cardOf(who, g.people[who]);
+    if (!card) return '';
+    const buttons = card.ask
+      ? `<div class="answers"><button class="quiet" data-do="ans.${who}.yes"${g.cash >= card.ask.cost ? '' : ' disabled'}>${card.ask.yes} · ${rupees(card.ask.cost)}</button><button class="quiet" data-do="ans.${who}.no">${card.ask.no}</button></div>${g.cash >= card.ask.cost ? '' : '<p class="soft">Not enough in the box yet. This can wait.</p>'}`
+      : `<button class="quiet" data-do="ans.${who}.ok">Go on</button>`;
+    return `<div class="note story">${face(who)}<h3>${card.title}</h3><p>${card.text}</p>${card.quote ? `<p class="quote">${card.quote}</p>` : ''}${buttons}</div>`;
+  }).join('');
+}
+
+/** A button for each one who has been met, leading to their page. */
+function known(g: Game): string {
+  const rows = WHO.filter((who) => g.people[who].met).map((who) => `<button class="person" data-do="page.${who}">${face(who)}<span><b>${PEOPLE[who].name}</b><small>${g.people[who].cup ? `${PEOPLE[who].woman ? 'Her' : 'His'} own cup` : 'Gets your usual cup'}</small></span></button>`).join('');
+  return rows ? `<div class="people">${rows}</div>` : '';
+}
+
+/** Everything that is known of one person, and the cup that is made for them. */
+function page(g: Game, who: Who): string {
+  const p = PEOPLE[who], m = g.people[who], cup = m.cup ?? g.settings.recipe;
+  const other = WHO.find((o) => o !== who && g.people[o].met);
+  const his = p.woman ? 'her' : 'his';
+  return `<div class="who">${face(who)}<div><h2>${p.name}</h2><p class="soft">${p.job}. ${p.routine}</p></div></div>
+    <p><b>${feeling(m, p.woman)}</b></p>
+    <ul class="memory">${remembered(m, p.woman).map((line) => `<li>${line}</li>`).join('')}${other ? `<li>${p.other}</li>` : ''}</ul>
+    ${m.last?.line ? `<p class="quote">Last time: “${m.last.line}”</p>` : ''}
+    <p class="soft">${m.cup ? `The cup you make for ${p.woman ? 'her' : 'him'}:` : `${p.woman ? 'She' : 'He'} gets the same cup as everyone. Change a bar to make ${his} own:`}</p>
+    <div class="steps">${GOOD_IDS.map((id, i) => bars(i, GOODS[id].name, cup[i], 'pcup')).join('')}</div>
+    ${m.cup ? '<button class="quiet" data-do="same">Same as everyone’s</button>' : ''}
+    <button class="go" data-do="closepage">Done</button>`;
 }
 
 function priceRow(price: number): string {
@@ -60,9 +104,16 @@ function tag(good: Good, price: number): string {
   return price < usual ? '<em class="cheap">cheap today</em>' : price > usual ? '<em class="dear">dear today</em>' : '';
 }
 
+/** What Master Akram has read out of the market page. */
+function next(g: Game, good: Good): string {
+  if (!marketPage(g.people).includes(good)) return '';
+  const now = pricesOf(g)[good], then = pricesOf(g, g.day + 1)[good];
+  return `<em class="soft">${then > now ? '↑ dearer tomorrow' : then < now ? '↓ cheaper tomorrow' : 'same tomorrow'}</em>`;
+}
+
 function market(v: View): string {
   const g = v.g, prices = pricesOf(g), likely = likelyCups(g), cost = topUpCost(g, likely), can = affordable(g, likely);
-  const rows = GOOD_IDS.map((id) => `<div class="good"><span><b>${GOODS[id].name}</b>${tag(id, prices[id])}<small>${amount(id, g.shelf[id])} on the shelf</small></span>
+  const rows = GOOD_IDS.map((id) => `<div class="good"><span><b>${GOODS[id].name}</b>${id === 'milk' && milkFactor(g.people) < 1 ? '<em class="cheap">Amma’s price</em>' : tag(id, prices[id])}${next(g, id)}<small>${amount(id, g.shelf[id])} on the shelf</small></span>
       <button data-buy="${id}.-1" aria-label="Put back ${amount(id, GOODS[id].pack)} of ${id}"${g.basket[id] ? '' : ' disabled'}>−</button>
       <button class="pack" data-buy="${id}.1" aria-label="Buy ${amount(id, GOODS[id].pack)} of ${id}"${g.cash >= prices[id] ? '' : ' disabled'}>+ ${amount(id, GOODS[id].pack)}<small>${rupees(prices[id])}</small></button></div>`).join('');
   const top = cost === 0 ? '' : can > 0 ? `<button class="quiet" data-do="topup">Stock up for ${cups(Math.min(likely, can))} · ${rupees(topUpCost(g, can))}</button>` : '';
@@ -78,10 +129,12 @@ export function panelHtml(v: View): string {
   const g = v.g;
   if (g.phase === 'before') {
     if (v.market) return market(v);
+    if (v.person) return page(g, v.person);
     const [name, about] = TODAY[weatherOf(g)], ready = cupsReady(g);
     const slate = slateForSale(g) ? `<div class="shelf"><span>A price slate for the table<small>More people stop when they can see the price.</small></span><button class="pack" data-do="slate"${g.cash >= SLATE.rupees ? '' : ' disabled'}>Buy<small>${rupees(SLATE.rupees)}</small></button></div>` : '';
-    return `${away(g)}<h2>Morning ${g.day} · ${name}</h2>
+    return `${away(g)}${cards(v)}<h2>Morning ${g.day} · ${name}</h2>
       <p class="soft intro">${about}</p>
+      ${known(g)}
       ${controls(g)}
       <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
       ${slate}
@@ -107,6 +160,8 @@ export function panelHtml(v: View): string {
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
+    ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
+    ${cards(v)}
     <p><b>Tomorrow:</b> ${r.advice}</p>
     <p class="soft">${r.soured ? `${amount('milk', r.soured)} of milk will have turned by morning. ` : ''}Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>
     <button class="go" data-do="next">Set up morning ${g.day + 1}</button>`;

@@ -92,3 +92,21 @@ button.pack small { display: block; color: var(--soft); }
   .good > button, button.pack { min-height: 34px; }
   .shelf { padding-block: 1px; }
 }
+
+/* The people with names: their rows, their pages and the parts of their stories. */
+canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; background: var(--well); flex: none; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.person { display: flex; align-items: center; gap: 8px; background: var(--card); padding: 4px; text-align: left; min-width: 0; }
+.person canvas { width: 44px; height: 44px; }
+.person span { font-weight: 600; font-size: 14px; line-height: 1.2; min-width: 0; }
+.person small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); }
+.who { display: flex; gap: 10px; align-items: center; }
+.memory { margin: 0; padding-left: 18px; }
+.quote { font-style: italic; color: var(--gold); }
+.story canvas { float: left; margin: 0 10px 4px 0; }
+.story { display: block; }
+.story > * + * { margin-top: 6px; }
+.story h3 { font: 400 22px/1.1 "Jersey 15", system-ui, sans-serif; margin: 0 0 4px; }
+.story .quiet { width: 100%; clear: both; }
+.answers { display: grid; gap: 6px; clear: both; }
+.bub b { display: block; font-size: 11px; color: #7a5a8a; }

@@ -16,6 +16,10 @@ export interface Look {
   shal?: string;
   apron?: string;
   specs?: boolean;
+  /** A folded newspaper under the far arm. */
+  paper?: boolean;
+  /** A milk can carried in the far hand. */
+  can?: boolean;
 }
 
 /** 'carry' is walking with a glass in hand. 'pawa' is the chai maker with the full measure raised, 'pour' and 'pour2' tipping it. */

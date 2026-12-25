@@ -8,11 +8,15 @@ import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts'
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, lookFor, type Look, type Pose } from './paint/people.ts';
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
-import { paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
-import { paintFineCup, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
+import { CHILD, paintFineChild, paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
+import { PEOPLE } from '../content/characters.ts';
+import { paintFineCup, paintFineMilkCan, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
+
+/** The children at their lesson: where each sits from the left edge and the line, their shirt, skin, and whether a girl. */
+const CLASS = [[10, 0, '#7fa6c9', '#c98a5b', false], [19, 3, '#d9738d', '#dda873', true], [28, -1, '#e2a23b', '#a96c42', false], [15, 8, '#5d8a62', '#c98a5b', false], [27, 9, '#e9e2cf', '#dda873', true]] as const;
 
 /** Where the street is being looked at from: the road, the stall up close, or the milestone up close. */
 export type Focus = 'road' | 'stall' | 'stone';
@@ -81,6 +85,9 @@ export class Street extends Phaser.Scene {
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
   private focus: Focus = 'road';
+  private lesson = false;
+  private lessonMilk = false;
+  private pupils: Phaser.GameObjects.Image[] = [];
   /** The top left of what is on screen, and how many screen pixels one unit of the street takes. */
   private view = { x: 0, y: 0, unit: 1 };
   private screen = { px: 1, dpr: 1 };
@@ -113,6 +120,29 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.rebuild();
   }
 
+  /** Whether Master Akram's children are at their letters under the left-hand tree, with Amma Sakina's milk beside them. */
+  setLesson(on: boolean, milk: boolean): void {
+    if (on === this.lesson && milk === this.lessonMilk) return;
+    this.lesson = on;
+    this.lessonMilk = milk;
+    if (this.ready) this.seatClass();
+  }
+
+  private seatClass(): void {
+    for (const o of this.pupils) o.destroy();
+    this.pupils = [];
+    if (!this.lesson) return;
+    const d = this.fine, y = this.place.yard + 2;
+    CLASS.forEach(([x, dy, top, skin, girl], i) => {
+      const key = this.texture(`child-${i}-${d}`, () => paintFineChild(top, skin, girl, i === 1, d));
+      this.pupils.push(this.add.image(x, y + dy, key).setOrigin(CHILD.footX / CHILD.w, CHILD.footY / CHILD.h).setScale(1 / d).setDepth(y + dy));
+    });
+    if (this.lessonMilk) {
+      const key = this.texture(`lessoncan-${d}`, () => paintFineMilkCan(d));
+      this.pupils.push(this.add.image(4, y + 3, key).setOrigin(0.5, 1).setScale(1 / d).setDepth(y + 3));
+    }
+  }
+
   setSlate(price: number | null): void {
     if (price === this.slate) return;
     this.slate = price;
@@ -133,6 +163,7 @@ export class Street extends Phaser.Scene {
     this.aim();
     this.paintScene();
     this.hangSlate();
+    this.seatClass();
   }
 
   /** Whether a tap, in screen pixels from the corner of the picture, landed on the stall or on those crowding it. */
@@ -294,6 +325,7 @@ export class Street extends Phaser.Scene {
     this.slateSign?.destroy();
     this.slateSign = null;
     this.hangSlate();
+    this.seatClass();
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
@@ -603,7 +635,7 @@ export class Street extends Phaser.Scene {
       let a = this.actors.get(c.id);
       if (!a) {
         const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? l.ends[endFor(spotOf(c.place!))] : spotFor(l, c.place!);
-        a = this.actor(`c${c.look}${c.woman ? 'w' : 'm'}`, lookFor(c.look, c.woman), at);
+        a = c.who ? this.actor(c.who, PEOPLE[c.who].look, at) : this.actor(`c${c.look}${c.woman ? 'w' : 'm'}`, lookFor(c.look, c.woman), at);
         a.glass = c.stage === 'drinking';
         a.was = c.stage;
         this.actors.set(c.id, a);

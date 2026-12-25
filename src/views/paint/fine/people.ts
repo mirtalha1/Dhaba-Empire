@@ -72,6 +72,15 @@ function head(p: Pen, k: Look): void {
     }
     p.line([[x - w - 0.15, -26.35], [x + 0.1, -26.8], [x + w, -26.45]], k.f ? 0.35 : 0.65, k.grey ? '#b9b0ae' : hair);
   }
+  if (k.specs) {
+    const rim = '#3a3040';
+    if (small) p.line([[-0.2, -25.5], [4.4, -25.5]], 0.3, rim);
+    else {
+      for (const [x, w] of [[1.05, 1.25], [3.6, 0.95]] as const) p.line([[x - w, -25.4], [x + w, -25.4], [x + w, -23.8], [x - w, -23.8], [x - w, -25.4]], 0.22, rim);
+      p.line([[2.3, -25], [2.65, -25]], 0.22, rim);
+      p.line([[-0.2, -25], [-1.7, -24.8]], 0.22, rim);
+    }
+  }
   // nose
   p.line([[2.7, -25], [3.5, -22.9]], 0.35, dark);
   p.oval(3.55, -22.75, 0.75, 0.55, skin);
@@ -139,7 +148,18 @@ function figure(p: Pen, k: Look, pose: Pose): void {
   const sleeve = k.shawl || top;
   const hem = k.f ? -6 : -7.5;
   // the arm on the far side
-  if (!k.f) arm(p, [[-4, -18], [-6, -13.6], [-5.8 + (step === 1 ? 1.4 : step === 3 ? -1 : 0), -9.6]], shade(sleeve, 0.22), shade(k.skin, 0.2));
+  if (k.can) {
+    // out from the body, so the can it carries is clear of it
+    arm(p, [[-4, -18], [-7.6, -14.4], [-8.6, -10.8]], shade(sleeve, 0.22), shade(k.skin, 0.2));
+    p.line([[-10.6, -9.6], [-8.6, -11.2], [-6.8, -9.6]], 0.5, '#5d6b74');
+    p.poly([[-11.2, -9.4], [-6.2, -9.4], [-6.4, -2.8], [-11, -2.8]], '#b9c6cc');
+    p.rect(-11.4, -9.8, 5.4, 1, '#8697a2').line([[-10, -8.4], [-9.9, -3.6]], 0.8, '#eef4f6').line([[-11, -5], [-6.4, -5]], 0.35, '#8697a2');
+  } else if (!k.f) arm(p, [[-4, -18], [-6, -13.6], [-5.8 + (step === 1 ? 1.4 : step === 3 ? -1 : 0), -9.6]], shade(sleeve, 0.22), shade(k.skin, 0.2));
+  if (k.paper) {
+    p.poly([[-9.6, -17], [-4.6, -18], [-3.6, -11.4], [-8.4, -10.4]], '#f4efe2');
+    for (const y of [-15.8, -14.4, -13, -11.8]) p.line([[-8.6, y + 0.5], [-5.2, y - 0.2]], 0.3, '#8a8494');
+    p.line([[-8.8, -16.4], [-5.4, -17.1]], 0.7, '#4a4458');
+  }
   legs(p, k, step);
   // the kameez, falling from the shoulders
   p.poly([[-3, -20], [3.4, -20], [5.2, -18.4], [5, -12.5], [5.9, hem], [2, hem + 0.5], [-2, hem + 0.2], [-5.6, hem], [-4.8, -12.5], [-5.2, -18.4]], top);
@@ -251,5 +271,27 @@ export function paintFineFlask(d: number): HTMLCanvasElement {
     p.rect(1, 6, 5, 0.9, C.gold);
     p.line([[1.4, 3], [3.5, 0.6], [5.6, 3]], 0.35, C.steel);
   });
+  return out;
+}
+
+/** A child sitting on the ground with a slate on their knees, facing right. The box is 14 by 16, feet at (7, 14). */
+export const CHILD = { w: 14, h: 16, footX: 7, footY: 14 } as const;
+export function paintFineChild(top: string, skin: string, girl: boolean, up: boolean, d: number): HTMLCanvasElement {
+  const out = sheet(CHILD.w * d, CHILD.h * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    // crossed legs, then the shirt
+    p.oval(0.4, -1.4, 4.6, 1.6, mix(top, INK, 0.3));
+    p.poly([[-2.4, -7.2], [2, -7.2], [3, -1.6], [-3.4, -1.6]], top);
+    p.oval(0, -9.2, 2.7, 2.7, skin);
+    p.poly([[-2.8, -9.2], [-2.6, -11.4], [0, -12.4], [2.4, -11.4], [2.8, -10], [0.4, -10.8], [-1.6, -9.8], [-2.2, -7.6]], '#2b1b23');
+    // a plait down the back, tied with a red ribbon
+    if (girl) p.line([[-2.2, -8.4], [-3.4, -4.6]], 1.2, '#2b1b23').rect(-4.2, -4.6, 1.6, 1.2, '#d1384a');
+    p.rect(0.6, -9.4, 0.7, 0.8, '#2a1a1c').rect(2, -9.4, 0.5, 0.8, '#2a1a1c');
+    // the slate, and a hand that writes or holds it up
+    const y = up ? -7 : -4.6;
+    p.rect(1.4, y, 5, 3.6, '#2e3238').rect(1.4, y, 5, 0.5, '#b98a50').rect(2.4, y + 1.2, 2.6, 0.45, '#f4efe2').rect(2.4, y + 2.3, 1.6, 0.45, '#f4efe2');
+    p.line([[-1, -5.6], [1.6, y + 2.6]], 0.9, mix(top, '#ffffff', 0.15));
+    p.oval(1.7, y + 2.7, 0.8, 0.8, skin);
+  }, CHILD.footX, CHILD.footY);
   return out;
 }

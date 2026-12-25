@@ -1,8 +1,10 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
+import { PEOPLE, type Who } from '../content/characters.ts';
 import { GAS, MOOD, MORNING, ROAD_LIKES, SLATE, WEATHER_PEOPLE } from '../content/economy.ts';
 import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
+import type { Guest, GuestCup } from './people.ts';
 import { makeRng, roll } from './rng.ts';
 import { GOOD_IDS, cupsFrom, shortest, stepPrices, packPrices, useCup, type Good, type Stock } from './stock.ts';
 import type { Weather } from './weather.ts';
@@ -35,6 +37,9 @@ export interface Customer {
   says: { text: string; until: number } | null;
   /** What they will have to say once they have tasted it: the lines to choose from. */
   verdict?: readonly string[] | null;
+  /** Set on the people with names. */
+  who?: Who;
+  friend?: boolean;
 }
 
 export interface Settings {
@@ -56,6 +61,8 @@ export interface Tally {
   /** What buyers complained of: [too little, too much] for milk, patti and sugar. */
   grumbles: number[][];
   happiness: number;
+  /** How the cups of the people with names went. */
+  guests?: GuestCup[];
 }
 
 export interface Morning {
@@ -80,6 +87,8 @@ export interface Morning {
   pouringId: number | null;
   /** The state of the dice, a plain number so that a morning can be saved half way. */
   dice: number;
+  /** The people with names who are coming this morning. */
+  guests?: Guest[];
 }
 
 export interface Arrival {
@@ -90,6 +99,7 @@ export interface Arrival {
   takeaway: boolean;
   side: -1 | 1;
   mind: number;
+  who?: Who;
 }
 
 export type Happening =
@@ -145,9 +155,11 @@ export interface Stall {
 export const fullShelf = (): Stock => ({ milk: 1e6, patti: 1e6, sugar: 1e6 });
 export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => ({ stars, weather, shelf: fullShelf(), step: stepPrices(packPrices(1, 0)), slate: false });
 
-export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = []): Morning {
+export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
   const due = arrivals(random, stall.stars, stall.weather, stall.slate ? SLATE.more : 1);
+  guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
+  due.sort((a, b) => a.at - b.at);
   return {
     seed,
     time: 0,
@@ -156,8 +168,9 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     done: false,
     settings: structuredClone(settings),
     customers: [],
-    tally: { sold: 0, took: 0, tips: 0, cost: 0, tooDear: 0, poorCup: 0, gaveUp: 0, missed: 0, grumbles: [[0, 0], [0, 0], [0, 0]], happiness: 0 },
+    tally: { sold: 0, took: 0, tips: 0, cost: 0, tooDear: 0, poorCup: 0, gaveUp: 0, missed: 0, grumbles: [[0, 0], [0, 0], [0, 0]], happiness: 0, guests: [] },
     due,
+    guests: structuredClone([...guests]),
     shelf: { ...stall.shelf },
     step: { ...stall.step },
     soldOut: null,
@@ -196,12 +209,16 @@ function move(c: Customer, stage: Stage): void {
   c.t = 0;
 }
 
+const guestOf = (m: Morning, c: Customer): Guest | undefined => m.guests?.find((g) => g.who === c.who);
+
 /** Says one of these lines: one not said yet if there is one, else the one said longest ago. */
 function say(m: Morning, c: Customer, lines: readonly string[], out: Happening[]): void {
   const fresh = lines.filter((line) => !m.heard.includes(line));
   const line = fresh.length ? pick(m, fresh) : [...lines].sort((a, b) => m.heard.indexOf(a) - m.heard.indexOf(b))[0];
   m.heard = [...m.heard.filter((l) => l !== line), line];
-  const text = line.replace(/\{p\}/g, String(m.settings.price)).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, man, woman) => (c.woman ? woman : man));
+  // Master Akram calls nobody beta until a cup has been just right
+  const spoken = c.who === 'master' && !guestOf(m, c)?.close ? line.replace(/, beta/g, '') : line;
+  const text = spoken.replace(/\{p\}/g, String(m.settings.price)).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, man, woman) => (c.woman ? woman : man));
   c.says = { text, until: m.time + 3.5 };
   out.push({ type: 'said', id: c.id });
 }
@@ -215,23 +232,35 @@ const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.wea
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
-  const { recipe, price } = m.settings;
+  const { price } = m.settings;
+  // the one with a name gets the cup set on their page, when the shelf can still make it
+  const own = c.who ? guestOf(m, c)?.cup : null;
+  const recipe = own && cupsFrom(m.shelf, own) >= 1 ? own : m.settings.recipe;
   const fair = fairPrice(recipe, m.stars);
   const wrong = worstPart(recipe);
   const off = wrong ? Math.abs(recipe[wrong.part] - ROAD_LIKES[wrong.part]) : 0;
-  const tip = !wrong && throwDie(m) < MOOD.tipChance ? MOOD.tip : 0;
+  const theirs = c.who ? PEOPLE[c.who].cup : null;
+  /** How many bars the cup is from what they like, and the part that is furthest out. */
+  const away = theirs ? theirs.reduce((a, v, i) => a + Math.abs(recipe[i] - v), 0) : 0;
+  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < MOOD.tipChance) ? MOOD.tip : 0;
   m.tally.tips += tip;
   m.tally.sold++;
   m.tally.took += price;
   m.tally.cost += Math.round(GOOD_IDS.reduce((a, g, i) => a + recipe[i] * m.step[g], 0) + GAS);
   useCup(m.shelf, recipe);
   // a cup near what they like, at a price that feels fair, is what builds a name
-  const taste = tasteOf(recipe);
+  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : tasteOf(recipe);
   const waited = Math.max(0, 1 - c.queued / (MORNING.patience * 1.5));
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
-  if (c.takeaway) {
+  if (c.who && theirs) {
+    const page = PEOPLE[c.who];
+    let part = 0;
+    theirs.forEach((v, i) => { if (Math.abs(recipe[i] - v) > Math.abs(recipe[part] - theirs[part])) part = i; });
+    c.verdict = away === 0 ? page.right : page.wrong[part][recipe[part] < theirs[part] ? 0 : 1];
+    (m.tally.guests ??= []).push({ who: c.who, off: away, line: '' });
+  } else if (c.takeaway) {
     // not tasted yet, so nothing to say about the cup
     if (throwDie(m) < MOOD.praise) say(m, c, talk(m, PARCEL_LINES), out);
   } else if (wrong && throwDie(m) < MOOD.grumble + off * MOOD.grumblePerStep) {
@@ -260,7 +289,9 @@ function stepOne(m: Morning, out: Happening[]): void {
     const a = m.due.shift()!;
     // those with a woman among them all come by the side she waits on, so they arrive together
     const side = m.customers.find((o) => o.party === a.party)?.side ?? (a.woman || m.due.some((d) => d.party === a.party && d.woman) ? 1 : a.side);
-    m.customers.push({ id: m.nextId++, party: a.party, member: a.member, woman: a.woman, takeaway: a.takeaway, mind: a.mind, side, look: Math.floor(throwDie(m) * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null });
+    const c: Customer = { id: m.nextId++, party: a.party, member: a.member, woman: a.woman, takeaway: a.takeaway, mind: a.mind, side, look: Math.floor(throwDie(m) * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null };
+    if (a.who) { c.who = a.who; c.friend = !!guestOf(m, c)?.friend; }
+    m.customers.push(c);
   }
   for (const c of m.customers) {
     c.t += STEP;
@@ -268,7 +299,15 @@ function stepOne(m: Morning, out: Happening[]): void {
     if (c.stage === 'coming' && c.t >= MORNING.walkIn) move(c, 'thinking');
     else if (c.stage === 'thinking' && c.t >= MORNING.think) {
       const { recipe, price } = m.settings;
-      if (c.mind >= willing(price, fairPrice(recipe, m.stars))) {
+      // those with a name never tire of waiting, so one who was still on the way when the shelf ran out is told here
+      if (c.who && m.soldOut) {
+        m.tally.missed++;
+        say(m, c, SOLD_OUT_LINES, out);
+        leave(c);
+        continue;
+      }
+      // those with a name come for their cup, whatever it costs today
+      if (!c.who && c.mind >= willing(price, fairPrice(recipe, m.stars))) {
         // with the same throw: would a good cup at this price have done it? Then it was the cup, not the price
         if (c.mind < willing(price, fairPrice([...ROAD_LIKES], m.stars))) {
           m.tally.poorCup++;
@@ -281,6 +320,8 @@ function stepOne(m: Morning, out: Happening[]): void {
         continue;
       }
       const spot = freePlace(m, c, 'wait');
+      // and wait for room rather than walk on
+      if (!spot && c.who) continue;
       if (!spot) {
         m.tally.gaveUp++;
         if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
@@ -289,9 +330,11 @@ function stepOne(m: Morning, out: Happening[]): void {
       }
       c.place = spot;
       move(c, 'waiting');
+      // a greeting from someone you know
+      if (c.who && c.friend) say(m, c, PEOPLE[c.who].hello, out);
     } else if (c.stage === 'waiting') {
       c.queued += STEP;
-      if (c.queued > MORNING.patience) {
+      if (c.queued > MORNING.patience && !c.who) {
         m.tally.gaveUp++;
         if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
         leave(c);
@@ -302,7 +345,12 @@ function stepOne(m: Morning, out: Happening[]): void {
       move(c, c.takeaway ? 'leaving' : 'drinking');
     } else if (c.stage === 'drinking') {
       // nothing is said about a cup until it has been tasted
-      if (c.verdict && c.t >= MORNING.sips[0] + MORNING.sip) { say(m, c, c.verdict, out); c.verdict = null; }
+      if (c.verdict && c.t >= MORNING.sips[0] + MORNING.sip) {
+        say(m, c, c.verdict, out);
+        c.verdict = null;
+        const cup = m.tally.guests?.find((g) => g.who === c.who);
+        if (cup && c.says) cup.line = c.says.text;
+      }
       if (c.t >= MORNING.drink) leave(c);
     }
     else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');

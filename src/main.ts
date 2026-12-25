@@ -2,7 +2,12 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { borrow, buy, buySlate, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game } from './rules/game.ts';
+import { borrow, buy, buySlate, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup } from './rules/game.ts';
+import { PEOPLE, type Who } from './content/characters.ts';
+import { cardOf, lessonOn } from './rules/people.ts';
+import type { Recipe } from './rules/cup.ts';
+import { paintFinePerson } from './views/paint/fine/people.ts';
+import { SPRITE } from './views/paint/people.ts';
 import type { Happening } from './rules/morning.ts';
 import type { Good } from './rules/stock.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
@@ -20,6 +25,8 @@ let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
 let market = false, changing = false, erasing = false;
+let person: Who | null = null;
+let said: View['said'] = null;
 /** With nothing kept in this browser, the other copy is waited for before a new stall is begun. */
 let looking = !saved;
 let changedAt = 0;
@@ -59,7 +66,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, changing, erasing, looking });
+const view = (): View => ({ g, market, changing, erasing, looking, person, said });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -77,11 +84,19 @@ function show(): void {
   street.morning = g.morning;
   street.setWeather(weatherOf(g));
   street.setSlate(g.slate ? g.settings.price : null);
+  // nobody holds a class out in the rain
+  street.setLesson(lessonOn(g.people) && weatherOf(g) !== 'rain', g.people.amma.met > 0);
 }
 
 function render(): void {
   app.dataset.phase = g.phase;
   panel.innerHTML = panelHtml(view());
+  // the faces are cut from the same pictures the street uses
+  panel.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
+    const d = 4, whole = paintFinePerson(PEOPLE[el.dataset.face as Who].look, 'stand', d);
+    el.width = el.height = 18 * d;
+    el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
+  });
   if (g.morning && g.phase === 'open') updateLive(panel, g);
   show();
   hud();
@@ -96,6 +111,8 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 function adopt(other: Game): void {
   g = other;
   market = changing = erasing = false;
+  person = null;
+  said = null;
   comeBack(g, Date.now());
   clearOver();
   render();
@@ -141,8 +158,15 @@ function clearOver(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, do: act } = button.dataset;
-  if (cup || price) {
+  const { cup, price, buy: pack, pcup, do: what } = button.dataset;
+  // "ans.master.yes" is the deed, who it is about, and the reply
+  const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
+  if (pcup && person) {
+    const [i, level] = pcup.split('.').map(Number);
+    const next = [...(g.people[person].cup ?? g.settings.recipe)] as Recipe;
+    if (i < PARTS.length) next[i as 0 | 1 | 2] = level;
+    setCup(g, person, next);
+  } else if (cup || price) {
     const next = structuredClone(g.settings);
     if (price) next.price = Math.min(PRICE.max, Math.max(PRICE.min, next.price + Number(price) * PRICE.step));
     else {
@@ -156,9 +180,12 @@ panel.addEventListener('click', (e) => {
     buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'slate'].includes(act!) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'slate', 'page', 'closepage', 'ans', 'heard'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
-      if (open(g)) changing = false;
+      if (open(g)) {
+        changing = false;
+        said = null;
+      }
       owed = 0;
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
@@ -167,6 +194,13 @@ panel.addEventListener('click', (e) => {
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'borrow') borrow(g);
     else if (act === 'slate') buySlate(g);
+    else if (act === 'page') person = about;
+    else if (act === 'closepage') person = null;
+    else if (act === 'same' && person) setCup(g, person, null);
+    else if (act === 'ans') {
+      const asked = cardOf(about, g.people[about])?.ask;
+      if (answer(g, about, reply) && asked && reply !== 'ok') said = { who: about, text: asked.said[reply] };
+    } else if (act === 'heard') said = null;
     else if (act === 'thanks') g.away = null;
     else if (act === 'erase') erasing = true;
     else if (act === 'keep') erasing = false;
@@ -178,10 +212,12 @@ panel.addEventListener('click', (e) => {
     } else if (act === 'next') {
       nextDay(g);
       market = false;
+      person = null;
+      said = null;
       clearOver();
     }
     changedAt = performance.now();
-    if (['open', 'next', 'market', 'stall', 'erase-yes'].includes(act!)) panel.scrollTop = 0;
+    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -246,7 +282,15 @@ function speak(): void {
     if (!at || !inSight(at.x, at.y)) { bubbles.get(c.id)?.remove(); bubbles.delete(c.id); continue; }
     let el = bubbles.get(c.id);
     if (!el) { el = document.createElement('div'); el.className = 'bub'; over.append(el); bubbles.set(c.id, el); }
-    if (el.textContent !== c.says!.text) el.textContent = c.says!.text;
+    // until a morning is over with them in it, they are only who they look like
+    const name = !c.who ? '' : g.people[c.who].met ? PEOPLE[c.who].name : PEOPLE[c.who].stranger;
+    const words = `${name}|${c.says!.text}`;
+    if (el.dataset.words !== words) {
+      el.dataset.words = words;
+      const tag = document.createElement('b');
+      tag.textContent = name;
+      el.replaceChildren(...(name ? [tag] : []), c.says!.text);
+    }
     place(el, at.x, at.y);
   }
 }

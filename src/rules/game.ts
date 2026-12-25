@@ -1,13 +1,15 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
 import { AWAY, FIRST_SHELF, GAS, GOODS, MORNING, NAME, PRICE, SLATE, SOURS, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE } from '../content/economy.ts';
-import { fairPrice, willing } from './cup.ts';
+import { fairPrice, willing, type Recipe } from './cup.ts';
+import { PEOPLE, type Who } from '../content/characters.ts';
+import { blankMemories, guestsFor, milkFactor, settle, type GuestCup, type Memories } from './people.ts';
 import { advance, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
 import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
 import { weatherFor, type Weather } from './weather.ts';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export interface Report {
   day: number;
@@ -25,6 +27,8 @@ export interface Report {
   starsBefore: number;
   stars: number;
   advice: string;
+  /** How the cups of the people with names went. */
+  guests?: GuestCup[];
 }
 
 export interface AwayReport { times: number; cups: number; share: number }
@@ -49,6 +53,8 @@ export interface Game {
   /** Rupees still owed to the shopkeeper. */
   owed: number;
   slate: boolean;
+  /** The pages of the people with names. */
+  people: Memories;
   phase: Phase;
   morning: Morning | null;
   report: Report | null;
@@ -60,12 +66,17 @@ export interface Game {
 export const newGame = (seed: number, now: number): Game => ({
   v: VERSION, saves: 0, seed, day: 1, cash: START_CASH, stars: NAME.start, heard: [],
   settings: { recipe: [3, 3, 3], price: PRICE.start },
-  shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, slate: false,
+  shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, slate: false, people: blankMemories(),
   phase: 'before', morning: null, report: null, away: null, seen: now,
 });
 
 export const weatherOf = (g: Game): Weather => weatherFor(g.day, g.seed);
-export const pricesOf = (g: Game): Record<Good, number> => packPrices(g.day, g.seed);
+/** What a pack of each thing costs this player on a given morning. */
+export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
+  const out = packPrices(day, g.seed);
+  out.milk = Math.round(out.milk * milkFactor(g.people));
+  return out;
+}
 export const cupsReady = (g: Game): number => cupsFrom(g.shelf, g.settings.recipe);
 export const cupCostOf = (g: Game): number => costOfCup(g.settings.recipe, stepPrices(pricesOf(g)));
 export const basketCost = (g: Game): number => costOfPacks(g.basket, pricesOf(g));
@@ -136,7 +147,7 @@ export function buySlate(g: Game): boolean {
 
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), slate: g.slate }, g.settings, g.heard);
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), slate: g.slate }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed));
   g.phase = 'open';
   g.away = null;
   return true;
@@ -185,10 +196,33 @@ function close(g: Game): void {
   g.shelf = { ...m.shelf };
   const soured = Math.floor(g.shelf.milk * SOURS);
   g.shelf.milk -= soured;
-  g.report = { day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, gas, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  const guests = t.guests ?? [];
+  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, gas, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
   g.stars = m.stars;
   g.heard = m.heard;
+  settle(g.people, guests, g.day);
   g.phase = 'done';
+}
+
+/** Answers the part of a story that is waiting: yes or no to a question, or read and put away. */
+export function answer(g: Game, who: Who, reply: 'yes' | 'no' | 'ok'): boolean {
+  const m = g.people[who];
+  if (g.phase === 'open' || !m.pending) return false;
+  const scene = PEOPLE[who].scenes[m.scene - 1];
+  if (scene.ask) {
+    if (reply === 'ok' || (reply === 'yes' && g.cash < scene.ask.cost)) return false;
+    if (reply === 'yes') g.cash -= scene.ask.cost;
+    m.answers[scene.id] = reply;
+  }
+  m.pending = false;
+  return true;
+}
+
+/** The cup made for one of them from now on; null for the same as everyone's. */
+export function setCup(g: Game, who: Who, cup: Recipe | null): void {
+  g.people[who].cup = cup;
+  const guest = g.morning && g.phase === 'open' ? g.morning.guests?.find((x) => x.who === who) : undefined;
+  if (guest) guest.cup = cup && [...cup] as Recipe;
 }
 
 /** Moves an open morning on, and closes the books when it ends. */
