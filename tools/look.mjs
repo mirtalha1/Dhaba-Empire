@@ -55,7 +55,10 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(9000);
   await shot('2-first-customers');
   await page.evaluate(() => window.chaiCheck.skip(45));
-  await page.waitForTimeout(7000);
+  // watched all through a busy stretch: nobody's way goes through the table or behind it
+  let through = 0;
+  for (let i = 0; i < 70; i++) { await page.waitForTimeout(100); through = Math.max(through, await page.evaluate(() => window.chaiCheck.inTheTable())); }
+  if (through) problems.push(`${name}: ${through} walked through the table`);
   await shot('3-busy');
   await fits('busy');
   // the sky is not the stall, the table is; a second tap on the picture steps back

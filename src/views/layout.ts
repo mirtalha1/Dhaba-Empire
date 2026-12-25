@@ -15,7 +15,7 @@ export interface Layout {
   keeper: Spot;
   /** The milestone at the road's edge: its left foot. People walking behind it are drawn behind it. */
   stone: Spot;
-  /** Where someone stands to take what is handed to them, at each end of the table. */
+  /** Where someone stands to take what is set on the counter for them, in front of each end of it. */
   ends: Record<'left' | 'right', Spot>;
   /** Where people stand to drink, and where they wait their turn: the lists the rules choose from, put on the street. */
   standing: Spot[];

@@ -20,6 +20,10 @@ export interface Look {
   paper?: boolean;
   /** A milk can carried in the far hand. */
   can?: boolean;
+  /** What they have against the rain. The umbrella's handle is in the far hand; its top is drawn on its own. */
+  rain?: 'umbrella' | 'coat' | 'bag';
+  /** The colour of a raincoat, a shopping bag or an umbrella. */
+  wet?: string;
 }
 
 /** 'carry' is walking with a glass in hand. 'pawa' is the chai maker with the full measure raised, 'pour' and 'pour2' tipping it. */
@@ -42,6 +46,19 @@ export function lookFor(seed: number, f: boolean): Look {
     vest: !f && r() < 0.35 && pickOf(['#4a3550', '#5a3a24', '#26485a', '#6b2a3a']),
     shal: r() < 0.5 ? '#f3ead6' : undefined,
   };
+}
+
+const COATS = ['#e9c23c', '#3f6d8c', '#4f7a58', '#8a5a3a', '#b8485a'];
+const BAGS = ['#f4f7f8', '#f4f7f8', '#c4e6f4', '#f6efc4'];
+const BROLLIES = ['#2b2a36', '#2b2a36', '#3f6d8c', '#6b2a3a', '#4f7a58'];
+
+/** The same person, caught in the rain: with an umbrella, in a raincoat or under a shopping bag. */
+export function inRain(look: Look, seed: number): Look {
+  const r = makeRng(seed + 911), pickOf = (list: readonly string[]): string => list[Math.floor(r() * list.length)];
+  const throwOf = r();
+  // a hand that already carries something cannot hold an umbrella too
+  const rain = look.rain ?? (throwOf < 0.4 && !look.can ? 'umbrella' : throwOf < 0.7 ? 'coat' : 'bag');
+  return { ...look, rain, wet: look.wet ?? pickOf(rain === 'coat' ? COATS : rain === 'bag' ? BAGS : BROLLIES), paper: look.paper && rain !== 'umbrella' };
 }
 
 export const KEEPER: Look = { skin: C.skin[0], top: '#fff3df', apron: C.red, hat: 0, mush: true };

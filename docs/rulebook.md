@@ -39,3 +39,5 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3): ask Mir before making it public.
 | Someone who never gives up waiting kept a morning from ever ending once the shelf ran out | Anyone who waits without limit is sent on their way when nothing can be poured | tests/, and many pretend mornings (tools/players.ts) |
 | A scene happens where it could not (a class sitting out in the rain) | Each thing shown outdoors has its weather | By hand against each weather |
+| Customers walked through the table and went behind it for their cup | Every place a customer goes is in front of the table's line; a cup is set on the counter and taken from the front | tools/look.mjs watches their feet through a busy stretch |
+| People stood in the rain with nothing over them | Weather reaches people as well as the sky: an umbrella, a raincoat or a shopping bag | By hand, filmed in each weather |

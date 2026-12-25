@@ -140,15 +140,53 @@ function headwear(p: Pen, k: Look): void {
   }
 }
 
+/** A plastic raincoat over the clothes, buttoned down the front, its shine showing that it is wet. */
+function raincoat(p: Pen, c: string, hem: number): void {
+  const dk = shade(c, 0.3), end = Math.min(hem + 1.4, -5.4);
+  p.poly([[-3.4, -20.4], [3.8, -20.4], [5.8, -18.6], [5.6, -12.5], [6.6, end], [2.2, end + 0.5], [-2.2, end + 0.2], [-6.2, end], [-5.4, -12.5], [-5.8, -18.6]], c);
+  p.poly([[-5.8, -18.6], [-3.6, -19.6], [-3.2, -12.5], [-4, end + 0.1], [-6.2, end], [-5.4, -12.5]], dk);
+  p.line([[1.4, -19.6], [1.8, end + 0.2]], 0.4, dk);
+  for (const y of [-17.4, -14.6, -11.8]) p.oval(2.6, y, 0.45, 0.45, light(c, 0.6));
+  p.line([[4.4, -17.6], [4.2, -12.5], [5, end - 1]], 0.7, light(c, 0.5));
+  p.line([[-6, end - 0.4], [6.4, end - 0.4]], 0.5, dk);
+}
+
+/** The hood of the raincoat, round the face and down to the shoulders. */
+function hood(p: Pen, c: string): void {
+  const dk = shade(c, 0.3);
+  p.poly([[-5, -28.6], [-2.4, -32], [1.8, -32.6], [5, -30.4], [5.8, -27.2], [3.6, -28.6], [0.4, -29.4], [-1.8, -27.8], [-2.8, -24.6], [-2, -21.2], [0.6, -19.4], [-3.4, -18.6], [-5.6, -20.6], [-6, -25]], c);
+  p.line([[-4.8, -27.4], [-5.2, -22.6], [-3.8, -19.8]], 0.8, dk);
+  p.line([[-3.4, -30.4], [0, -31.8], [3, -31]], 0.6, light(c, 0.5));
+  p.line([[5.6, -27.4], [3.5, -28.6], [0.4, -29.3], [-1.7, -27.7], [-2.7, -24.6], [-1.9, -21.3], [0.5, -19.6]], 0.45, dk);
+}
+
+/** A shopping bag pulled down over the head, its handles hanging by the ears. */
+function shoppingBag(p: Pen, c: string, woman: boolean): void {
+  const up = woman ? 1 : 0, dk = shade(c, 0.22);
+  // the two bottom corners of the bag stick up like ears, which no cloth does
+  p.poly([[-5.6, -25], [-6, -29.4 - up], [-7.6, -34 - up], [-3.4, -32 - up], [0, -32.2 - up], [3.6, -32 - up], [7.6, -33.6 - up], [6.2, -29.4 - up], [6.2, -27.8], [3.8, -28.8], [1, -28.2], [-1.6, -28.6], [-3.4, -26.4]], c);
+  for (const [a, b, x, y] of [[-4.6, -28.6, -2, -31.4], [0, -29.4, 1.4, -32.4], [3, -29.6, 4.8, -30]] as const) p.line([[a, b - up], [x, y - up]], 0.35, dk);
+  p.line([[-3.2, -31.6 - up], [-4.8, -29 - up]], 0.6, '#ffffff');
+  // a shop's name in red across it
+  p.line([[-1.4, -30.4 - up], [3.4, -30.6 - up]], 0.8, '#c23a50');
+  p.line([[-5.4, -25.6], [-6.6, -22.8], [-5, -22.4], [-4.4, -25.4]], 0.5, c);
+  p.line([[5.8, -28], [7, -25.4], [5.6, -25], [5, -27.8]], 0.5, c);
+}
+
 function figure(p: Pen, k: Look, pose: Pose): void {
   const carry = pose.startsWith('carry');
   const step = carry || pose.startsWith('walk') ? Number(pose.slice(-1)) : 0;
   const hold = carry || pose === 'hold' || pose === 'sithold', pour = pose === 'pour' || pose === 'pour2';
   const top = k.top, dk = shade(top), lt = light(top);
-  const sleeve = k.shawl || top;
+  const coat = k.rain === 'coat' ? k.wet! : null;
+  const sleeve = coat || k.shawl || top;
   const hem = k.f ? -6 : -7.5;
   // the arm on the far side
-  if (k.can) {
+  if (k.rain === 'umbrella') {
+    // raised, with the handle going up past the head
+    arm(p, [[-4, -18], [-8.4, -15.6], [-7.8, -20.4]], shade(sleeve, 0.22), shade(k.skin, 0.2));
+    p.line([[-7.5, -19], [-6.6, -34.6]], 0.7, '#3a2c3a').line([[-7.5, -19], [-7.8, -17.4], [-9, -17.6]], 0.6, '#8a5229');
+  } else if (k.can) {
     // out from the body, so the can it carries is clear of it
     arm(p, [[-4, -18], [-7.6, -14.4], [-8.6, -10.8]], shade(sleeve, 0.22), shade(k.skin, 0.2));
     p.line([[-10.6, -9.6], [-8.6, -11.2], [-6.8, -9.6]], 0.5, '#5d6b74');
@@ -207,8 +245,11 @@ function figure(p: Pen, k: Look, pose: Pose): void {
     p.line([[-6, -11], [-2.4, -11.6]], 0.6, C.gold);
     for (let x = -5.8; x < -2.4; x += 0.9) p.line([[x, -9.6], [x - 0.2, -8.2]], 0.35, ud);
   }
+  if (coat) raincoat(p, coat, hem);
   head(p, k);
   headwear(p, k);
+  if (coat) hood(p, coat);
+  if (k.rain === 'bag') shoppingBag(p, k.wet!, !!k.f);
   // the near arm, in front of everything
   const swing = step === 1 ? -1.6 : step === 3 ? 1.6 : 0;
   if (pose === 'pawa') {
@@ -293,5 +334,18 @@ export function paintFineChild(top: string, skin: string, girl: boolean, up: boo
     p.line([[-1, -5.6], [1.6, y + 2.6]], 0.9, mix(top, '#ffffff', 0.15));
     p.oval(1.7, y + 2.7, 0.8, 0.8, skin);
   }, CHILD.footX, CHILD.footY);
+  return out;
+}
+
+/** The top of an umbrella. The box is 22 by 9; its handle meets it at (5.4, 7.4). */
+export const BROLLY = { w: 22, h: 9, handleX: 5.4, handleY: 7.4 } as const;
+export function paintFineBrolly(col: string, d: number): HTMLCanvasElement {
+  const out = sheet(BROLLY.w * d, BROLLY.h * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    p.poly([[0.6, 7.2], [2.6, 3.6], [6.4, 1.6], [11, 1], [15.6, 1.6], [19.4, 3.6], [21.4, 7.2], [17.8, 6.2], [14.6, 7.4], [11, 6.2], [7.4, 7.4], [4.2, 6.2]], col);
+    for (const x of [4.2, 11, 17.8]) p.line([[11, 1.2], [(11 + x) / 2, 3], [x, 6.2]], 0.3, shade(col, 0.4));
+    p.line([[3.6, 4], [7, 2.4], [10, 1.9]], 0.6, light(col, 0.35));
+    p.rect(10.6, 0, 0.8, 1.2, '#3a2c3a');
+  }, 0, 0);
   return out;
 }

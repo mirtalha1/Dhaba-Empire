@@ -28,6 +28,8 @@ export interface Character {
   routine: string;
   woman: boolean;
   look: Look;
+  /** What they come out with when it rains. */
+  rain: Pick<Look, 'rain' | 'wet'>;
   /** How much milk, patti and sugar they like, in bars. */
   cup: Recipe;
   /** The first morning they can come by, and when in the morning, in seconds from the shutters going up. */
@@ -50,6 +52,7 @@ export const PEOPLE: Record<Who, Character> = {
     routine: 'Comes early, with the newspaper.',
     woman: false,
     look: { skin: '#c98a5b', top: '#e9e2cf', vest: '#4a3550', hat: 3, grey: true, mush: true, specs: true, paper: true },
+    rain: { rain: 'umbrella', wet: '#2b2a36' },
     cup: [2, 4, 1],
     from: 2,
     arrives: [10, 35],
@@ -76,6 +79,7 @@ export const PEOPLE: Record<Who, Character> = {
     routine: 'Comes when her milk round is done.',
     woman: true,
     look: { skin: '#a96c42', top: '#7a8f6b', dup: '#3f6c86', f: true, grey: true, can: true },
+    rain: { rain: 'bag', wet: '#eef2f4' },
     cup: [5, 2, 3],
     from: 4,
     arrives: [90, 140],

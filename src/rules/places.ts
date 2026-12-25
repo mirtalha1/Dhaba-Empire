@@ -8,8 +8,11 @@ export interface Spot { x: number; y: number }
 export const WAIT: readonly Spot[] = [{ x: -17, y: 9 }, { x: -28, y: 12 }, { x: -39, y: 9 }, { x: -50, y: 12 }, { x: 62, y: 9 }, { x: 75, y: 12 }, { x: 87, y: 7 }];
 /** Where someone stands to drink. There is nowhere to sit yet. */
 export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -13, y: 22 }, { x: 25, y: 23 }, { x: -31, y: 21 }, { x: 58, y: 21 }, { x: 74, y: 23 }];
-/** The two ends of the table, where a glass or a flask changes hands. */
-export const ENDS: Record<'left' | 'right', Spot> = { left: { x: -9, y: -4 }, right: { x: 57, y: -4 } };
+/**
+ * Where a customer stands to take a glass or a flask off the counter: in front of the table, at either end of it.
+ * Every spot here is in front of the table's line, so that nobody's way goes through the table or behind it.
+ */
+export const ENDS: Record<'left' | 'right', Spot> = { left: { x: -7, y: 4 }, right: { x: 55, y: 4 } };
 
 /** A woman and a man who are strangers keep at least this far apart: wide enough that they never look like company. */
 export const KEEP_APART = 40;
