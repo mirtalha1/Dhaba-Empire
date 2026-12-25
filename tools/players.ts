@@ -1,11 +1,12 @@
 // Pretend players: play many mornings with a fixed habit and see what it earns. Run with `npm run players`.
 import { PRICE, START_CASH, NAME } from '../src/content/economy.ts';
 import { advance, openMorning, usualStall, type Settings } from '../src/rules/morning.ts';
-import { answer, borrow, buyThing, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, topUpCost, type Game } from '../src/rules/game.ts';
+import { answer, borrow, buyThing, getReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, topUpCost, type Game } from '../src/rules/game.ts';
 import { PEOPLE, WHO } from '../src/content/characters.ts';
 import { SPICE_IDS, liftOf, offered, type ThingId } from '../src/rules/things.ts';
 import { weatherOf } from '../src/rules/game.ts';
 import { cardOf } from '../src/rules/people.ts';
+import { festivalOn } from '../src/rules/calendar.ts';
 import type { Recipe } from '../src/rules/cup.ts';
 
 export function play(settings: Settings, seeds = 60, mornings = 1) {
@@ -43,6 +44,9 @@ export function week(seed: number, settings: Settings, mornings = 7) {
   const days = [], bought: ThingId[][] = [];
   for (let d = 1; d <= mornings; d++) {
     bought.push(furnish(g));
+    // on a festival, get ready what it sells, if that still leaves enough to stock the shelf
+    const on = festivalOn(g.day);
+    if (on && g.cash - on.festival.prep.cost >= topUpCost(g, likelyCups(g))) getReady(g);
     // whatever is on the shelf that suits the morning best goes in the pot
     const have = SPICE_IDS.filter((id) => g.things.includes(id));
     g.settings.masala = have.sort((a, b) => liftOf(b, weatherOf(g)) - liftOf(a, weatherOf(g)))[0] ?? null;

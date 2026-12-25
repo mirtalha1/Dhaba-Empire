@@ -48,23 +48,36 @@ export const THINGS = [
   { id: 'charpai2', day: 20, rupees: 1500, name: 'A second charpai', does: 'Room for two more to sit, and more stop.', more: 1.05, tip: 0.04 },
   { id: 'dari', day: 21, rupees: 600, name: 'A striped dari', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
   { id: 'tin', day: 22, rupees: 8000, name: 'Tin roof', does: 'Tin sheets in place of the thatch, worth saving for. Nothing drips, and more people stop.', rain: 1, more: 1.05 },
+  { id: 'mitthu', day: 23, rupees: 800, name: 'Mitthu in a cage', does: 'A green parrot who has learned to say chai. People stop to hear him.', more: 1.04, needs: 'roof' },
+  { id: 'parandi', day: 24, rupees: 300, name: 'Parandi tassels', does: 'Bright tassels along the eaves. A few more stop.', more: 1.02, needs: 'roof' },
+  { id: 'ghari', day: 25, rupees: 400, name: 'An old clock', does: 'People with a bus to catch can see they have time, and wait longer.', patience: 4, needs: 'roof' },
+  { id: 'plant', day: 26, rupees: 500, name: 'Money plant in a bottle', does: 'For barkat, as everyone says. People tip for it.', tip: 0.03, needs: 'roof' },
+  { id: 'diya', day: 27, rupees: 400, name: 'Clay lamps', does: 'Little lamps along the front, lit at dusk. It looks cared for, and people tip.', tip: 0.02 },
+  { id: 'pudina', day: 28, rupees: 500, name: 'A bunch of pudina', does: 'Mint for the pot. It is what people want in the heat.' },
+  { id: 'bulbs', day: 29, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, above all at night.', more: 1.04, needs: 'roof' },
+  { id: 'aina', day: 30, rupees: 700, name: 'A truck-art mirror', does: 'For a man to set his turban, or a woman her dupatta. A few more stop.', more: 1.03, needs: 'roof' },
+  { id: 'lassi', day: 31, rupees: 2000, name: 'A lassi matka and dahi', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
 ] as const;
 
 /**
  * Pakoray: what a plate is sold for, what the besan and oil in it cost, how many buyers of chai take one in each
  * weather, and what Nasreen Apa is paid for a morning.
  */
-export const PAKORA = { price: 80, cost: 35, odds: { clear: 0.18, fog: 0.3, rain: 0.5 }, wage: 200 } as const;
+export const PAKORA = { price: 80, cost: 35, odds: { clear: 0.18, fog: 0.3, rain: 0.5, heat: 0.06, dust: 0.12 }, wage: 200 } as const;
 
 /**
  * What can go in the pot, one at a time. `cup` is what it adds to the cost of a cup. `love` is how much more the cup
  * is worth to people in each weather: more of them pay the price, and they go away happier.
  */
 export const SPICES = {
-  elaichi: { name: 'Elaichi', cup: 2, love: { clear: 0.07, fog: 0.05, rain: 0.05 } },
-  adrak: { name: 'Adrak', cup: 2, love: { clear: 0.02, fog: 0.11, rain: 0.13 } },
-  gur: { name: 'Gur', cup: 4, love: { clear: 0.02, fog: 0.16, rain: 0.07 } },
+  elaichi: { name: 'Elaichi', cup: 2, love: { clear: 0.07, fog: 0.05, rain: 0.05, heat: 0.04, dust: 0.05 } },
+  adrak: { name: 'Adrak', cup: 2, love: { clear: 0.02, fog: 0.11, rain: 0.13, heat: -0.08, dust: 0.05 } },
+  gur: { name: 'Gur', cup: 4, love: { clear: 0.02, fog: 0.16, rain: 0.07, heat: -0.07, dust: 0.03 } },
+  pudina: { name: 'Pudina', cup: 2, love: { clear: 0.04, fog: -0.05, rain: -0.04, heat: 0.15, dust: 0.08 } },
 } as const;
+
+/** A glass of lassi: what it sells for, what the dahi and sugar in it cost, and how many buyers take one too. */
+export const LASSI = { price: 90, cost: 40, odds: { clear: 0.1, fog: 0, rain: 0, heat: 0.6, dust: 0.25 } } as const;
 
 /** A rusk is sold for this and costs this from the baker. */
 export const RUSK = { price: 15, cost: 8 } as const;
@@ -103,7 +116,7 @@ export const MORNING = {
 } as const;
 
 /** How many of the usual passers-by come in each weather. Cold brings people to the kettle, rain keeps them moving. */
-export const WEATHER_PEOPLE = { clear: 1, fog: 1.15, rain: 0.7 } as const;
+export const WEATHER_PEOPLE = { clear: 1, fog: 1.15, rain: 0.7, heat: 0.7, dust: 0.7 } as const;
 
 export const MOOD = {
   /** What makes a buyer happy: the cup, what it cost them, and how long they stood in line. */

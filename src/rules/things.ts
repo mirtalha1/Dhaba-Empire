@@ -20,13 +20,16 @@ export interface Perks {
   rain: number;
   /** Whether there are pakoray to sell. */
   pakora: number;
+  /** Whether there is lassi, and how many come on a hot day. */
+  lassi: number;
+  heat: number;
 }
 
 export function perksOf(owned: readonly ThingId[]): Perks {
-  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, rain: WEATHER_PEOPLE.rain, pakora: 0 };
+  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, rain: WEATHER_PEOPLE.rain, pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat };
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
-    const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; sours?: number; gas?: number; rusk?: number; rain?: number; pakora?: number };
+    const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; sours?: number; gas?: number; rusk?: number; rain?: number; pakora?: number; lassi?: number };
     out.more *= t.more ?? 1;
     out.patience += t.patience ?? 0;
     out.tip += t.tip ?? 0;
@@ -36,6 +39,8 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     out.rusk += t.rusk ?? 0;
     out.rain = Math.max(out.rain, t.rain ?? 0);
     out.pakora += t.pakora ?? 0;
+    out.lassi += t.lassi ?? 0;
+    if (t.lassi) out.heat = 1;
   }
   return out;
 }
@@ -46,7 +51,8 @@ export const SPICE_IDS = Object.keys(SPICES) as Spice[];
 export const liftOf = (spice: Spice | null | undefined, weather: Weather): number => (spice ? SPICES[spice].love[weather] : 0);
 export const spiceCost = (spice: Spice | null | undefined): number => (spice ? SPICES[spice].cup : 0);
 
-/** What can be bought this morning, in the order it came on offer. */
-export const offered = (owned: readonly ThingId[], day: number): Thing[] => THINGS.filter((t) => t.day <= day && !owned.includes(t.id));
+const roofed = (owned: readonly ThingId[]): boolean => owned.includes('chhappar') || owned.includes('tin');
+/** What can be bought this morning, in the order it came on offer. Some things hang from the roof, and wait for one. */
+export const offered = (owned: readonly ThingId[], day: number): Thing[] => THINGS.filter((t) => t.day <= day && !owned.includes(t.id) && (!('needs' in t) || roofed(owned)));
 /** What comes on offer the morning after this one. */
-export const comingNext = (day: number): Thing | undefined => THINGS.find((t) => t.day === day + 1);
+export const comingNext = (owned: readonly ThingId[], day: number): Thing | undefined => THINGS.find((t) => t.day === day + 1 && (!('needs' in t) || roofed(owned)));

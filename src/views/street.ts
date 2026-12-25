@@ -4,6 +4,8 @@ import { MORNING } from '../content/economy.ts';
 import { spotOf, type Customer, type Morning } from '../rules/morning.ts';
 import { COTS, endFor } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
+import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
+import { BULBS, paintFineBunting, paintFineGoat, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/people.ts';
@@ -66,6 +68,8 @@ interface Bar {
 }
 
 /** Nasreen Apa, once she is frying beside the stall. */
+/** New clothes for Eid. */
+const EID_TOPS = ['#f4f1e8', '#8fd0c8', '#f2b8c6', '#c9d98a', '#ffd36b', '#b9a8f0'] as const;
 const COOK: Look = { skin: '#c98a5b', top: '#b8485a', dup: '#e2a23b', f: true };
 const WALK_SPEED = 34;
 const KEEPER_SPEED = 62;
@@ -85,6 +89,11 @@ export class Street extends Phaser.Scene {
   private bar!: Bar;
   private nextRide = { far: 2, near: 5 };
   private weather: Weather = 'clear';
+  private field: Field = 'mustard';
+  private festival: FestivalId | null = null;
+  /** Whether what the festival sells has been got ready. */
+  private prepared = false;
+  private kites!: Phaser.GameObjects.Graphics;
   /** The price chalked on the slate, once there is one. */
   private slate: number | null = null;
   private slateSign: Phaser.GameObjects.Image | null = null;
@@ -122,11 +131,20 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.rebuild();
   }
 
-  setWeather(weather: Weather): void {
-    if (weather === this.weather) return;
+  /** The kind of morning it is: its weather, what stands in the fields and which festival is on. */
+  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean): void {
+    const same = weather === this.weather && field === this.field && festival === this.festival;
+    if (same && prepared === this.prepared) return;
     this.weather = weather;
-    if (this.ready) this.rebuild();
+    this.field = field;
+    this.festival = festival;
+    this.prepared = prepared;
+    if (!this.ready) return;
+    if (same) this.paintScene(); else this.rebuild();
   }
+
+  /** In Ramzan the stall opens at sunset. */
+  private get night(): boolean { return this.festival === 'ramzan'; }
 
   /** Whether Master Akram's children are at their letters under the left-hand tree, with Amma Sakina's milk beside them. */
   setLesson(on: boolean, milk: boolean): void {
@@ -278,15 +296,15 @@ export class Street extends Phaser.Scene {
   private scenery(focus: Focus): Piece[] {
     const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
     const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
-      key: `${name}-${w}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
+      key: `${name}-${w}-${this.field}-${this.festival}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
       x: crop.x,
       y: crop.y,
       paint: () => { const c = sheet(crop.w * d, crop.h * d), ctx = c.getContext('2d')!; ctx.translate(-Math.round(crop.x * d), -Math.round(crop.y * d)); paint(ctx, d); return c; },
     });
     const list = [
-      piece('sky', 0, (c) => paintFineSky(c, l, w, d)),
-      piece('land', 2, (c) => paintFineLand(c, l, w, d)),
+      piece('sky', 0, (c) => paintFineSky(c, l, w, d, this.night)),
+      piece('land', 2, (c) => paintFineLand(c, l, w, d, this.field)),
       // the stall and the stone sort by the line they stand on, so people in front are drawn over them, and not behind
       piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
@@ -296,10 +314,18 @@ export class Street extends Phaser.Scene {
     if (this.things.includes('dari')) list.push(piece('dari', 3, (c) => paintFineDari(c, l, d)));
     if (roof) list.push(piece(tin ? 'tin' : 'thatch', l.stall.base + 5, (c) => paintFineRoof(c, l, d, tin)));
     else if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
+    const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => this.things.includes(id));
+    if (roof && hung.length) list.push(piece(`hung-${hung.join('+')}`, l.stall.base + 5.2, (c) => paintFineHanging(c, l, d, (id) => this.things.includes(id))));
+    const fest = this.festival;
+    if (fest) list.push(piece('bunting', l.stall.base + 6, (c) => paintFineBunting(c, l, d, fest)));
+    if (fest && this.prepared) list.push(piece('prep', l.stall.base + 6, (c) => paintFinePrep(c, l, d, fest)));
+    if (fest === 'azha') list.push(piece('goat', l.stall.base + 9, (c) => paintFineGoat(c, l, d)));
     // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
     for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d))); }
     return list;
   }
+
+  private get sunny(): boolean { return !this.night && (this.weather === 'clear' || this.weather === 'heat'); }
 
   private sunTexture(d: number): string {
     return this.texture(`sun-${d}`, () => { const c = sheet(SUN * d, SUN * d); paintFineSun(c.getContext('2d')!, SUN, d); return c; });
@@ -315,7 +341,7 @@ export class Street extends Phaser.Scene {
       this.fixed.push(this.add.image(x, y, key).setOrigin(0).setScale(1 / d).setDepth(depth));
     }
     this.sun?.destroy();
-    this.sun = this.weather === 'clear' ? this.add.image(0, 0, this.sunTexture(d)).setScale(1 / d).setDepth(1) : null;
+    this.sun = this.sunny ? this.add.image(0, 0, this.sunTexture(d)).setScale(1 / d).setDepth(1) : null;
     // whole-street pictures are big: only the far and near ones for this weather and size are kept
     const wanted = new Set((['road', 'stall', 'stone'] as const).flatMap((focus) => this.scenery(focus).map((s) => s.key)));
     for (const key of this.layers) if (!wanted.has(key)) { this.textures.remove(key); this.layers.delete(key); }
@@ -326,7 +352,7 @@ export class Street extends Phaser.Scene {
     const next: Focus = this.focus === 'road' ? 'stall' : 'road', d = this.scaleFor(next).fine;
     const layer = this.scenery(next).find((s) => !this.textures.exists(s.key));
     if (layer) { this.layers.add(this.texture(layer.key, layer.paint)); return; }
-    if (this.weather === 'clear' && !this.textures.exists(`sun-${d}`)) { this.sunTexture(d); return; }
+    if (this.sunny && !this.textures.exists(`sun-${d}`)) { this.sunTexture(d); return; }
     for (const a of [this.keeper, ...this.actors.values()]) {
       if (this.textures.exists(`${a.key}-${a.pose}-${d}`)) continue;
       this.pose(a.key, a.look, a.pose, d);
@@ -360,6 +386,8 @@ export class Street extends Phaser.Scene {
     this.seatClass();
     this.hireCook();
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
+    this.kites?.destroy();
+    this.kites = this.add.graphics().setDepth(1.5);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
   }
@@ -370,8 +398,35 @@ export class Street extends Phaser.Scene {
     const dawn = Math.max(0, 1 - k / 0.35);
     this.sun?.setPosition(this.snap(l.w * 0.14), this.snap(l.horizon * (0.82 - 0.45 * k)));
     const g = this.tint.clear();
-    g.fillStyle(0x241a4a, 0.2 * dawn).fillRect(0, 0, l.w, l.h);
-    g.fillStyle(0xff8a3a, 0.14 * dawn).fillRect(0, 0, l.w, l.h);
+    if (this.night) {
+      // sunset, then lamplight in the dark
+      g.fillStyle(0xff7a3a, 0.16 * dawn).fillRect(0, 0, l.w, l.h);
+      g.fillStyle(0x0c1140, 0.16 + 0.2 * (1 - dawn)).fillRect(0, 0, l.w, l.h);
+      const cx = l.stall.x + l.stall.width / 2, cy = l.stall.base - 14;
+      for (let i = 0; i < 6; i++) g.fillStyle(0xffb24a, 0.035).fillEllipse(cx, cy, 130 - i * 18, 74 - i * 10);
+    } else {
+      g.fillStyle(0x241a4a, 0.2 * dawn).fillRect(0, 0, l.w, l.h);
+      g.fillStyle(0xff8a3a, 0.14 * dawn).fillRect(0, 0, l.w, l.h);
+    }
+    // the coloured bulbs shine, and show best after dark
+    if (this.things.includes('bulbs')) {
+      const { x: x0, width: w, base: b } = l.stall, span = (w + 33) / 4;
+      for (let i = 0; i < 16; i++) {
+        const t = ((i % 4) + 0.5) / 4, on = (Math.floor(this.clock * 2) + i) % 3;
+        g.fillStyle(Phaser.Display.Color.HexStringToColor(BULBS[(i % 4 + Math.floor(i / 4)) % BULBS.length]).color, (this.night ? 0.3 : 0.1) * (on ? 1 : 0.5)).fillCircle(x0 - 17 + Math.floor(i / 4) * span + t * span, b - 38.6 + Math.sin(t * Math.PI) * 3, 2.4);
+      }
+    }
+    if (this.weather === 'heat') {
+      g.fillStyle(0xffe27a, 0.05 + 0.09 * k).fillRect(0, 0, l.w, l.h);
+      // the air shaking over the road
+      g.fillStyle(0xfff6d0, 0.22);
+      for (let i = 0; i < 9; i++) g.fillRect(this.snap((i * 41) % l.w + Math.sin(this.clock * 3 + i) * 3), this.snap(l.road + 4 + (i * 13) % 30), this.snap(7), 1 / this.fine);
+    }
+    if (this.weather === 'dust') {
+      g.fillStyle(0xc8964e, 0.2).fillRect(0, 0, l.w, l.h);
+      g.fillStyle(0xf1d9a4, 0.55);
+      for (let i = 0; i < (l.w * l.h) / 700; i++) g.fillRect(this.snap((i * 53 + i * i + this.clock * 90) % l.w), this.snap((i * 37 + Math.sin(this.clock * 2 + i) * 4 + l.h) % l.h), this.snap(2 + (i % 3)), 1 / this.fine);
+    }
     if (this.weather === 'fog') {
       g.fillStyle(0xf1f0ea, 0.24 - 0.16 * k).fillRect(0, 0, l.w, l.h);
       // thickest far off
@@ -382,6 +437,21 @@ export class Street extends Phaser.Scene {
       g.fillStyle(0xcfe0f5, 0.55);
       // each drop one drawn pixel wide
       for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect(this.snap((i * 37 + this.clock * 30) % l.w), this.snap((i * 53 + i * i + this.clock * 190) % l.h), 1 / this.fine, this.snap(4));
+    }
+  }
+
+  /** Basant: kites over the village, each pulling at its string. */
+  private fly(): void {
+    const g = this.kites.clear();
+    if (this.festival !== 'basant') return;
+    const l = this.place, cols = [0xff5a8a, 0xffd23c, 0x3fbcae, 0x8a6ad0, 0xf4f1e8, 0xe2352f];
+    const top = Math.max(12, l.horizon - 92), room = Math.max(20, l.horizon - 34 - top);
+    for (let i = 0; i < 9; i++) {
+      const x = this.snap(((i * 61) % (l.w - 16)) + 8 + Math.sin(this.clock * 0.7 + i * 2) * 6), y = this.snap(top + ((i * 37) % room) + Math.sin(this.clock * 1.3 + i) * 3);
+      const r = 3 + (i % 3);
+      g.lineStyle(1 / this.fine, 0x5a3a2a, 0.5).lineBetween(x, y + r, x - 10 + (i % 2) * 20, l.horizon - 8);
+      g.fillStyle(cols[i % cols.length], 1).fillTriangle(x, y - r, x + r * 0.8, y, x - r * 0.8, y);
+      g.fillStyle(cols[(i + 2) % cols.length], 1).fillTriangle(x - r * 0.8, y, x + r * 0.8, y, x, y + r);
     }
   }
 
@@ -714,13 +784,16 @@ export class Street extends Phaser.Scene {
     if (this.cook) this.show(this.cook, this.morning && !this.morning.done ? (Math.floor(this.clock * 3) % 2 ? 'wash' : 'wash2') : 'stand');
     this.traffic(dt);
     this.sky();
+    this.fly();
     const people = this.morning?.customers ?? [];
     for (const c of people) {
       let a = this.actors.get(c.id);
       if (!a) {
         const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? l.ends[endFor(spotOf(c.place!))] : spotFor(l, c.place!);
         const wet = this.weather === 'rain';
-        const name = c.who ?? `c${c.look}${c.woman ? 'w' : 'm'}`, dry = c.who ? PEOPLE[c.who].look : lookFor(c.look, c.woman);
+        const eid = !c.who && (this.festival === 'eid' || this.festival === 'azha');
+        const name = c.who ?? `c${c.look}${c.woman ? 'w' : 'm'}${eid ? '+eid' : ''}`, plain = c.who ? PEOPLE[c.who].look : lookFor(c.look, c.woman);
+        const dry = eid ? { ...plain, top: EID_TOPS[c.look % EID_TOPS.length] } : plain;
         a = this.actor(wet ? `${name}+rain` : name, wet ? inRain(c.who ? { ...dry, ...PEOPLE[c.who].rain } : dry, c.look) : dry, at);
         a.glass = c.stage === 'drinking';
         a.was = c.stage;

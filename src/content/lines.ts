@@ -34,10 +34,21 @@ export const SOLD_OUT_LINES = ['Chai khatam?', 'Itni jaldi khatam?', 'Saman pura
 export const WEATHER_LINES = {
   fog: ['Thand mein chai, wah!', 'Haath to garam hue.', 'Dhund mein kuch nazar nahi aata.', 'Is sardi mein yahi dawa hai.', '{Kaanp raha tha|Kaanp rahi thi}, ab theek hai.', 'Kya dhund hai aaj!', 'Thand haddiyon tak hai.', 'Bhaap dekh ke ruk {gaya|gayi}.'],
   rain: ['Baarish mein chai ka maza!', '{Bheeg gaya|Bheeg gayi}, chai do.', 'Chhat daal lo, ustaad!', 'Paani chai mein ja raha hai!', 'Har taraf keechar hai.', 'Kya jhari lagi hai!', 'Chhatri bhool {gaya|gayi} aaj.', 'Pakoray hote to maza aata.'],
+  heat: ['Uff, kitni garmi hai!', 'Garmi mein bhi chai, haan.', 'Pankha hi laga lo, ustaad.', 'Pasina pasina ho {gaya|gayi}.', 'Thanda paani hai?', 'Garam ko garam kaat ta hai.', 'Dhoop sar pe chadh gayi.', 'Lassi hoti to maza aata.'],
+  dust: ['Kya andhi chali hai!', 'Aankhon mein mitti ghus gayi.', 'Pyali dhaanp ke dena.', 'Gala mitti se bhar gaya.', 'Sab kuch peela peela hai.', 'Mausam kharab hai aaj.', 'Munh pe kapra baandh lo.', 'Hawa mein chhat ur jaaye gi.'],
 } as const;
 /** Said when something from the pot is noticed. */
 export const SPICE_LINES = {
   elaichi: ['Elaichi ki khushbu!', 'Wah, elaichi wali.', 'Elaichi daali hai, haan?', 'Khushbu door tak aati hai.'],
   adrak: ['Adrak wali! Wah.', 'Gala khul gaya.', 'Sardi bhaag gayi.', 'Adrak ne jaan daal di.'],
+  pudina: ['Pudina! Taazgi aa gayi.', 'Thandak si par gayi.', 'Garmi mein yahi theek hai.', 'Wah, pudinay wali.'],
   gur: ['Gur wali chai, gaon yaad aa gaya.', 'Gur ka apna maza hai.', 'Nani aise banati thin.', 'Gur ne garam kar diya.'],
+} as const;
+/** Said on a festival. */
+export const FESTIVAL_LINES = {
+  basant: ['Bo kata!', 'Aaj to asmaan bhara hua hai.', 'Basant mubarak, ustaad!', 'Meri guddi dekhi?', 'Chai pi ke chhat pe jaana hai.', 'Peela rang har taraf.'],
+  ramzan: ['Roza khul gaya, chai do.', 'Ramzan mubarak!', 'Iftar ke baad chai zaroori hai.', 'Taraweeh se pehle ek pyali.', 'Din bhar chai yaad aati rahi.', 'Allah barkat de.'],
+  eid: ['Eid Mubarak, ustaad!', 'Eidi mil gayi, chai meri taraf se.', 'Naye kapray, nayi chai.', 'Eid pe to meetha banta hai.', 'Gale milo pehle!', 'Sasural ja {raha|rahi} hoon.'],
+  azadi: ['Pakistan Zindabad!', 'Aazadi mubarak!', 'Hara jhanda khoob sajta hai.', 'Aaj to sab chhutti pe hain.', 'Bachon ne baaje baja baja ke thaka diya.', 'Dil dil Pakistan!'],
+  azha: ['Bari Eid mubarak!', 'Gosht kha kha ke chai chahiye.', 'Bakra bara achha tha.', 'Qurbani qabool ho.', 'Hazme ke liye chai.', 'Mehmaan hi mehmaan hain aaj.'],
 } as const;

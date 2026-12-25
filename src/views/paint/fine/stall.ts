@@ -209,13 +209,18 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
   }
 
   // a low stand past the signpost for what goes in the pot: each jar as it is bought
-  if (has('elaichi') || has('adrak') || has('gur')) {
+  if (has('elaichi') || has('adrak') || has('gur') || has('pudina')) {
     const x = x0 + w + 28;
-    shade(x + 7, 8);
+    const long = has('pudina') ? 18 : 14;
+    shade(x + long / 2, long / 2 + 1);
     edged(c, d, (p) => {
-      for (const leg of [x + 1, x + 12]) p.rect(leg, b - 5, 1, 5, C.dwood);
-      p.rect(x, b - 6.2, 14, 1.4, C.wood);
-      p.rect(x, b - 6.2, 14, 0.4, C.lwood);
+      for (const leg of [x + 1, x + long - 2]) p.rect(leg, b - 5, 1, 5, C.dwood);
+      p.rect(x, b - 6.2, long, 1.4, C.wood);
+      p.rect(x, b - 6.2, long, 0.4, C.lwood);
+      if (has('pudina')) {
+        for (const [px, py] of [[14.8, 11], [16.4, 12], [17.6, 10.8], [15.6, 12.8], [17, 13], [16, 10.4]]) p.oval(x + px, b - py, 1.1, 0.8, py > 12 ? '#5ac46a' : '#2f9a48');
+        p.poly([[x + 14.6, b - 9.6], [x + 17.8, b - 9.6], [x + 17.2, b - 6.2], [x + 15.2, b - 6.2]], '#d9eef2');
+      }
       if (has('elaichi')) {
         p.poly([[x + 0.8, b - 6.2], [x + 0.8, b - 10], [x + 1.8, b - 11], [x + 3.6, b - 11], [x + 4.6, b - 10], [x + 4.6, b - 6.2]], '#d9eef2');
         for (const [px, py] of [[1.4, 7], [2.7, 7.3], [2, 8.4], [3.4, 8.2], [1.7, 9.6], [3, 9.5]]) p.oval(x + px, b - py, 0.6, 0.45, '#7fae4a');
@@ -233,6 +238,32 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
       }
     });
   }
+
+  // the big lassi pot with the churning stick standing in it, and a tall steel glass
+  if (has('lassi')) {
+    const x = x0 + w + 47;
+    shade(x + 4, 5);
+    edged(c, d, (p) => {
+      p.line([[x + 4.6, b - 9], [x + 6.6, b - 19]], 0.8, C.wood);
+      p.line([[x + 5.4, b - 19.4], [x + 7.8, b - 18.8]], 0.9, C.dwood);
+      p.poly([[x + 2, b], [x, b - 2.6], [x - 0.2, b - 6], [x + 1.8, b - 8.8], [x + 2.2, b - 10.4], [x + 6, b - 10.4], [x + 6.4, b - 8.8], [x + 8.4, b - 6], [x + 8.2, b - 2.6], [x + 6.2, b]], '#b5673c');
+      p.line([[x + 1.2, b - 6.4], [x + 1.4, b - 3]], 0.7, '#dd8a5a');
+      p.line([[x + 0.2, b - 5], [x + 8, b - 5]], 0.45, '#f4e6d0');
+      p.oval(x + 4.1, b - 10.4, 2.4, 0.8, '#fdf8ea');
+      p.poly([[x - 3.4, b - 6], [x - 1.2, b - 6], [x - 1.5, b], [x - 3.1, b]], STEEL);
+      p.oval(x - 2.3, b - 6, 1.1, 0.45, '#fdf8ea');
+    });
+  }
+
+  // clay lamps on the ground along the front, each with its flame
+  if (has('diya')) edged(c, d, (p) => {
+    for (const dx of [-1, 5.5, 12, w - 12, w - 5.5, w + 1]) {
+      const x = x0 + dx;
+      p.poly([[x - 1.8, b + 0.4], [x + 1.8, b + 0.4], [x + 1, b + 2], [x - 1, b + 2]], '#b5673c');
+      p.poly([[x - 0.6, b + 0.4], [x, b - 1.6], [x + 0.6, b + 0.4]], '#ffc928');
+      p.rect(x - 0.2, b - 0.4, 0.4, 0.8, '#fff6c0');
+    }
+  });
 
   // Nasreen Apa's clay stove, with the karahi on it and what she has fried on a tray
   if (has('nasreen')) {

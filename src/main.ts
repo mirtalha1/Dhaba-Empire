@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup } from './rules/game.ts';
+import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady } from './rules/game.ts';
+import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
 import type { Spice, ThingId } from './rules/things.ts';
 import { cardOf, lessonOn } from './rules/people.ts';
@@ -11,6 +12,7 @@ import { paintFinePerson } from './views/paint/fine/people.ts';
 import { SPRITE } from './views/paint/people.ts';
 import type { Happening } from './rules/morning.ts';
 import type { Good } from './rules/stock.ts';
+import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { panelHtml, updateLive, type View } from './screens/panel.ts';
 import { SMALLEST } from './views/layout.ts';
@@ -83,11 +85,12 @@ function hud(): void {
 /** Brings the picture into step with the game. */
 function show(): void {
   street.morning = g.morning;
-  street.setWeather(weatherOf(g));
+  const on = festivalOn(g.day);
+  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day);
   street.setThings(g.things);
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
-  // nobody holds a class out in the rain
-  street.setLesson(lessonOn(g.people) && weatherOf(g) !== 'rain', g.people.amma.met > 0);
+  // nobody holds a class out in the rain or a dust storm, or at iftar
+  street.setLesson(lessonOn(g.people) && !['rain', 'dust'].includes(weatherOf(g)) && on?.festival.id !== 'ramzan', g.people.amma.met > 0);
 }
 
 function render(): void {
@@ -189,7 +192,7 @@ panel.addEventListener('click', (e) => {
     buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         changing = false;
@@ -201,6 +204,7 @@ panel.addEventListener('click', (e) => {
     else if (act === 'market') market = true;
     else if (act === 'stall') market = false;
     else if (act === 'topup') topUp(g, likelyCups(g));
+    else if (act === 'ready') getReady(g);
     else if (act === 'borrow') borrow(g);
     else if (act === 'page') person = about;
     else if (act === 'closepage') person = null;
@@ -354,4 +358,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { g.day = d; street.setWeather(weather); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d); }, give: (rupees: number) => { g.cash += rupees; render(); } };

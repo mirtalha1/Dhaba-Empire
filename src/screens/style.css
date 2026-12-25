@@ -93,7 +93,7 @@ button.pack small { display: block; color: var(--soft); }
   .shelf { padding-block: 1px; }
 }
 /* On the shortest phones the thing on offer is one line, so that the shelf stays in sight under it. */
-@media (max-height: 600px) and (max-width: 819px) { .thing span small { display: none; } }
+@media (max-height: 600px) and (max-width: 819px) { .thing span small { display: none; } .note.fest .thing span small { display: block; } }
 
 /* The people with names: their rows, their pages and the parts of their stories. */
 canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; background: var(--well); flex: none; }
@@ -118,3 +118,8 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 .pot button { min-width: 62px; min-height: 40px; padding: 2px 8px; background: var(--well); font-weight: 600; font-size: 14px; }
 .pot button.on { background: var(--gold); color: var(--dink); }
 @media (max-height: 660px) and (max-width: 819px) { .pot button { min-height: 34px; min-width: 52px; } }
+
+/* a festival is marked off from an ordinary day */
+.note.fest { border-color: #d98a0b; }
+.note.fest h3 { margin: 0 0 2px; }
+.note.fest .shelf { margin: 6px 0 0; }

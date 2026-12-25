@@ -129,27 +129,27 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (back.stall.day !== 2 || !back.game.away || back.stall.cash !== r.after + back.game.away.share) problems.push(`${name}: time away went wrong: ${JSON.stringify(back.game.away)}`);
   await page.click('[data-do="thanks"]');
   // a new small thing each morning: here all of them at once, bought one tap at a time
-  await page.evaluate(() => { window.chaiCheck.day(22, 'clear'); window.chaiCheck.give(60000); });
+  await page.evaluate(() => { window.chaiCheck.day(31, 'clear'); window.chaiCheck.give(60000); });
   await page.waitForTimeout(600);
   await shot('8-things-for-sale');
   await fits('things for sale');
-  for (let i = 0; i < 22 && (await page.locator('[data-thing]').count()); i++) {
+  for (let i = 0; i < 31 && (await page.locator('[data-thing]').count()); i++) {
     await page.locator('[data-thing]').first().click();
     await page.waitForTimeout(650);
   }
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
-  if (has.length !== 22) problems.push(`${name}: not everything could be bought: ${has.join()}`);
+  if (has.length !== 31) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
   await page.click('[data-masala="adrak"]');
   await shot('9-things');
   await page.click('#closer');
   await page.waitForTimeout(2500);
   await shot('9b-things-closer');
-  await page.evaluate(() => window.chaiCheck.day(22, 'rain'));
+  await page.evaluate(() => window.chaiCheck.day(31, 'rain'));
   await page.waitForTimeout(2500);
   await shot('9c-things-rain');
   await page.click('#closer');
-  await page.evaluate(() => window.chaiCheck.day(22, 'clear'));
+  await page.evaluate(() => window.chaiCheck.day(31, 'clear'));
   await page.click('[data-do="market"]');
   await page.waitForTimeout(600);
   await page.click('[data-do="topup"]');

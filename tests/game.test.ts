@@ -207,7 +207,7 @@ test('the things on the stall each do something, and are bought once, from the m
   assert.equal(buyThing(g, 'garland'), true);
   assert.equal(buyThing(g, 'garland'), false);
   assert.equal(g.cash, START_CASH - THINGS[0].rupees);
-  assert.equal(comingNext(1)?.id, 'rusks');
+  assert.equal(comingNext([], 1)?.id, 'rusks');
 });
 
 test('a stall saved when the slate was the only thing to buy keeps it', () => {

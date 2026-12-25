@@ -2,15 +2,27 @@
 import { C, mix, type Ctx } from '../draw.ts';
 import type { Layout } from '../../layout.ts';
 import type { Weather } from '../../../rules/weather.ts';
+import type { Crop } from '../../../rules/calendar.ts';
 import { edged, Pen } from './pen.ts';
 
-const SKY: Record<Weather, readonly [string, string]> = { clear: ['#5aa9e6', '#ffe3b8'], fog: ['#a9bccb', '#e8e3d8'], rain: ['#54627a', '#aab3bd'] };
+const SKY: Record<Weather, readonly [string, string]> = { clear: ['#5aa9e6', '#ffe3b8'], fog: ['#a9bccb', '#e8e3d8'], rain: ['#54627a', '#aab3bd'], heat: ['#79b6dc', '#fff0c2'], dust: ['#b08f66', '#e6cc98'] };
+/** The sky of an evening in Ramzan. */
+const NIGHT = ['#171c46', '#8a527a'] as const;
+
+/** What stands in the fields: the ground under it, its stems, its heads and how much of each. */
+const FIELD: Record<Crop, { ground: string; stems: readonly [string, string]; heads: readonly [string, string] | null; tall: number }> = {
+  mustard: { ground: '#5f8c36', stems: ['#7aa63e', '#8db84a'], heads: ['#f2d13a', '#ffe980'], tall: 1 },
+  wheat: { ground: '#4f8a3c', stems: ['#6fae44', '#86c454'], heads: ['#b7cf62', '#d3e384'], tall: 1.1 },
+  gold: { ground: '#a98a34', stems: ['#c9a03c', '#dcb64c'], heads: ['#e8c25a', '#ffe08a'], tall: 1.1 },
+  paddy: { ground: '#4d8f8a', stems: ['#6fbf4a', '#8fd45a'], heads: null, tall: 0.8 },
+  stubble: { ground: '#b08a4e', stems: ['#d9b874', '#e9cf8f'], heads: null, tall: 0.4 },
+};
 /** The same scatter every time. */
 const at = (i: number, k: number, n: number) => ((i * k + i * i * 7) % n + n) % n;
 
-export function paintFineSky(c: Ctx, l: Layout, weather: Weather, d: number): void {
+export function paintFineSky(c: Ctx, l: Layout, weather: Weather, d: number, night = false): void {
   const p = new Pen(c, d), { w, horizon: hz } = l;
-  const [top, low] = SKY[weather];
+  const [top, low] = night ? NIGHT : SKY[weather];
   const bands = 26, bh = hz / bands;
   for (let i = 0; i < bands; i++) {
     const col = mix(top, low, (i / (bands - 1)) ** 1.15);
@@ -22,6 +34,13 @@ export function paintFineSky(c: Ctx, l: Layout, weather: Weather, d: number): vo
     for (const [dx, dy, r] of [[0, 0, 6], [6, -2.5, 7], [13, 0, 5.5], [-6, 1, 4], [19, 1.5, 3.5]]) p.oval(x + dx * s, y + dy * s, r * s, r * s * 0.62, body);
     p.oval(x + 6 * s, y + 2.6 * s, 17 * s, 2.4 * s, under);
   };
+  if (night) {
+    for (let i = 0; i < (w * hz) / 260; i++) p.rect(at(i, 97, w * 2) / 2, at(i, 31, Math.max(1, hz - 30)), i % 9 ? 0.4 : 0.9, i % 9 ? 0.4 : 0.9, i % 3 ? '#e9e6ff' : '#fff4c0');
+    // the new moon that everyone looks for
+    const mx = w * 0.2, my = Math.max(14, hz - 64);
+    p.oval(mx, my, 6, 6, '#fdf1c0').oval(mx + 2.6, my - 1.4, 5.4, 5.4, mix(top, low, (my / hz) ** 1.15));
+    return;
+  }
   if (weather === 'rain') for (let i = 0; i < w / 30; i++) cloud(at(i, 71, w), hz - 62 + at(i, 29, 24), 1.2, i % 2 ? '#6b7789' : '#77849a', '#5d6879');
   if (weather === 'clear') {
     for (let i = 0; i < 3; i++) cloud(at(i, 83, w) + 8, hz - 58 + i * 7, 0.7 - i * 0.12, mix('#ffffff', low, 0.2 + i * 0.15), mix('#e9d3c0', low, 0.4));
@@ -31,9 +50,9 @@ export function paintFineSky(c: Ctx, l: Layout, weather: Weather, d: number): vo
   }
 }
 
-export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): void {
+export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, crop: Crop = 'mustard'): void {
   const p = new Pen(c, d), { w, h, horizon: hz, yard, road } = l;
-  const low = SKY[weather][1];
+  const low = SKY[weather][1], field = FIELD[crop];
   const far = (col: string, k: number) => mix(col, low, k);
   // hills
   for (let x = 0; x < w; x += 1 / d) p.rect(x, hz - 16 - Math.sin(x * 0.031 + 1) * 6 - Math.sin(x * 0.09) * 2.2, 1 / d, 24, far('#7f8fc0', 0.55));
@@ -72,15 +91,16 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
     x += r * 1.35;
   }
   p.rect(0, hz + 1, w, yard - hz, far('#3f7a4a', 0.2));
-  // mustard in flower, row behind row, each plant on its stem
-  p.rect(0, hz + 3, w, yard - hz - 3, '#5f8c36');
+  // the fields, row behind row, each plant on its stem
+  p.rect(0, hz + 3, w, yard - hz - 3, field.ground);
   for (let row = 0; row * 2.2 < yard - hz - 3; row++) {
     const y = hz + 4.5 + row * 2.2;
     for (let i = 0, x = (row % 3) * 0.7; x < w; i++, x += 1.5 + at(i + row, 3, 3) * 0.3) {
-      const tall = 1.6 + at(i, 7 + row, 4) * 0.35;
-      p.line([[x, y + 1], [x + 0.3, y - tall]], 0.28, row % 2 ? '#7aa63e' : '#8db84a');
-      p.oval(x + 0.3, y - tall, 0.6, 0.45, (i + row) % 7 ? '#f2d13a' : '#ffe980');
-      if (i % 2) p.oval(x - 0.5, y - tall + 0.8, 0.4, 0.3, '#d9a81e');
+      const tall = (1.6 + at(i, 7 + row, 4) * 0.35) * field.tall;
+      p.line([[x, y + 1], [x + 0.3, y - tall]], 0.28, field.stems[row % 2]);
+      if (!field.heads) continue;
+      p.oval(x + 0.3, y - tall, 0.6, 0.45, field.heads[(i + row) % 7 ? 0 : 1]);
+      if (i % 2) p.oval(x - 0.5, y - tall + 0.8, 0.4, 0.3, field.stems[1]);
     }
   }
   // the electricity poles that follow the road, their wires sagging from one to the next
@@ -124,8 +144,8 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
   if (h > ny + 1) {
     p.rect(0, ny - 1, w, 1, '#34313f').rect(0, ny, w, 2, '#f3e7cc');
     for (let y = ny + 2; y < h; y++) p.rect(0, y, w, 1.2, mix(a, '#8a5a30', Math.min(1, (y - ny) / 40)));
-    p.rect(0, ny + 9, w, h - ny - 9, '#5c9440');
-    for (let i = 0; i < w * 2; i++) { const x = at(i, 19, w * 2) / 2; p.line([[x, ny + 10 + at(i, 3, 5) / 3], [x + 0.5, ny + 6 + at(i, 5, 7) / 2]], 0.3, '#76ac4a'); }
+    p.rect(0, ny + 9, w, h - ny - 9, field.ground);
+    for (let i = 0; i < w * 2; i++) { const x = at(i, 19, w * 2) / 2; p.line([[x, ny + 10 + at(i, 3, 5) / 3], [x + 0.5, ny + 6 + at(i, 5, 7) / 2]], 0.3, field.stems[0]); }
     // across the road, a water channel between its banks, then mustard again
     if (h > ny + 16) {
       p.rect(0, ny + 13, w, 7, '#8a6038').rect(0, ny + 14.4, w, 4.2, '#4f93ad').rect(0, ny + 14.4, w, 0.8, '#356a84');
@@ -134,9 +154,9 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number): v
     for (let row = 0; ny + 24 + row * 2.6 < h + 2; row++) {
       const y = ny + 24 + row * 2.6;
       for (let i = 0, x = (row % 3) * 0.8; x < w; i++, x += 1.9 + at(i + row, 3, 3) * 0.35) {
-        const t = 2.2 + at(i, 7 + row, 4) * 0.45;
-        p.line([[x, y + 1], [x + 0.3, y - t]], 0.3, row % 2 ? '#7aa63e' : '#8db84a');
-        if ((i + row * 3) % 4) p.oval(x + 0.3, y - t, 0.75, 0.55, (i + row) % 7 ? '#f2d13a' : '#ffe980');
+        const t = (2.2 + at(i, 7 + row, 4) * 0.45) * field.tall;
+        p.line([[x, y + 1], [x + 0.3, y - t]], 0.3, field.stems[row % 2]);
+        if (field.heads && (i + row * 3) % 4) p.oval(x + 0.3, y - t, 0.75, 0.55, field.heads[(i + row) % 7 ? 0 : 1]);
       }
     }
   }

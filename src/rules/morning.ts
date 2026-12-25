@@ -1,8 +1,10 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
-import { MOOD, MORNING, PAKORA, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { IFTAR_RUSH } from '../content/calendar.ts';
+import { LASSI, MOOD, MORNING, PAKORA, ROAD_LIKES, WEATHER_PEOPLE } from '../content/economy.ts';
+import { festivalById, type FestivalId } from './calendar.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
-import { CUP_LINES, DEAR_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { CUP_LINES, DEAR_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
 import type { Guest, GuestCup } from './people.ts';
@@ -68,8 +70,10 @@ export interface Tally {
   guests?: GuestCup[];
   /** Buyers who added a rusk. */
   rusks?: number;
-  /** Plates of pakoray sold. */
+  /** Plates of pakoray sold, glasses of lassi, and of whatever was made ready for the festival. */
   pakoras?: number;
+  lassis?: number;
+  extras?: number;
   /** Rupees of elaichi, adrak or gur used. */
   spice?: number;
 }
@@ -100,6 +104,9 @@ export interface Morning {
   guests?: Guest[];
   /** What the things on the stall do. */
   perks: Perks;
+  /** The festival this morning, if it is one, and whether something was made ready for it. */
+  festival?: FestivalId | null;
+  ready?: boolean;
 }
 
 export interface Arrival {
@@ -127,10 +134,11 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, more: number, rain: number): Arrival[] {
-  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * (weather === 'rain' ? rain : WEATHER_PEOPLE[weather]) * more);
-  const total = MORNING.rush.reduce((a, b) => a + b, 0);
-  const slice = MORNING.seconds / MORNING.rush.length;
+function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null): Arrival[] {
+  const crowd = perks.more * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : MORNING.rush;
+  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * (weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather]) * crowd);
+  const total = rush.reduce((a, b) => a + b, 0);
+  const slice = MORNING.seconds / rush.length;
   // nobody sets out so late that the stall has shut before they get there
   const last = MORNING.seconds - MORNING.walkIn - MORNING.think - MORNING.pour - 2;
   const out: Arrival[] = [];
@@ -138,7 +146,7 @@ function arrivals(random: () => number, stars: number, weather: Weather, more: n
     const size = random() < MORNING.party[0] ? 1 : random() < MORNING.party[1] / (MORNING.party[1] + MORNING.party[2]) ? 2 : 3;
     let pick = random() * total;
     let k = 0;
-    while (pick > MORNING.rush[k]) pick -= MORNING.rush[k++];
+    while (pick > rush[k]) pick -= rush[k++];
     const at = Math.min(last, (k + random()) * slice);
     // on their own mostly men; together they are friends, or a family with both in it
     const kind = random();
@@ -160,6 +168,8 @@ export interface Stall {
   /** Today's price of a step of each thing. */
   step: Stock;
   perks: Perks;
+  festival?: FestivalId | null;
+  ready?: boolean;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
@@ -168,7 +178,7 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const due = arrivals(random, stall.stars, stall.weather, stall.perks.more, stall.perks.rain);
+  const due = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null);
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -190,6 +200,8 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     pouringId: null,
     dice: (seed ^ 0x2545f491) | 0,
     perks: { ...stall.perks },
+    festival: stall.festival ?? null,
+    ready: !!stall.ready,
   };
 }
 
@@ -240,7 +252,7 @@ function leave(c: Customer): void {
 }
 
 /** Small talk, which half the time is about the weather when there is some. */
-const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.weather !== 'clear' && throwDie(m) < 0.5 ? WEATHER_LINES[m.weather] : usual);
+const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? WEATHER_LINES[m.weather] : usual);
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
@@ -254,7 +266,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   const theirs = c.who ? PEOPLE[c.who].cup : null;
   /** How many bars the cup is from what they like, and the part that is furthest out. */
   const away = theirs ? theirs.reduce((a, v, i) => a + Math.abs(recipe[i] - v), 0) : 0;
-  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < m.perks.tip) ? MOOD.tip : 0;
+  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < m.perks.tip + (m.festival ? festivalById(m.festival).tips : 0)) ? MOOD.tip : 0;
   m.tally.tips += tip;
   m.tally.sold++;
   m.tally.took += price;
@@ -270,6 +282,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // the dice are only thrown for a rusk when there is a jar to sell from
   if (m.perks.rusk && throwDie(m) < m.perks.rusk) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
   if (m.perks.pakora && throwDie(m) < PAKORA.odds[m.weather]) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
+  if (m.perks.lassi && throwDie(m) < LASSI.odds[m.weather]) m.tally.lassis = (m.tally.lassis ?? 0) + 1;
+  if (m.festival && m.ready && throwDie(m) < festivalById(m.festival).prep.odds) m.tally.extras = (m.tally.extras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
     let part = 0;
@@ -282,7 +296,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   } else if (wrong && throwDie(m) < MOOD.grumble + off * MOOD.grumblePerStep) {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
     c.verdict = CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1];
-  } else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = masala && throwDie(m) < 0.5 ? SPICE_LINES[masala] : HAPPY_LINES;
+  } else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = masala && throwDie(m) < 0.5 ? SPICE_LINES[masala] : m.festival && throwDie(m) < 0.5 ? FESTIVAL_LINES[m.festival] : HAPPY_LINES;
   else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
 }
 
