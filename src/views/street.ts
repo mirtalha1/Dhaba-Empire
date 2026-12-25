@@ -8,6 +8,9 @@ import { sheet } from './paint/draw.ts';
 import { SUN, paintLand, paintSky, paintSun } from './paint/ground.ts';
 import { KEEPER, SPRITE, lookFor, paintFlask, paintPerson, type Look, type Pose } from './paint/people.ts';
 import { paintStall, paintUmbrella } from './paint/stall.ts';
+import { paintFineLand, paintFineSky, paintFineSun } from './paint/fine/ground.ts';
+import { paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
+import { paintFineStall, paintFineUmbrella } from './paint/fine/stall.ts';
 import { RIDES, paintRide, type Ride } from './paint/vehicles.ts';
 
 interface Actor {
@@ -40,8 +43,12 @@ export class Street extends Phaser.Scene {
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
   private closer = false;
-  /** The top left of what is on screen, and how many times it is enlarged. */
-  private view = { x: 0, y: 0, zoom: 1 };
+  /** The top left of what is on screen, and how many screen pixels one unit of the street takes. */
+  private view = { x: 0, y: 0, unit: 1 };
+  private screen = { px: 1, dpr: 1 };
+  /** How finely things are drawn: pixels of drawing to each unit of the street. 1 is the far-off art. */
+  private fine = 1;
+  private layers: string[] = [];
   private clock = 0;
   private ready = false;
 
@@ -53,10 +60,11 @@ export class Street extends Phaser.Scene {
   }
 
   /** The screen changed size: paint the fixed things again and move everyone to their new places. */
-  fit(w: number, h: number): void {
-    const next = layout(w, h);
-    if (next.w === this.place.w && next.h === this.place.h) return;
+  fit(w: number, h: number, px: number, dpr: number): void {
+    const next = layout(w, h), same = next.w === this.place.w && next.h === this.place.h;
+    if (same && px === this.screen.px && dpr === this.screen.dpr) { if (this.ready) this.aim(); return; }
     this.place = next;
+    this.screen = { px, dpr };
     if (this.ready) this.rebuild();
   }
 
@@ -66,22 +74,51 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.rebuild();
   }
 
-  /** The close view is this same street seen from nearer, so the two can never disagree. */
+  /** The close view is this same street seen from nearer, so the two can never disagree. Nearer is drawn finer. */
   setCloser(closer: boolean): void {
     this.closer = closer;
-    if (this.ready) this.aim();
+    if (!this.ready) return;
+    this.aim();
+    this.paintScene();
   }
 
+  /** Whether a tap, in screen pixels from the corner of the picture, landed on the stall or on those crowding it. */
+  onStall(x: number, y: number): boolean {
+    const { stall } = this.place, { view } = this;
+    const at = { x: view.x + x / view.unit, y: view.y + y / view.unit };
+    return at.x > stall.x - 20 && at.x < stall.x + stall.width + 20 && at.y > stall.base - 46 && at.y < stall.base + 26;
+  }
+
+  /** The middle of the table, in screen pixels from the corner of the picture. */
+  get stallSpot(): Spot {
+    const { stall } = this.place, { view } = this;
+    return { x: (stall.x + stall.width / 2 - view.x) * view.unit, y: (stall.base - 10 - view.y) * view.unit };
+  }
+
+  /** Screen pixels in each unit of the street, as it is being looked at. */
+  get unit(): number { return this.view.unit; }
+
   private aim(): void {
-    const l = this.place, camera = this.cameras.main, zoom = this.closer ? 2 : 1;
-    const vw = l.w / zoom, vh = l.h / zoom, b = l.stall.base;
+    const l = this.place, camera = this.cameras.main, { px, dpr } = this.screen, b = l.stall.base;
+    const across = l.w * px, down = l.h * px;
+    let unit = px;
+    this.fine = 1;
+    if (this.closer) {
+      // at least twice as near, and nearer on a tall screen; always a whole number of screen pixels to each pixel drawn
+      const each = dpr >= 3 ? 3 : 2;
+      // on a low, wide screen not so near that feet fall off the bottom
+      const want = Math.min(down / 70, Math.max(2 * px, Math.min(across / 78, down / 100)));
+      this.fine = Math.max(1, Math.min(8, Math.floor(want / each + 0.25)));
+      unit = this.fine * each;
+    }
+    const vw = across / unit, vh = down / unit;
     const within = (v: number, most: number) => Math.round(Math.min(most, Math.max(0, v)));
-    // the stall and both ends of its crowd, down into the road, without cutting off the maker's head
-    const x = this.closer ? within(l.stall.x + 28 - vw / 2, l.w - vw) : 0;
-    const y = this.closer ? within(Math.min(b + 56 - vh, b - 46), l.h - vh) : 0;
-    this.view = { x, y, zoom };
-    camera.setZoom(zoom);
-    camera.centerOn(x + vw / 2, y + vh / 2);
+    // the table a little above the middle, without cutting off the maker's head
+    const x = this.closer ? within(l.stall.x + 26 - vw / 2, l.w - vw) : 0;
+    const y = this.closer ? within(Math.min(b + 34 - vh, b - 46), l.h - vh) : 0;
+    this.view = { x, y, unit };
+    // held by its top left corner, so that it lands on whole pixels whatever the size of the screen
+    camera.setOrigin(0, 0).setZoom(unit).setScroll(x, y);
   }
 
   private texture(key: string, paint: () => HTMLCanvasElement): string {
@@ -89,16 +126,39 @@ export class Street extends Phaser.Scene {
     return key;
   }
 
-  private layer(name: string, depth: number, paint: (c: CanvasRenderingContext2D, l: Layout, weather: Weather) => void): void {
-    const key = `${name}-${this.weather}-${this.place.w}x${this.place.h}`;
-    this.texture(key, () => { const c = sheet(this.place.w, this.place.h); paint(c.getContext('2d')!, this.place, this.weather); return c; });
-    this.fixed.push(this.add.image(0, 0, key).setOrigin(0).setDepth(depth));
+  /** One fixed picture the size of the whole street, far-off or fine. */
+  private layer(name: string, depth: number, paint: (c: CanvasRenderingContext2D) => void): void {
+    const { w, h } = this.place, d = this.fine;
+    const key = `${name}-${this.weather}-${w}x${h}-${d}`;
+    this.texture(key, () => { const c = sheet(w * d, h * d); paint(c.getContext('2d')!); return c; });
+    this.layers.push(key);
+    this.fixed.push(this.add.image(0, 0, key).setOrigin(0).setScale(1 / d).setDepth(depth));
+  }
+
+  /** Everything that does not move. Painted again when the street changes size, weather or how near it is seen. */
+  private paintScene(): void {
+    const l = this.place, d = this.fine, w = this.weather, fine = d > 1;
+    for (const o of this.fixed) o.destroy();
+    this.fixed = [];
+    const before = this.layers;
+    this.layers = [];
+    this.layer('sky', 0, (c) => (fine ? paintFineSky(c, l, w, d) : paintSky(c, l, w)));
+    this.sun?.destroy();
+    this.sun = null;
+    if (w === 'clear') {
+      const key = this.texture(`sun-${d}`, () => { const c = sheet(SUN * d, SUN * d), x = c.getContext('2d')!; if (fine) paintFineSun(x, SUN, d); else paintSun(x); return c; });
+      this.sun = this.add.image(0, 0, key).setScale(1 / d).setDepth(1);
+    }
+    this.layer('land', 2, (c) => (fine ? paintFineLand(c, l, w, d) : paintLand(c, l, w)));
+    // the stall sorts by the line it stands on, so people in front of it are drawn over it
+    this.layer('stall', l.stall.base + 2, (c) => (fine ? paintFineStall(c, l, d) : paintStall(c, l)));
+    if (w === 'rain') this.layer('umbrella', l.stall.base + 4, (c) => (fine ? paintFineUmbrella(c, l, d) : paintUmbrella(c, l)));
+    // whole-street pictures are big, so ones no longer on screen are let go
+    for (const key of before) if (!this.layers.includes(key)) this.textures.remove(key);
   }
 
   private rebuild(): void {
     const l = this.place;
-    for (const o of this.fixed) o.destroy();
-    this.fixed = [];
     for (const a of this.actors.values()) this.remove(a);
     this.actors.clear();
     for (const v of this.vehicles) v.sprite.destroy();
@@ -107,21 +167,14 @@ export class Street extends Phaser.Scene {
     this.keeper?.sprite.destroy();
     this.keeper?.shadow.destroy();
 
-    this.layer('sky', 0, paintSky);
-    this.sun?.destroy();
-    this.sun = null;
-    if (this.weather === 'clear') this.sun = this.add.image(0, 0, this.texture('sun', () => { const c = sheet(SUN, SUN); paintSun(c.getContext('2d')!); return c; })).setDepth(1);
-    this.layer('land', 2, paintLand);
-    // the stall sorts by the line it stands on, so people in front of it are drawn over it
-    this.layer('stall', l.stall.base + 2, paintStall);
-    if (this.weather === 'rain') this.layer('umbrella', l.stall.base + 4, paintUmbrella);
+    this.aim();
+    this.paintScene();
     this.keeper = this.actor('keeper', KEEPER, l.keeper);
     this.keeper.shadow.setVisible(false);
     this.keeper.sprite.setDepth(l.stall.base - 5);
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
-    this.aim();
   }
 
   /** Dawn to noon, fog that lifts a little, rain that does not: drawn over everything, so it is the same from near and far. */
@@ -140,7 +193,7 @@ export class Street extends Phaser.Scene {
     if (this.weather === 'rain') {
       g.fillStyle(0x1a2540, 0.2).fillRect(0, 0, l.w, l.h);
       g.fillStyle(0xcfe0f5, 0.55);
-      for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect((i * 37 + Math.floor(this.clock * 30)) % l.w, (i * 53 + i * i + Math.floor(this.clock * 190)) % l.h, 1, 4);
+      for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect((i * 37 + Math.floor(this.clock * 30)) % l.w, (i * 53 + i * i + Math.floor(this.clock * 190)) % l.h, this.closer ? 0.4 : 1, 4);
     }
   }
 
@@ -155,13 +208,17 @@ export class Street extends Phaser.Scene {
   }
 
   private show(a: Actor, pose: Pose): void {
-    a.sprite.setTexture(this.pose(a.key, a.look, pose));
+    const d = this.fine;
+    a.sprite.setTexture(d > 1 ? this.texture(`${a.key}-${pose}-${d}`, () => paintFinePerson(a.look, pose, d)) : this.pose(a.key, a.look, pose)).setScale(1 / d);
     // the picture faces right, and its feet are not in the middle, so a turned one needs its own anchor
     a.sprite.setFlipX(a.dir < 0);
     a.sprite.setOrigin((a.dir < 0 ? SPRITE.w - SPRITE.footX : SPRITE.footX) / SPRITE.w, SPRITE.footY / SPRITE.h);
-    a.sprite.setPosition(Math.round(a.x), Math.round(a.y));
-    a.shadow.setPosition(Math.round(a.x), Math.round(a.y));
+    a.sprite.setPosition(this.snap(a.x), this.snap(a.y));
+    a.shadow.setPosition(this.snap(a.x), this.snap(a.y));
   }
+
+  /** To the nearest pixel of the drawing. */
+  private snap(v: number): number { return Math.round(v * this.fine) / this.fine; }
 
   /** Walks towards a spot. True once there. */
   private walk(a: Actor, to: Spot, dt: number, speed = WALK_SPEED): boolean {
@@ -176,7 +233,7 @@ export class Street extends Phaser.Scene {
   /** Where someone stops to look at the price before joining a line. */
   private stopFor(c: Customer): Spot {
     const l = this.place;
-    return c.woman ? { x: l.apart[0].x + (c.id % 3) * 10, y: l.edge.right.y } : { x: l.counter.x - 8 + (c.id % 5) * 9, y: l.edge.left.y };
+    return c.woman ? { x: l.apart[0].x + (c.id % 3) * 10, y: l.edge.right.y } : { x: l.counter.x - 20 + (c.id % 4) * 6, y: l.edge.left.y };
   }
 
   private stepCustomer(c: Customer, a: Actor, dt: number): void {
@@ -215,8 +272,9 @@ export class Street extends Phaser.Scene {
     a.sprite.setDepth(Math.round(a.y));
     a.shadow.setDepth(Math.round(a.y) - 0.5);
     if (c.woman && c.served) {
-      a.flask ??= this.add.image(a.x, a.y, this.texture('flask', paintFlask));
-      a.flask.setPosition(Math.round(a.x) + a.dir * 7, Math.round(a.y) - 9).setDepth(Math.round(a.y) + 0.5);
+      const d = this.fine, key = d > 1 ? this.texture(`flask-${d}`, () => paintFineFlask(d)) : this.texture('flask', paintFlask);
+      a.flask ??= this.add.image(a.x, a.y, key);
+      a.flask.setTexture(key).setScale(1 / d).setPosition(this.snap(a.x) + a.dir * 7, this.snap(a.y) - 9).setDepth(Math.round(a.y) + 0.5);
     }
   }
 
@@ -243,8 +301,8 @@ export class Street extends Phaser.Scene {
     }
     this.vehicles = this.vehicles.filter((v) => {
       v.x += v.dir * RIDES[v.ride].speed * dt;
-      // seen from the stall's side, what passes on the road must not hide the people at the table
-      v.sprite.setX(Math.round(v.x)).setAlpha(this.closer ? 0.3 : 1);
+      // the road is behind whoever has come this close: what passes on it is not in the picture
+      v.sprite.setX(Math.round(v.x)).setVisible(!this.closer);
       const gone = v.dir > 0 ? v.x > l.w + 4 : v.x < -RIDES[v.ride].w - 4;
       if (gone) v.sprite.destroy();
       return !gone;
@@ -273,13 +331,18 @@ export class Street extends Phaser.Scene {
       this.actors.delete(id);
     }
     const pouring = this.morning?.pouringId != null;
-    this.show(this.keeper, pouring && Math.sin(this.clock * 9) > 0 ? 'pour' : 'stand');
+    // seen from near, the pan is held steady; far off it bobs so the work can be seen
+    this.show(this.keeper, pouring && (this.closer || Math.sin(this.clock * 9) > 0) ? 'pour' : 'stand');
     // steam off the kettle
     this.steam.clear();
-    const x0 = l.stall.x + 11, y0 = l.stall.base - 25;
-    for (let i = 0; i < 4; i++) {
-      const k = (this.clock * 0.45 + i / 4) % 1;
-      this.steam.fillStyle(0xffffff, (1 - k) * 0.6).fillRect(Math.round(x0 + Math.sin(k * 7 + i) * 2), Math.round(y0 - k * 18), 2 + Math.round(k * 2), 2);
+    const near = this.closer;
+    const x0 = l.stall.x + (near ? 20 : 11), y0 = l.stall.base - (near ? 22 : 25);
+    const puffs = near ? 12 : 4;
+    for (let i = 0; i < puffs; i++) {
+      const k = (this.clock * 0.45 + i / puffs) % 1, x = x0 + Math.sin(k * 7 + i) * 2, y = y0 - k * 18;
+      this.steam.fillStyle(0xffffff, (1 - k) * (near ? 0.4 : 0.6));
+      if (near) this.steam.fillCircle(x, y, 0.5 + k * 1.8);
+      else this.steam.fillRect(Math.round(x), Math.round(y), 2 + Math.round(k * 2), 2);
     }
   }
 
@@ -287,8 +350,9 @@ export class Street extends Phaser.Scene {
   headOf(id: number): Spot | null {
     const a = this.actors.get(id);
     if (!a) return null;
-    const x = (a.x - this.view.x) * this.view.zoom, y = (a.y - 27 - this.view.y) * this.view.zoom;
+    const tall = this.closer ? 31 : 27;
+    const x = (a.x - this.view.x) * this.view.unit, y = (a.y - tall - this.view.y) * this.view.unit;
     // nobody out of the picture gets words above them
-    return x < 0 || x > this.place.w ? null : { x, y };
+    return x < 0 || x > this.place.w * this.screen.px ? null : { x, y };
   }
 }

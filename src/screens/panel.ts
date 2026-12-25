@@ -24,13 +24,20 @@ const TODAY: Record<Weather, readonly [string, string]> = {
 const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
 const NAMES = [['milk', 'Doodh (milk)'], ['patti', 'Patti (tea)'], ['sugar', 'Cheeni (sugar)']] as const;
 
-function stepper(id: string, label: string, shown: string, atLow: boolean, atHigh: boolean): string {
-  return `<div class="step"><span>${label}</span><button data-step="${id}:-1" aria-label="Less ${label}"${atLow ? ' disabled' : ''}>−</button><output>${shown}</output><button data-step="${id}:1" aria-label="More ${label}"${atHigh ? ' disabled' : ''}>+</button></div>`;
+/** How much of one thing goes in the cup: five bars, filled up to the amount. Tap a bar to set it, as in the first game. */
+function bars(i: number, label: string, level: number): string {
+  const five = [1, 2, 3, 4, 5].map((v) => `<button data-cup="${i}.${v}" class="${v <= level ? 'on' : ''}" aria-label="${label} ${v} of 5" aria-pressed="${v === level}"></button>`).join('');
+  return `<div class="rec"><span>${label}</span><div class="pips" role="group" aria-label="${label}">${five}</div></div>`;
 }
 
-function steppers(s: Settings): string {
-  const cup = NAMES.map(([, label], i) => stepper(String(i), label, `${s.recipe[i]} of 5`, s.recipe[i] <= 1, s.recipe[i] >= 5)).join('');
-  return `<div class="steps">${cup}${stepper('price', 'Price of a cup', `Rs ${s.price}`, s.price <= PRICE.min, s.price >= PRICE.max)}</div>
+function priceRow(price: number): string {
+  const label = 'Price of a cup';
+  return `<div class="step"><span>${label}</span><button data-price="-1" aria-label="Lower the price"${price <= PRICE.min ? ' disabled' : ''}>−</button><output>Rs ${price}</output><button data-price="1" aria-label="Raise the price"${price >= PRICE.max ? ' disabled' : ''}>+</button></div>`;
+}
+
+function controls(s: Settings): string {
+  const cup = NAMES.map(([, label], i) => bars(i, label, s.recipe[i])).join('');
+  return `<div class="steps">${cup}${priceRow(s.price)}</div>
     <p class="soft">A cup like this costs you ${rupees(cupCost(s.recipe))} to make.</p>`;
 }
 
@@ -46,14 +53,14 @@ export function panelHtml(v: View): string {
     const [name, about] = TODAY[v.weather];
     return `<h2>Morning ${v.day} · ${name}</h2>
       <p class="soft intro">${about}</p>
-      ${steppers(v.settings)}
+      ${controls(v.settings)}
       <button class="go" data-do="open">Open the stall</button>`;
   }
   const m = v.morning!;
   if (v.phase === 'open') {
     const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time)}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div>`;
     return v.changing
-      ? `${head}${steppers(v.settings)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
+      ? `${head}${controls(v.settings)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
       : `${head}<button class="quiet" data-do="change">Cup and price</button>`;
   }
   const t = m.tally, made = t.took + t.tips - t.cost;

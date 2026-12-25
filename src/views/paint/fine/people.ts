@@ -1,0 +1,228 @@
+// People drawn finely, for when the stall is seen from near. They fill the same box and stand on the same spot as the far-off ones.
+import { C, mix, sheet } from '../draw.ts';
+import { SPRITE, type Look, type Pose } from '../people.ts';
+import { edged, type Pen, type Pt } from './pen.ts';
+
+const INK = '#2a1430';
+const shade = (c: string, k = 0.28) => mix(c, '#2a1450', k);
+const light = (c: string, k = 0.3) => mix(c, '#fff6dc', k);
+
+function glass(p: Pen, x: number, y: number): void {
+  p.poly([[x, y], [x + 3.4, y], [x + 3, y + 4.6], [x + 0.4, y + 4.6]], '#dff1f2');
+  p.poly([[x + 0.3, y + 1], [x + 3.1, y + 1], [x + 2.8, y + 4.3], [x + 0.6, y + 4.3]], C.tea);
+  p.rect(x + 0.3, y + 1, 2.8, 0.6, '#e6bd8a');
+  p.line([[x + 0.7, y + 0.4], [x + 0.9, y + 3.9]], 0.35, '#ffffff');
+}
+
+function hand(p: Pen, x: number, y: number, skin: string): void {
+  p.oval(x, y, 1.35, 1.45, skin);
+  p.oval(x + 0.35, y - 0.4, 0.7, 0.6, light(skin, 0.25));
+  for (const k of [0.15, 0.75]) p.line([[x - 0.3, y + k], [x + 1, y + k + 0.15]], 0.2, shade(skin, 0.35));
+}
+
+/** An arm in its sleeve, from shoulder through elbow to wrist. */
+function arm(p: Pen, pts: readonly Pt[], cloth: string, skin: string): void {
+  p.line(pts, 3.1, cloth);
+  p.line(pts.map(([x, y]) => [x + 0.7, y] as const), 1.1, shade(cloth, 0.2));
+  p.line(pts.map(([x, y]) => [x - 0.75, y - 0.2] as const), 0.6, light(cloth, 0.22));
+  const [x, y] = pts[pts.length - 1], [a, b] = pts[pts.length - 2], len = Math.hypot(x - a, y - b) || 1, dx = (x - a) / len, dy = (y - b) / len;
+  p.line([[x - dx * 1.1 - dy * 1.5, y - dy * 1.1 + dx * 1.5], [x - dx * 1.1 + dy * 1.5, y - dy * 1.1 - dx * 1.5]], 0.45, shade(cloth, 0.38));
+  hand(p, x + dx * 0.9, y + dy * 0.9, skin);
+}
+
+function legs(p: Pen, k: Look, step: number): void {
+  const cloth = k.shal || mix(k.top, '#fff6dc', 0.22);
+  // the back leg, then the front one; a walking step swings them apart and lifts one
+  const swing = [[0, 0, 0, 0], [-2.2, 2.2, 0, 1.2], [0, 0, 0, 0], [1.4, -1.4, 1.2, 0]][step];
+  [[-2.3, swing[0], swing[2], 0.3], [2.1, swing[1], swing[3], 0]].forEach(([x, dx, up, dim]) => {
+    const col = shade(cloth, dim ? 0.2 : 0.04);
+    p.poly([[x - 2.6, -10], [x + 2.6, -10], [x + 1.4 + dx, -1.6 - up], [x - 1.4 + dx, -1.6 - up]], col);
+    p.line([[x - 0.9, -8.5], [x - 0.3 + dx * 0.7, -3.5 - up]], 0.35, shade(col, 0.22));
+    p.line([[x + 0.9, -8.8], [x + 0.9 + dx * 0.5, -5 - up]], 0.35, light(col, 0.3));
+    p.line([[x - 1.3 + dx, -2 - up], [x + 1.3 + dx, -2 - up]], 0.4, shade(col, 0.3));
+    // a leather chappal with its strap
+    p.poly([[x - 1.6 + dx, -1.6 - up], [x + 1.5 + dx, -1.6 - up], [x + 3 + dx, -0.7 - up], [x + 2.8 + dx, 0.1 - up], [x - 1.7 + dx, 0.1 - up]], '#6e3a22');
+    p.line([[x - 1.6 + dx, -0.1 - up], [x + 2.8 + dx, -0.1 - up]], 0.4, '#3d1f14');
+    p.line([[x - 0.3 + dx, -1.5 - up], [x + 1.3 + dx, -0.7 - up]], 0.45, '#b06a3a');
+  });
+}
+
+function head(p: Pen, k: Look): void {
+  const skin = k.skin, dark = shade(skin, 0.3), lit = light(skin, 0.22);
+  const hair = k.grey ? '#d9d3d0' : '#2b1b23', strand = k.grey ? '#ffffff' : '#5a424e';
+  // neck, then the skull and jaw
+  p.poly([[-1.4, -21.6], [2, -21.6], [2.2, -18.6], [-1.6, -18.6]], dark);
+  if (!k.f) p.poly([[-4.3, -27], [-2, -28.6], [0, -22], [-3.4, -21.6]], hair);
+  p.poly([[-3.4, -28], [-1, -29.6], [2.4, -29.4], [4.3, -27.6], [4.5, -23.4], [3.7, -21.4], [2, -20.3], [-0.3, -20.6], [-2.4, -22], [-3.6, -24.5]], skin);
+  p.poly([[-3.4, -27.6], [-1.6, -28.4], [-1.4, -22], [-2.4, -22], [-3.6, -24.5]], dark);
+  p.oval(2.9, -23.2, 0.9, 0.7, lit);
+  // ear
+  p.oval(-1.7, -24.2, 1.05, 1.4, skin);
+  p.oval(-1.6, -24.1, 0.5, 0.75, dark);
+  // eyes: white, iris, a lid above, a brow above that
+  for (const [x, w] of [[1.05, 0.95], [3.5, 0.68]] as const) {
+    p.oval(x, -24.6, w, 0.72, '#fdf6ee');
+    p.oval(x + 0.22, -24.55, Math.min(0.5, w * 0.62), 0.6, '#2a1a1c');
+    p.rect(x + 0.05, -24.95, 0.25, 0.25, '#ffffff');
+    p.line([[x - w, -25.1], [x, -25.45], [x + w, -25.15]], 0.3, k.f ? INK : dark);
+    p.line([[x - w - 0.15, -26.35], [x + 0.1, -26.8], [x + w, -26.45]], k.f ? 0.35 : 0.65, k.grey ? '#b9b0ae' : hair);
+  }
+  // nose
+  p.line([[2.7, -25], [3.5, -22.9]], 0.35, dark);
+  p.oval(3.55, -22.75, 0.75, 0.55, skin);
+  p.line([[2.6, -22.3], [3.9, -22.3]], 0.3, dark);
+  // mouth, and what grows round it
+  p.line([[1.3, -21.1], [2.5, -20.85], [3.5, -21.15]], 0.4, k.f ? '#c23a50' : '#8e4034');
+  if (k.f) {
+    p.line([[1.6, -20.65], [3, -20.6]], 0.4, '#e0707c');
+    p.oval(0.6, -22.4, 0.85, 0.55, mix(skin, '#e0605a', 0.3));
+    p.oval(-1.8, -22.4, 0.45, 0.65, C.gold);
+    p.rect(3.7, -22.8, 0.4, 0.4, C.gold);
+    for (const x of [0.2, 3.9]) p.line([[x, -25.2], [x + (x > 2 ? 0.5 : -0.5), -25.6]], 0.25, INK);
+  } else if (k.beard) {
+    p.poly([[-2.6, -23.4], [-1.2, -22.2], [1.1, -21.7], [2.2, -20.5], [3.8, -21.6], [4.6, -20.2], [3.6, -18.2], [1.4, -16.8], [-0.8, -17.6], [-2.4, -20]], hair);
+    p.line([[1.2, -21.15], [3.4, -21.15]], 0.4, '#a34b40');
+    p.line([[1, -21.9], [2.4, -22.1], [3, -21.7], [4.4, -21.6]], 0.6, hair);
+    for (const [a, b] of [[-1.4, -20.6], [0, -19.6], [1.6, -19.2], [-0.4, -18.4], [2.8, -19.4], [0.9, -20.3]]) p.line([[a, b], [a + 0.4, b + 1.1]], 0.25, strand);
+  } else if (k.mush) {
+    p.poly([[0.5, -21], [1.4, -22.2], [2.8, -21.9], [4, -22.3], [4.8, -21], [3.6, -21.4], [2.6, -21.15], [1.4, -21.35]], hair);
+    p.line([[1.3, -21.8], [2.4, -21.7]], 0.25, strand);
+  }
+}
+
+function headwear(p: Pen, k: Look): void {
+  const hair = k.grey ? '#d9d3d0' : '#2b1b23', strand = k.grey ? '#ffffff' : '#5a424e';
+  const u = k.dup ?? C.teal;
+  if (k.f) {
+    // a parting of hair, then the dupatta over the head and down the back, with its gold edge
+    p.poly([[-3.6, -27.6], [-1, -29.8], [2.6, -29.5], [4.4, -27.4], [2.4, -27.9], [1, -28.4], [-1.6, -27.4], [-2.6, -25], [-3.2, -22.6]], hair);
+    p.line([[1, -29.4], [-1.8, -27], [-2.9, -24]], 0.3, strand);
+    p.poly([[-4.6, -28.8], [-1.2, -31.4], [2.8, -31], [4.9, -28.4], [3.6, -28.9], [0.8, -29.9], [-2.2, -28], [-3, -25], [-2.8, -21.6], [-4, -18.4], [-6, -12], [-6.4, -5.5], [-8, -6], [-7.6, -14], [-6.2, -20], [-6, -25.4]], u);
+    p.line([[-4.4, -28], [-5.6, -23], [-6.6, -15], [-7.2, -7]], 0.9, shade(u, 0.3));
+    p.line([[-2.6, -30], [0.6, -30.7], [3, -30.1]], 0.7, light(u, 0.4));
+    p.line([[4.6, -28.3], [3.5, -28.8], [0.8, -29.8], [-2.1, -27.9], [-2.9, -25], [-2.7, -21.6], [-4, -18.2], [-5.9, -11.8], [-6.3, -5.6]], 0.5, C.gold);
+    for (const [a, b] of [[-4.6, -24.6], [-5.2, -19], [-5.6, -13.6], [-6.8, -9.4], [-2.6, -29.2]]) p.oval(a, b, 0.4, 0.4, light(u, 0.6));
+  } else if (k.hat === 1) {
+    // a woollen pakol, rolled at the rim
+    p.poly([[-4.2, -28], [-3.2, -30.4], [0.2, -31.2], [3.6, -30.4], [4.8, -28.4]], '#c9a26b');
+    p.poly([[-4.6, -28.4], [5.2, -28.6], [5.4, -27.2], [-4.6, -26.8]], '#a8814e');
+    p.line([[-4.4, -27.6], [5.2, -27.9]], 0.3, '#7a5a34');
+    p.line([[-2.4, -30.2], [1.2, -30.7], [3, -30.1]], 0.4, '#e2c391');
+  } else if (k.hat === 2) {
+    // a turban wound in folds, one end hanging behind
+    p.poly([[-4.4, -26.4], [-5.4, -24], [-6.8, -18.5], [-4.8, -18], [-3.8, -24]], shade(u, 0.2));
+    p.line([[-5.6, -23], [-5.8, -19]], 0.4, light(u, 0.3));
+    p.poly([[-4.6, -26.4], [-4.8, -29.2], [-2.4, -31.6], [1.2, -32.2], [4.2, -30.8], [5.2, -27.4], [2, -28], [-1.6, -27.2]], u);
+    for (const [a, b, c, e] of [[-4.4, -28.2, 1.6, -31.6], [-2.8, -27.2, 3.8, -30.4], [0.4, -27.8, 5, -28.8]]) p.line([[a, b], [(a + c) / 2, (b + e) / 2 - 0.4], [c, e]], 0.45, shade(u, 0.34));
+    p.line([[-3, -30.4], [0, -31.7], [2.6, -31.4]], 0.5, light(u, 0.45));
+  } else if (k.hat === 3) {
+    // a white cap, worked in holes
+    p.poly([[-3.8, -27.4], [-2.8, -30], [0.2, -30.8], [3.2, -30], [4.5, -27.8]], '#fffaf0');
+    p.line([[-3.8, -27.7], [4.5, -28.1]], 0.7, '#d5ccdc');
+    for (let i = 0; i < 4; i++) p.oval(-2.2 + i * 1.8, -29 - (i % 2) * 0.3, 0.35, 0.35, '#b9aec6');
+  } else {
+    p.poly([[-3.9, -25], [-4.4, -28], [-2.4, -30.4], [1, -30.8], [3.8, -29.6], [4.6, -27], [2.8, -28], [0, -27.8], [-1.6, -26.6], [-2.6, -25]], hair);
+    for (const [a, b] of [[-2.6, -29], [-0.4, -29.8], [1.8, -29.6], [-3.4, -27]]) p.line([[a, b], [a + 1.3, b - 0.5]], 0.3, strand);
+  }
+}
+
+function figure(p: Pen, k: Look, pose: Pose): void {
+  const step = pose.startsWith('walk') ? Number(pose[4]) : 0;
+  const hold = pose === 'hold' || pose === 'sithold', pour = pose === 'pour';
+  const top = k.top, dk = shade(top), lt = light(top);
+  const sleeve = k.shawl || top;
+  const hem = k.f ? -6 : -7.5;
+  // the arm on the far side
+  if (!k.f) arm(p, [[-4, -18], [-6, -13.6], [-5.8 + (step === 1 ? 1.4 : step === 3 ? -1 : 0), -9.6]], shade(sleeve, 0.22), shade(k.skin, 0.2));
+  legs(p, k, step);
+  // the kameez, falling from the shoulders
+  p.poly([[-3, -20], [3.4, -20], [5.2, -18.4], [5, -12.5], [5.9, hem], [2, hem + 0.5], [-2, hem + 0.2], [-5.6, hem], [-4.8, -12.5], [-5.2, -18.4]], top);
+  p.poly([[-5.2, -18.4], [-3.4, -19.2], [-2.8, -12.5], [-3.6, hem + 0.1], [-5.6, hem], [-4.8, -12.5]], dk);
+  p.line([[3.8, -17.4], [3.6, -12.5], [4.4, hem - 0.6]], 0.7, lt);
+  p.line([[-1.6, -12.4], [-2, hem]], 0.35, dk);
+  p.line([[1.8, -11.6], [2.4, hem]], 0.35, shade(top, 0.18));
+  p.line([[-5.4, hem - 0.3], [5.7, hem - 0.3]], 0.6, k.f ? k.dup! : shade(top, 0.34));
+  if (k.f) {
+    for (const [a, b] of [[-2.6, -15.6], [0.4, -13.4], [2.6, -16], [-1.4, -10.4], [2.4, -9.4], [3.6, -12.6], [0, -17]]) { p.oval(a, b, 0.55, 0.55, k.dup!); p.rect(a - 0.15, b - 0.15, 0.3, 0.3, C.gold); }
+    p.line([[-1.6, -19.6], [1, -18], [3, -19.6]], 0.5, C.gold);
+  } else if (!k.apron) {
+    // collar, placket and buttons
+    p.line([[1.1, -19.4], [1.3, -13.2]], 0.35, dk);
+    for (const y of [-18.2, -16.2, -14.2]) p.oval(1.85, y, 0.36, 0.36, mix(top, INK, 0.55));
+    p.poly([[-1.8, -20.4], [1.2, -19.2], [3.4, -20.4], [3.2, -19], [1.2, -18.2], [-1.6, -19]], lt);
+  }
+  if (k.vest) {
+    const v = k.vest;
+    p.poly([[-3.2, -19.8], [-0.6, -19.4], [0.6, -16], [0.2, -10.4], [-5, -10.8], [-5, -18.2]], v);
+    p.poly([[2.6, -19.6], [4.8, -18.4], [4.7, -10.6], [2, -10.4], [1.8, -16]], mix(v, '#ffffff', 0.14));
+    p.line([[-0.6, -19.4], [0.6, -16], [0.2, -10.4]], 0.4, mix(v, INK, 0.45));
+    p.line([[2.6, -19.4], [1.8, -16], [2, -10.6]], 0.4, mix(v, INK, 0.45));
+    for (const y of [-15.2, -13, -11.6]) p.oval(2.6, y, 0.35, 0.35, C.gold);
+    p.line([[-4, -13], [-1.6, -12.8]], 0.35, mix(v, INK, 0.5));
+  }
+  if (k.apron) {
+    const a = k.apron;
+    p.line([[-1.6, -19.8], [-1.8, -15.4]], 0.55, a);
+    p.line([[3, -19.8], [3.2, -15.4]], 0.55, a);
+    p.poly([[-2.6, -15.8], [4, -15.8], [4.6, -7], [-3.2, -7]], a);
+    p.rect(-2.6, -15.8, 6.6, 0.8, C.white);
+    p.line([[-4.6, -13], [4.4, -13]], 0.55, shade(a, 0.3));
+    p.poly([[-0.6, -11.8], [2.8, -11.8], [2.5, -9.2], [-0.3, -9.2]], shade(a, 0.22));
+    p.line([[-0.6, -11.8], [2.8, -11.8]], 0.35, light(a, 0.35));
+    // a checked cloth over the shoulder, for the hot handle
+    p.poly([[-4.8, -19.4], [-2, -20], [-2.4, -13.6], [-4.8, -14]], '#e9e2cf');
+    for (const y of [-18, -16, -14.6]) p.line([[-4.8, y], [-2.2, y - 0.3]], 0.4, C.teal);
+  }
+  if (k.shawl) {
+    const u = k.shawl, ud = shade(u, 0.3);
+    p.poly([[-3, -20.4], [3.4, -20.2], [5.6, -18], [2, -17.2], [-0.8, -17.8], [-2.4, -10], [-6.2, -9.4], [-5.8, -18.4]], u);
+    p.line([[-4.6, -18.6], [-4.4, -10.4]], 0.8, ud);
+    p.line([[-3, -19.6], [1, -18.8], [4.8, -18.4]], 0.5, light(u, 0.3));
+    p.line([[-6, -11], [-2.4, -11.6]], 0.6, C.gold);
+    for (let x = -5.8; x < -2.4; x += 0.9) p.line([[x, -9.6], [x - 0.2, -8.2]], 0.35, ud);
+  }
+  head(p, k);
+  headwear(p, k);
+  // the near arm, in front of everything
+  const swing = step === 1 ? -1.6 : step === 3 ? 1.6 : 0;
+  if (pour) {
+    // lifting the pan and pouring from a height, the way it is done
+    arm(p, [[4, -17.8], [9.4, -17.2], [11.4, -21]], sleeve, k.skin);
+    // the pan tipped over, its lip low, and the chai falling in a bend
+    p.poly([[6.4, -22.2], [9.8, -25.2], [12, -22.8], [8.6, -19.8]], '#aebbc3');
+    p.line([[6.6, -22.2], [9.8, -25]], 0.55, '#eef4f6');
+    p.line([[7, -22], [7.4, -23], [9.8, -24.6]], 0.6, C.tea);
+    p.line([[6.6, -21.8], [6, -20.2], [6.2, -17], [6.5, -12]], 0.95, C.tea);
+    p.line([[6.4, -20], [6.7, -13]], 0.3, '#e6bd8a');
+    for (const [x, y] of [[5.4, -13.4], [7.6, -14]]) p.oval(x, y, 0.4, 0.4, '#e6bd8a');
+  } else if (hold) {
+    arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
+    glass(p, 8.4, -16.8);
+    for (const y of [-14.6, -13.4]) p.line([[9.2, y], [11, y + 0.1]], 0.75, k.skin);
+    if (k.f) for (const x of [6.4, 7.2]) p.line([[x, -14.8], [x + 0.2, -12.4]], 0.4, C.gold);
+  } else {
+    arm(p, [[4.2, -18], [5.6, -13.4], [5.2 + swing, -9.4]], sleeve, k.skin);
+    if (k.f) for (const y of [-10.6, -11.4]) p.line([[4 + swing * 0.8, y], [6.4 + swing * 0.8, y + 0.2]], 0.4, C.gold);
+  }
+}
+
+/** One person in one pose, facing right, with `d` pixels to each unit of the street. */
+export function paintFinePerson(look: Look, pose: Pose, d: number): HTMLCanvasElement {
+  const out = sheet(SPRITE.w * d, SPRITE.h * d);
+  edged(out.getContext('2d')!, d, (p) => figure(p, look, pose), SPRITE.footX, SPRITE.footY);
+  return out;
+}
+
+export function paintFineFlask(d: number): HTMLCanvasElement {
+  const out = sheet(7 * d, 10 * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    p.poly([[1, 3.4], [2, 2.8], [5, 2.8], [6, 3.4], [6, 8.6], [5.4, 9.2], [1.6, 9.2], [1, 8.6]], C.teal);
+    p.line([[1.8, 3.6], [1.8, 8.4]], 0.6, '#5fd0cc');
+    p.rect(5, 3.4, 0.8, 5.4, C.dteal);
+    p.rect(2, 1, 3, 1.8, C.steel);
+    p.rect(2, 1, 0.7, 1.8, '#ffffff');
+    p.rect(1, 6, 5, 0.9, C.gold);
+    p.line([[1.4, 3], [3.5, 0.6], [5.6, 3]], 0.35, C.steel);
+  });
+  return out;
+}

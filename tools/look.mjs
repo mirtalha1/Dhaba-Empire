@@ -36,8 +36,8 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('1-before');
   await fits('before');
   // tap the way a player would
-  await page.click('[data-step="1:1"]');
-  await page.click('[data-step="price:1"]');
+  await page.click('[data-cup="1.4"]');
+  await page.click('[data-price="1"]');
   await page.click('[data-do="open"]');
   await page.waitForTimeout(9000);
   await shot('2-first-customers');
@@ -45,8 +45,18 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(7000);
   await shot('3-busy');
   await fits('busy');
-  await page.click('#closer');
-  await page.waitForTimeout(600);
+  // the sky is not the stall, the table is; a second tap on the picture steps back
+  const near = () => page.getAttribute('#closer', 'aria-pressed');
+  const tap = async (at) => { await (name === 'wide' ? page.mouse.click(at.x, at.y) : page.touchscreen.tap(at.x, at.y)); await page.waitForTimeout(700); };
+  const stallAt = () => page.evaluate(() => window.chaiCheck.stallAt());
+  const table = await stallAt();
+  await tap({ x: 30, y: table.y - 110 });
+  if ((await near()) !== 'false') problems.push(`${name}: a tap on the sky came closer`);
+  await tap(table);
+  if ((await near()) !== 'true') problems.push(`${name}: a tap on the stall did not come closer`);
+  await tap(await stallAt());
+  if ((await near()) !== 'false') problems.push(`${name}: a second tap did not step back`);
+  await tap(table);
   await shot('3b-closer');
   await fits('closer');
   for (const weather of ['fog', 'rain']) {
@@ -59,9 +69,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('3d-rain');
   await page.evaluate(() => window.chaiCheck.day(1, 'clear'));
   await page.click('[data-do="change"]');
-  await page.click('[data-step="1:-1"]');
-  await page.click('[data-step="1:-1"]');
-  await page.click('[data-step="1:-1"]');
+  await page.click('[data-cup="1.1"]');
+  const filled = await page.locator('.pips button.on[data-cup^="1."]').count();
+  if (filled !== 1) problems.push(`${name}: one bar of patti shows as ${filled}`);
   await page.waitForTimeout(8000);
   await shot('4-changing');
   await fits('changing');

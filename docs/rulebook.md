@@ -19,6 +19,9 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | The same remark over and over | A line is not said again until the rest of its list has been. No short lists | tests/ |
 | Seating that would not happen in rural Punjab | Women never sit or stand among men they do not know: they wait apart and take their chai with them. Any seating added later keeps this | tests/ |
 | Too much on day one | A new stall is one table with no stars. Seats, roof, walls and the rest are each earned | By hand, tests/ for the stars |
+| Something familiar from the old game dropped or changed without a word (tap to look closer, recipe bars) | Compare each step with the old game. Keep what is familiar, or say what differs when delivering | By hand against the old game; tools/look.mjs taps the stall |
+| Coming closer only made the same pixels bigger | Nearer and bigger screens bring new detail: art is drawn finer, in the same places | Screenshots at all three sizes, looked at before sending |
+| A tap works with a mouse but not on a phone | Phaser takes no input; the page reads taps | tools/look.mjs taps by touch on the phone sizes |
 | Picture left at its old size on some screens | Set Phaser's zoom after its size: resize alone skips the screen size when zoom is exactly 1 | tools/look.mjs fails if the picture does not fill its space |
 
 How we work: one thread changes the code at a time. No review agents unless Mir asks (usage). Each step waits until Mir has played the one before. Nephew's web link comes once saving works (step 3).

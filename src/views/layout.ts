@@ -42,9 +42,10 @@ export function layout(w: number, h: number): Layout {
     road,
     stall: { x, width, base },
     keeper: { x: x + 37, y: base - 4 },
-    counter: { x: x + 4, y: base + 8 },
-    standing: [{ x: x + 6, y: base + 20 }, { x: x - 14, y: base + 22 }, { x: x + 24, y: base + 23 }, { x: x - 32, y: base + 20 }],
-    queue: [0, 1, 2, 3].map((i) => ({ x: x - 8 - i * 11, y: base + 9 + (i % 2) * 3 })),
+    counter: { x: x - 6, y: base + 10 },
+    // far enough down that their heads stay under the table top, so the kettle is never hidden
+    standing: [{ x: x + 6, y: base + 23 }, { x: x - 13, y: base + 22 }, { x: x + 25, y: base + 23 }, { x: x - 31, y: base + 21 }],
+    queue: [0, 1, 2, 3].map((i) => ({ x: x - 17 - i * 11, y: base + 9 + (i % 2) * 3 })),
     apart: [{ x: x + 62, y: base + 9 }, { x: x + 75, y: base + 12 }, { x: x + 87, y: base + 7 }],
     farLane: road + 14,
     nearLane: Math.min(h - 2, road + 42),

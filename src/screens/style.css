@@ -17,7 +17,7 @@ button:disabled { opacity: .35; cursor: default; }
 #stars i { width: 18px; height: 18px; background: linear-gradient(90deg, var(--gold) var(--f), #7d0c1f var(--f)); clip-path: polygon(50% 0, 64% 34%, 100% 38%, 73% 62%, 82% 100%, 50% 79%, 18% 100%, 27% 62%, 0 38%, 36% 34%); }
 
 #scene { position: relative; overflow: hidden; background: #8fc9e0; }
-#game { position: absolute; left: 0; top: 0; }
+#game { position: absolute; left: 0; top: 0; touch-action: manipulation; }
 #game canvas { display: block; image-rendering: pixelated; }
 #over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .bub { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #1c1226; font-size: 14px; line-height: 1.2; font-weight: 600; padding: 4px 8px; width: max-content; max-width: 170px; box-shadow: 0 3px 0 #1c122655; }
@@ -33,6 +33,12 @@ button:disabled { opacity: .35; cursor: default; }
 .step button { height: 42px; background: var(--well); font-size: 24px; line-height: 1; }
 .step output { text-align: center; font-size: 22px; font-family: "Jersey 15", system-ui, sans-serif; }
 .steps { display: grid; gap: 4px; }
+.rec { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--card); padding: 1px 2px 1px 10px; font-weight: 600; }
+.pips { display: flex; }
+.pips button { width: 38px; height: 44px; display: grid; place-items: center; }
+.pips button::before { content: ""; width: 32px; height: 24px; background: var(--well); box-shadow: inset 0 -4px 0 #0004; }
+.pips button.on::before { background: var(--gold); }
+@media (max-width: 380px) { .pips button { width: 34px; } .pips button::before { width: 29px; } }
 .go { min-height: 52px; background: var(--gold); color: var(--dink); font-size: 27px; }
 .quiet { min-height: 44px; background: var(--card); font-weight: 600; }
 .bar { height: 8px; background: var(--well); }
@@ -49,7 +55,8 @@ button:disabled { opacity: .35; cursor: default; }
   #panel .intro { display: none; }
   .steps { gap: 3px; }
   .step { padding-block: 1px; }
-  .step button { height: 34px; }
+  .step button, .pips button { height: 34px; }
+  .pips button::before { height: 18px; }
   .step output { font-size: 19px; }
   .go { min-height: 42px; font-size: 23px; }
   .quiet { min-height: 38px; }

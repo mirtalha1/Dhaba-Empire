@@ -31,6 +31,8 @@ const game = new Phaser.Game({
   pixelArt: true,
   banner: false,
   audio: { noAudio: true },
+  // Phaser takes no input: taps are read by the page. Left on, it swallows the tap on a touch screen
+  input: { mouse: false, touch: false, keyboard: false, gamepad: false },
   scale: { mode: Phaser.Scale.NONE },
   scene: street,
 });
@@ -43,11 +45,12 @@ function fit(): void {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const px = Math.max(1, Math.floor(Math.min((cw * dpr) / SMALLEST.w, (ch * dpr) / SMALLEST.h)));
   const w = Math.ceil((cw * dpr) / px), h = Math.ceil((ch * dpr) / px);
-  zoom = px / dpr;
+  // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
+  zoom = 1 / dpr;
   // zoom goes last: Phaser's resize leaves the old size on screen when the new zoom is exactly 1
-  game.scale.resize(w, h);
+  game.scale.resize(w * px, h * px);
   game.scale.setZoom(zoom);
-  street.fit(w, h);
+  street.fit(w, h, px, dpr);
 }
 new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
@@ -78,13 +81,13 @@ function render(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { step, do: act } = button.dataset;
-  if (step) {
-    const [what, way] = step.split(':');
-    if (what === 'price') settings.price = Math.min(PRICE.max, Math.max(PRICE.min, settings.price + Number(way) * PRICE.step));
+  const { cup, price, do: act } = button.dataset;
+  if (cup || price) {
+    if (price) settings.price = Math.min(PRICE.max, Math.max(PRICE.min, settings.price + Number(price) * PRICE.step));
     else {
-      const i = Number(what) as 0 | 1 | 2;
-      if (i < PARTS.length) settings.recipe[i] = Math.min(5, Math.max(1, settings.recipe[i] + Number(way)));
+      // "1.4" is the second thing in the cup, set to four bars
+      const [i, level] = cup!.split('.').map(Number);
+      if (i < PARTS.length) settings.recipe[i as 0 | 1 | 2] = level;
     }
     if (morning && phase === 'open') morning.settings = structuredClone(settings);
   } else {
@@ -115,12 +118,27 @@ panel.addEventListener('click', (e) => {
 });
 
 // ---- near or far
-$('closer').addEventListener('click', () => {
-  const button = $('closer'), closer = button.getAttribute('aria-pressed') !== 'true';
-  button.setAttribute('aria-pressed', String(closer));
-  button.textContent = closer ? 'Step back' : 'Look closer';
+// A tap on the stall comes closer, and a tap on the picture steps back. The button does the same and can be seen.
+const isCloser = () => $('closer').getAttribute('aria-pressed') === 'true';
+function look(closer: boolean): void {
+  $('closer').setAttribute('aria-pressed', String(closer));
+  $('closer').textContent = closer ? 'Step back' : 'Look closer';
   street.setCloser(closer);
+}
+/** Where a pointer is on the picture, in screen pixels. */
+const onPicture = (e: MouseEvent) => {
+  const box = game.canvas.getBoundingClientRect();
+  return [(e.clientX - box.left) / zoom, (e.clientY - box.top) / zoom] as const;
+};
+$('closer').addEventListener('click', () => look(!isCloser()));
+$('game').addEventListener('click', (e) => {
+  if (isCloser()) look(false);
+  else if (street.onStall(...onPicture(e))) look(true);
 });
+$('game').addEventListener('pointermove', (e) => {
+  $('game').style.cursor = isCloser() || street.onStall(...onPicture(e)) ? 'pointer' : '';
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isCloser()) look(false); });
 
 // ---- words above heads and money going up
 const bubbles = new Map<number, HTMLElement>();
@@ -137,7 +155,7 @@ function coin(h: Extract<Happening, { type: 'paid' }>): void {
   el.className = 'coin';
   el.textContent = h.tip ? `+Rs ${h.rupees} and Rs ${h.tip} tip` : `+Rs ${h.rupees}`;
   over.append(el);
-  place(el, at.x, at.y + 6);
+  place(el, at.x, at.y + 6 * street.unit);
   setTimeout(() => el.remove(), 1400);
 }
 
@@ -190,4 +208,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { skip: (s: number) => tick(s), state: () => ({ phase, stall: { ...stall }, morning }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { stall.day = d; street.setWeather(weather); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), state: () => ({ phase, stall: { ...stall }, morning }), day: (d: number, weather: 'clear' | 'fog' | 'rain') => { stall.day = d; street.setWeather(weather); } };
