@@ -44,6 +44,9 @@ import { CREW_LINES } from './content/lines.ts';
 import { CREW_IDS, SAY, STANDS, STORIES, type Crew } from './content/crew.ts';
 import type { ShopId } from './content/bazaar.ts';
 import { setTray } from './rules/bazaar.ts';
+import { weekday } from './rules/week.ts';
+import { join, myTurn, swap } from './rules/kameti.ts';
+import { breakPot, setShare, takeOut } from './rules/gullak.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
@@ -68,6 +71,10 @@ let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
 let visiting: Morning | null = null;
 let said: View['said'] = null;
+/** How many pages back the daybook is open. */
+let leaf = 0;
+/** The size of kameti place picked, before a slip is drawn. */
+let slip: number | null = null;
 // what earned the day's money is kept for the day it was worked out for
 let worked: { day: number; list: View['earned'] } | null = null;
 /** With nothing kept in this browser, the other copy is waited for before a new stall is begun. */
@@ -192,7 +199,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, shop, trying, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, shop, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -201,7 +208,7 @@ function hud(): void {
   const sky = weatherOf(g), chip = `${g.day} ${sky}`;
   if ($('today').dataset.v !== chip) {
     $('today').dataset.v = chip;
-    $('today').innerHTML = `<img src="${skyIcon(sky)}" alt=""><b>Day ${g.day}</b><span>${TODAY[sky][0]}</span>`;
+    $('today').innerHTML = `<img src="${skyIcon(sky)}" alt=""><b>Day ${g.day}</b><span>${weekday(g.day).name} · ${TODAY[sky][0]}</span>`;
   }
   const stars = g.stars.toFixed(2);
   if ($('stars').dataset.v !== stars) {
@@ -580,6 +587,23 @@ function press(e: Event): void {
       if (g.phase === 'before') g.wire = (about as string) === 'tv' ? 'tv' : 'bulbs';
     } else if (act === 'tray') {
       if (setTray(g, about as string as ShopId, (reply as string) === '1')) sound.play('tap');
+    } else if (act === 'kam') {
+      const word = about as string;
+      if (word === 'size') slip = Number(reply);
+      else if (word === 'slip' && slip !== null) {
+        if (join(g, slip, Number(reply))) { sound.play('buy'); toast(`You drew evening ${myTurn(g) + 1}.`); slip = null; }
+      } else if (word === 'swap') { if (swap(g, (reply as string) === 'yes')) sound.play('tap'); }
+    } else if (act === 'pot') {
+      // "pot.part.50" sets the share, in hundredths
+      const word = about as string;
+      if (word === 'part') setShare(g, Number(reply) / 100);
+      else if (word === 'out') { if (takeOut(g)) sound.play('coin'); }
+      else if (word === 'break') {
+        const bought = breakPot(g);
+        if (bought) { sound.play('buy'); toast(`${bought.name}: yours. Shabaash!`); got(bought.id); }
+      }
+    } else if (act === 'leaf') {
+      leaf = Math.max(0, Math.min((g.diary?.days.length ?? 1) - 1, leaf + ((about as string) === 'older' ? 1 : -1)));
     } else if (act === 'leave') {
       if (giveDay(g)) sound.play('tap');
     } else if (act === 'crew') {

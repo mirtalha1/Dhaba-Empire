@@ -1,6 +1,7 @@
 // The bazaar's account: which shops have a tray from you, what each thought of the last one, and what they owe.
 import { SHOPS, SHOP_IDS, type ShopId } from '../content/bazaar.ts';
 import { isOff } from './crew.ts';
+import { dayOfWeek, PAYDAY } from './week.ts';
 import type { Game } from './game.ts';
 
 export interface Account {
@@ -25,8 +26,6 @@ export type Accounts = Partial<Record<ShopId, Account>>;
 export interface Tray { id: ShopId; n: number; at: number; pay: number }
 export interface Sent { id: ShopId; n: number; of: number; worth: number; mood: number; taste: number }
 
-/** Every so many days the bazaar pays what is written down. */
-export const PAYDAY = 7;
 /** A tray this good pleases; one this poor, or half empty, does not. Good ones in a row make the order grow. */
 export const PLEASED = 0.8, CROSS = 0.62;
 const STEADY = 3, SULK = 4, HANGS = 0.05;
@@ -79,7 +78,7 @@ export function bookTrays(g: Game, sent: readonly Sent[]): { cups: number; worth
       out.notes.push(`${SHOPS[r.id].name} has stopped the order. They may try again in a few days.`);
     }
   }
-  if (g.day % PAYDAY === 0) {
+  if (dayOfWeek(g.day) === PAYDAY) {
     for (const k of Object.values(g.bazaar)) { out.paid += k.owed; k.owed = 0; }
   }
   return out;

@@ -22,7 +22,7 @@ test('shops send word one a day, and only once Guddu is there to carry', () => {
   assert.equal(traysMost(g), 4);
 });
 
-test('a tray comes off the same shelf, is written down, and is paid on the seventh day', () => {
+test('a tray comes off the same shelf, is written down, and is paid on Jumerat', () => {
   const g = stall();
   newShop(g);
   assert.ok(setTray(g, 'darzi', true));
@@ -35,7 +35,7 @@ test('a tray comes off the same shelf, is written down, and is paid on the seven
   const worth = Math.round(SHOPS.darzi.cups * 50 * SHOPS.darzi.pay);
   assert.deepEqual(g.report!.trays, { cups: SHOPS.darzi.cups, worth, paid: 0 });
   assert.equal(owedByBazaar(g), worth);
-  g.day = 42;
+  g.day = 46; // a Jumerat
   const paid = bookTrays(g, []).paid;
   assert.equal(paid, worth);
   assert.equal(owedByBazaar(g), 0);

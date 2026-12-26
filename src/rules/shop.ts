@@ -91,7 +91,7 @@ export interface Saving { ware: Ware; short: number; days: number | null }
 export function saving(g: Game): Saving | null {
   const ware = g.saving ? wares(g).find((w) => w.id === g.saving) : undefined;
   if (!ware || ware.state === 'yours' || ware.price === undefined) return null;
-  const short = Math.max(0, ware.price - g.cash), each = earning(g);
+  const short = Math.max(0, ware.price - g.cash - (g.pot?.in ?? 0)), each = earning(g);
   return { ware, short, days: !short ? 0 : each && each > 0 ? Math.ceil(short / each) : null };
 }
 
