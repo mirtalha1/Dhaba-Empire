@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AWAY, FIRST_SHELF, PRICE, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
-import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, type Game } from '../src/rules/game.ts';
+import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
+import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, buyMore, pricesOf, leavesTooLittle, topUpCost, type Game } from '../src/rules/game.ts';
 import { comingNext, liftOf, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
 import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
-import type { Settings } from '../src/rules/morning.ts';
+import { greet, type Settings } from '../src/rules/morning.ts';
 import { week } from '../tools/players.ts';
 
 const HOUR = 3600_000;
@@ -230,8 +230,10 @@ test('what goes in the pot costs a little, lifts the cup in its weather, and is 
   assert.equal(cupCostOf(spiced), cupCostOf(plain) + SPICES.adrak.cup);
   for (const g of [plain, spiced]) { g.day = 2; topUp(g, 40); open(g); while (g.phase === 'open') run(g, 10); }
   const r = spiced.report!;
-  assert.equal(r.spice, r.sold * SPICES.adrak.cup);
-  assert.equal(r.before - r.bought + r.took + r.tips - r.gas - r.spice! - r.lent, r.after);
+  // the jar is bought at the market: a pack comes with the basket, and topping up pays for the next
+  assert.ok(r.sold > 0);
+  assert.equal(spiced.larder!.adrak, Math.max(0, EXTRAS.adrak.pack + (r.bought >= EXTRAS.adrak.rupees ? EXTRAS.adrak.pack : 0) - r.sold));
+  assert.equal(r.before - r.bought + r.took + r.tips - r.gas - r.lent, r.after);
   // on a foggy morning more pay the same price for it
   assert.ok(r.sold >= plain.report!.sold, `${r.sold} against ${plain.report!.sold}`);
 });
@@ -352,4 +354,73 @@ test('about two blocks of ice pay best on a hot morning', () => {
     return sum / 60;
   });
   assert.equal(earned.indexOf(Math.max(...earned)), 2, earned.map(Math.round).join(', '));
+});
+
+test('what fills the things on the stall is bought at the market and can run out', () => {
+  const g = newGame(5, 0);
+  g.day = 2;
+  g.cash = 5000;
+  g.things = ['rusks', 'adrak'];
+  g.settings.masala = 'adrak';
+  g.larder = { rusk: 2, adrak: 3 };
+  topUp(g, 0);
+  assert.ok(buy(g, 'milk', 1) && buy(g, 'milk', 1) && buy(g, 'patti', 1) && buy(g, 'sugar', 1));
+  g.larder = { rusk: 2, adrak: 3 };
+  open(g);
+  run(g, 1000);
+  assert.equal(g.report!.rusks, 2 * RUSK.price);
+  assert.deepEqual(g.larder, { rusk: 0, adrak: 0 });
+  assert.match(g.report!.advice, /ran out/);
+  nextDay(g);
+  const before = g.cash;
+  assert.ok(buyMore(g, 'rusk', 1));
+  assert.equal(before - g.cash, EXTRAS.rusk.rupees);
+  assert.equal(g.larder!.rusk, EXTRAS.rusk.pack);
+  assert.ok(buyMore(g, 'rusk', -1));
+  assert.equal(g.cash, before);
+  assert.equal(buyMore(g, 'dahi', 1), false, 'no lassi on this stall');
+});
+
+test('the market can be visited while the stall is open', () => {
+  const g = newGame(5, 0);
+  topUp(g, 10);
+  open(g);
+  run(g, 20);
+  const shelf = g.morning!.shelf.milk, cash = g.cash;
+  assert.ok(buy(g, 'milk', 1));
+  assert.equal(g.morning!.shelf.milk, shelf + 25);
+  assert.equal(cash - g.cash, pricesOf(g).milk);
+  assert.equal(buy(g, 'milk', -1), false);
+  run(g, 1000);
+  const r = g.report!;
+  assert.equal(r.before - r.bought + r.took + r.tips - r.gas - r.lent, r.after);
+});
+
+test('a purchase that would leave too little for stock is asked about first', () => {
+  const g = newGame(7, 0);
+  g.shelf = { milk: 0, patti: 0, sugar: 0 };
+  const shopping = topUpCost(g, likelyCups(g)), price = THINGS.find((t) => t.id === 'garland')!.rupees;
+  g.cash = price + shopping;
+  assert.equal(leavesTooLittle(g, 'garland'), false);
+  g.cash = price + Math.floor(shopping / 2);
+  assert.equal(leavesTooLittle(g, 'garland'), true);
+});
+
+test('a tapped customer says something, and one who has sipped a good cup may tip once', () => {
+  const g = good(3);
+  g.settings.recipe = [3, 4, 3];   // as Lalamusa likes it
+  topUp(g, likelyCups(g));
+  assert.ok(open(g));
+  let tipped = 0, said = 0;
+  while (g.phase === 'open') {
+    run(g, 2);
+    for (const c of g.morning?.customers ?? []) {
+      const before = c.says;
+      const rupees = greet(g.morning!, c.id);
+      if (c.says !== before) said++;
+      if (rupees) { tipped++; assert.equal(greet(g.morning!, c.id), 0, 'only one tip each'); }
+    }
+  }
+  assert.ok(said > 0, 'somebody answered');
+  assert.ok(tipped > 0, 'somebody tipped');
 });

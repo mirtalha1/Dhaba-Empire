@@ -65,6 +65,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(600);
   await shot('1b-market');
   await fits('market');
+  if ((await page.locator('#panel canvas[data-copy="market"]').count()) !== 1) problems.push(`${name}: the market has no picture`);
   await page.click('[data-buy="milk.1"]');
   await page.click('[data-buy="milk.-1"]');
   await page.click('[data-do="topup"]');
@@ -72,6 +73,12 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('1c-stocked');
   await page.click('[data-do="stall"]');
   await page.waitForTimeout(600);
+  await page.click('[data-do="shelf"]');
+  await page.waitForTimeout(700);
+  await shot('1d-shelf');
+  if ((await page.locator('#zoom canvas[data-copy="shelf"]').count()) !== 1) problems.push(`${name}: the shelf did not come up close`);
+  await page.click('[data-do="zoom-close"]');
+  await page.waitForTimeout(700);
   await page.click('[data-cup="1.4"]');
   await page.click('[data-price="1"]');
   await page.click('[data-do="open"]');
@@ -86,6 +93,27 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (through) problems.push(`${name}: ${through} walked through the table`);
   await shot('3-busy');
   await fits('busy');
+  // a customer can be spoken to
+  const who = await page.evaluate(() => window.chaiCheck.someone());
+  if (!who) problems.push(`${name}: nobody at the stall could be tapped`);
+  else {
+    const before = await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)));
+    await (name === 'wide' ? page.mouse.click(who.x, who.y) : page.touchscreen.tap(who.x, who.y));
+    if (before === await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)))) problems.push(`${name}: a tapped customer said nothing`);
+    await page.waitForTimeout(700);
+  }
+  // the market can be reached while the stall is open, and what is bought goes on the shelf
+  const milk = () => page.evaluate(() => window.chaiCheck.state().morning.shelf.milk);
+  await page.click('[data-do="market"]');
+  await page.waitForTimeout(700);
+  const had = await milk();
+  await page.click('[data-buy="milk.1"]');
+  await page.waitForTimeout(700);
+  await shot('3-busy-market');
+  await fits('open market');
+  if ((await milk()) <= had) problems.push(`${name}: milk bought while open did not reach the shelf`);
+  await page.click('[data-do="stall"]');
+  await page.waitForTimeout(700);
   // the sky is not the stall, the table is; a second tap on the picture steps back
   const near = () => page.getAttribute('#closer', 'aria-pressed');
   const tap = async (at) => { await (name === 'wide' ? page.mouse.click(at.x, at.y) : page.touchscreen.tap(at.x, at.y)); await page.waitForTimeout(700); };
@@ -108,11 +136,20 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await tap(table);
   await shot('3b-closer');
   await fits('closer');
+  // close up, the one behind the stall has something to say
+  await tap(await page.evaluate(() => window.chaiCheck.keeperAt()));
+  if (!(await page.locator('#toast').isVisible()) || (await near()) !== 'true') problems.push(`${name}: tapping yourself did not get a line`);
   for (const weather of ['fog', 'rain']) {
     await page.evaluate((w) => window.chaiCheck.day(3, w), weather);
     await page.waitForTimeout(2500);
     await shot(`3c-closer-${weather}`);
   }
+  // nobody sits on a wet charpai
+  await page.evaluate(() => { window.chaiCheck.state().game.things.push('charpai', 'charpai2'); window.chaiCheck.day(3, 'rain'); window.chaiCheck.skip(8); });
+  await page.waitForTimeout(3000);
+  const wet = await page.evaluate(() => window.chaiCheck.sitting());
+  if (wet) problems.push(`${name}: ${wet} sitting out in the rain`);
+  await page.evaluate(() => { const things = window.chaiCheck.state().game.things; things.splice(things.indexOf('charpai'), 1); things.splice(things.indexOf('charpai2'), 1); window.chaiCheck.day(3, 'rain'); });
   await page.click('#closer');
   await page.waitForTimeout(2500);
   await shot('3d-rain');
@@ -134,7 +171,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
   const r = s.game.report;
-  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.rusks ?? 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
+  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
   await page.click('[data-do="next"]');
   await page.waitForTimeout(800);
   await shot('6-next');
@@ -288,6 +325,43 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(700);
   if ((await page.evaluate(() => window.chaiCheck.state().phase)) !== 'done') problems.push(`${name}: the stall could not be closed early`);
   await page.click('[data-do="next"]');
+  await page.waitForTimeout(700);
+  // the slate, the matka and the radio each come up close when tapped, from the road and from nearer
+  await page.evaluate(() => { const c = window.chaiCheck; c.state().game.things.push('slate', 'matka', 'radio'); c.give(0); });
+  for (const nearer of [false, true]) {
+    if (nearer) { await page.click('#closer'); await page.waitForTimeout(900); }
+    const where = `${name}, ${nearer ? 'close' : 'from the road'}`, price = () => page.evaluate(() => window.chaiCheck.state().game.settings.price);
+    const open = async (what) => { await tap(await page.evaluate((w) => window.chaiCheck.thingAt(w), what)); await page.waitForTimeout(300); };
+    // the slate is in the middle of the table: a tap over the table, clear of it, must still come closer
+    if (!nearer) {
+      const slateAt = await page.evaluate(() => window.chaiCheck.thingAt('slate')), stall = await stallAt();
+      await tap({ x: slateAt.x, y: slateAt.y - (slateAt.y - stall.y) - Math.abs(slateAt.x - (await page.evaluate(() => window.chaiCheck.thingAt('matka'))).x) * 0.7 });
+      if ((await near()) !== 'true') problems.push(`${where}: with a slate on the table, a tap on the stall no longer comes closer`);
+      await tap({ x: slateAt.x, y: stall.y - 80 });
+      if ((await near()) !== 'false') await page.click('#closer');
+      await page.waitForTimeout(700);
+    }
+    await open('slate');
+    if (!(await page.locator('#zoom .sheet.slate').isVisible())) problems.push(`${where}: a tap on the slate did not bring it up`);
+    else {
+      const was = await price();
+      await page.click(`#zoom [data-price="${nearer ? -1 : 1}"]`);
+      await page.waitForTimeout(500);
+      if ((await price()) === was || !(await page.textContent('#zoom .chai output'))?.includes(String(await price()))) problems.push(`${where}: the price could not be changed on the slate`);
+      await shot(`13d-slate${nearer ? '-close' : ''}`);
+      await page.click('#zoom [data-do="zoom-close"]');
+      await page.waitForTimeout(500);
+    }
+    await open('matka');
+    if (!(await page.locator('#zoom .sheet.matka').isVisible())) problems.push(`${where}: a tap on the matka did not bring it up`);
+    else await page.click('#zoom [data-do="zoom-close"]');
+    await page.waitForTimeout(500);
+    await open('radio');
+    if (!(await page.getByText('Follow the day').isVisible())) problems.push(`${where}: a tap on the radio did not open the sound box`);
+    else await page.getByText('Back to the stall').click();
+    await page.waitForTimeout(500);
+  }
+  await page.click('#closer');
   await page.waitForTimeout(700);
   // starting over asks twice
   await page.click('[data-do="erase"]');

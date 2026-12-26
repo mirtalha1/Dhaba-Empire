@@ -35,6 +35,7 @@ const CLASS = [[10, 0, '#7fa6c9', '#c98a5b', false], [19, 3, '#d9738d', '#dda873
 
 /** Where the street is being looked at from: the road, the stall up close, or the milestone up close. */
 export type Focus = 'road' | 'stall' | 'stone';
+import type { OnStreet } from '../screens/zoom.ts';
 interface Crop { x: number; y: number; w: number; h: number }
 interface Piece { key: string; depth: number; x: number; y: number; paint: () => HTMLCanvasElement }
 
@@ -287,6 +288,72 @@ export class Street extends Phaser.Scene {
   }
 
   /** Whether a tap landed on the milestone, or near enough for a finger. */
+  /** Close up, which of the people behind the stall is under this spot: you, or whoever you have hired. */
+  crewAt(x: number, y: number): string | null {
+    if (this.focus !== 'stall') return null;
+    const { view } = this, at = { x: view.x + x / view.unit, y: view.y + y / view.unit };
+    // head and shoulders only: the table stands in front of the rest of them
+    return [this.keeper, this.cook, ...this.hands].find((a) => {
+      if (!a?.sprite.visible) return false;
+      const box = a.sprite.getBounds();
+      return Math.abs(at.x - box.centerX) < box.width * 0.28 && at.y > box.y + box.height * 0.15 && at.y < box.y + box.height * 0.6;
+    })?.key ?? null;
+  }
+  /** Where on the screen you stand, for the checks. */
+  keeperSpot(): { x: number; y: number } {
+    const box = this.keeper.sprite.getBounds(), { view } = this;
+    return { x: (box.centerX - view.x) * view.unit, y: (box.y + box.height * 0.35 - view.y) * view.unit };
+  }
+  /** How many are sitting down, for the check that nobody sits out in the rain. */
+  sitting(): number { return [...this.actors.values()].filter((a) => a.pose.startsWith('sit')).length; }
+  /** Where on the screen one of these customers can be tapped, for the checks. */
+  someone(ids: readonly number[]): { x: number; y: number } | null {
+    const { view } = this;
+    for (const id of ids) {
+      const a = this.actors.get(id);
+      if (!a?.sprite.visible) continue;
+      const box = a.sprite.getBounds(), x = (box.centerX - view.x) * view.unit, y = (box.y + box.height * 0.6 - view.y) * view.unit;
+      if (this.personAt(x, y) === id && !this.thingAt(x, y)) return { x, y };
+    }
+    return null;
+  }
+  /** The customer under this spot on the screen, the nearest first. */
+  personAt(x: number, y: number): number | null {
+    const { view } = this, at = { x: view.x + x / view.unit, y: view.y + y / view.unit };
+    let found: number | null = null, depth = -Infinity;
+    for (const [id, a] of this.actors) {
+      const box = a.sprite.getBounds();
+      // the picture of a person has air round it: the middle of it is them
+      if (a.sprite.visible && Math.abs(at.x - box.centerX) < box.width * 0.3 && at.y > box.y + box.height * 0.1 && at.y < box.bottom && a.sprite.depth > depth) { found = id; depth = a.sprite.depth; }
+    }
+    return found;
+  }
+  /** Where a small thing stands: left, top, width and height on the street. */
+  private boxOf(what: OnStreet): readonly [number, number, number, number] {
+    const { x, width, base } = this.place.stall;
+    const at: Record<OnStreet, readonly [number, number, number, number]> = {
+      slate: [x + 19, base - 11, 10, 8], matka: [x - 12, base - 19, 9, 20], rusks: [x + width + 1, base - 16, 9, 16], radio: [x + width + 10, base - 17, 10, 17],
+      mitthu: [x + width + 5, base - 38, 10, 10], tv: [x + 21, base - 38, 14, 10], fridge: [x - 2, base - 21, 9, 20], store: [x - 12, base - 30, 9, 29],
+    };
+    return at[what];
+  }
+  /** The small thing under this spot on the screen, if there is one that can be looked at closer. */
+  thingAt(x: number, y: number): OnStreet | null {
+    const { view } = this, at = { x: view.x + x / view.unit, y: view.y + y / view.unit };
+    // a finger is wider than these look from the road
+    const room = this.focus === 'road' ? 2 : 1;
+    if (this.focus === 'stone') return null;
+    return (['slate', 'matka', 'radio', 'rusks', 'mitthu', 'tv', 'fridge', 'store'] as const).find((what) => {
+      if (!this.things.includes(what)) return false;
+      const [left, top, w, h] = this.boxOf(what);
+      return at.x > left - room && at.x < left + w + room && at.y > top - room && at.y < top + h + room;
+    }) ?? null;
+  }
+  /** The same box in screen pixels. */
+  thingBox(what: OnStreet): { x: number; y: number; w: number; h: number } {
+    const [left, top, w, h] = this.boxOf(what), { view } = this;
+    return { x: (left - view.x) * view.unit, y: (top - view.y) * view.unit, w: w * view.unit, h: h * view.unit };
+  }
   onStone(x: number, y: number): boolean {
     const { stone } = this.place, { view } = this;
     const at = { x: view.x + x / view.unit, y: view.y + y / view.unit };
@@ -890,7 +957,8 @@ export class Street extends Phaser.Scene {
         const at = friend ? spotFor(l, friend.place!).x : l.keeper.x;
         a.dir = a.x < at ? 1 : -1;
         const sipping = MORNING.sips.some((at) => c.t >= at && c.t < at + MORNING.sip);
-        pose = cot ? (sipping ? 'sitsip' : 'sithold') : sipping ? 'sip' : 'hold';
+        // nobody sits on a wet charpai: in the rain they stand by it
+        pose = cot && this.weather !== 'rain' ? (sipping ? 'sitsip' : 'sithold') : sipping ? 'sip' : 'hold';
       }
     } else if (c.stage === 'leaving' && a.glass) {
       // the empty one first: into the tub from the left, or down on the right-hand end of the table, from in front
@@ -966,10 +1034,12 @@ export class Street extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     this.clock += dt;
     const l = this.place;
-    // she turns the pakoray over while the stall is open
-    if (this.cook) this.show(this.cook, this.morning && !this.morning.done ? (Math.floor(this.clock * 3) % 2 ? 'wash' : 'wash2') : 'stand');
     const open = !!this.morning && !this.morning.done, beat = Math.floor(this.clock * 2.6);
-    this.hands.forEach((a, i) => this.show(a, open && (beat + i * 3) % 7 < 3 ? ((beat % 2) ? 'wash' : 'wash2') : 'stand'));
+    // nobody keeps busy with no one to serve: she fries while there are people, the hired men work while there are cups to
+    const here = open && this.morning!.customers.some((c) => c.stage !== 'coming' && c.stage !== 'leaving' && c.stage !== 'gone');
+    const cups = open && (this.morning!.pouringId !== null || (!!this.bar && this.bar.dirty > 0) || this.morning!.customers.some((c) => c.stage === 'drinking'));
+    if (this.cook) this.show(this.cook, here ? (Math.floor(this.clock * 3) % 2 ? 'wash' : 'wash2') : 'stand');
+    this.hands.forEach((a, i) => this.show(a, cups && (beat + i * 3) % 7 < 3 ? ((beat % 2) ? 'wash' : 'wash2') : 'stand'));
     this.traffic(dt);
     this.sky();
     this.fly();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FESTIVALS, SEASONS } from '../src/content/calendar.ts';
-import { LASSI, THINGS } from '../src/content/economy.ts';
+import { EXTRAS, LASSI, THINGS } from '../src/content/economy.ts';
 import { YEAR_DAYS, comingFestival, festivalOn, seasonOf } from '../src/rules/calendar.ts';
 import { getReady, likelyCups, newGame, open, run, topUp, type Game } from '../src/rules/game.ts';
 import { offered } from '../src/rules/things.ts';
@@ -72,7 +72,7 @@ test('a player who keeps buying has a whole year without going broke, and lassi 
       assert.equal(d.before - d.bought + d.took + d.tips + extra - d.gas - d.lent, d.after, `day ${d.day}`);
     }
     assert.ok(year.things.includes('lassi'));
-    assert.ok(year.days.slice(30, 40).reduce((a, d) => a + (d.lassi ?? 0), 0) > 10 * (LASSI.price - LASSI.cost));
+    assert.ok(year.days.slice(30, 40).reduce((a, d) => a + (d.lassi ?? 0), 0) > 10 * (LASSI.price - EXTRAS.dahi.rupees / EXTRAS.dahi.pack));
     assert.ok(year.things.length >= THINGS.filter((t) => 'day' in t).length - 2);
   }
 });

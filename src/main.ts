@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import './screens/style.css';
-import { MORNING, PRICE } from './content/economy.ts';
+import { EXTRAS, MORNING, PRICE, THINGS } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -12,11 +12,11 @@ import { cardOf, lessonOn } from './rules/people.ts';
 import type { Recipe } from './rules/cup.ts';
 import { paintFinePerson } from './views/paint/fine/people.ts';
 import { SPRITE } from './views/paint/people.ts';
-import { advance, fullShelf, openMorning, type Happening, type Morning } from './rules/morning.ts';
+import { advance, fullShelf, greet, openMorning, type Happening, type Morning } from './rules/morning.ts';
 import { atHome, buyForHome, visit } from './rules/home.ts';
 import { guestsFor } from './rules/people.ts';
 import { perksOf } from './rules/things.ts';
-import { packPrices, stepPrices } from './rules/stock.ts';
+import { packPrices, stepPrices, GOOD_IDS, amount } from './rules/stock.ts';
 import { looks, putUp } from './rules/decor.ts';
 import { openParcel, readLetter, writePage } from './rules/dada.ts';
 import { LETTER, PAGES } from './content/dada.ts';
@@ -26,11 +26,15 @@ import type { DecorKind } from './content/decor.ts';
 import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
 import type { Good } from './rules/stock.ts';
+import { keeps, type Extra } from './rules/larder.ts';
+import { paintPlace } from './views/paint/place.js';
+import { CREW_LINES } from './content/lines.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { panelHtml, updateLive, type View } from './screens/panel.ts';
 import { SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
+import { zoomHtml, type Thing, type OnStreet } from './screens/zoom.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over');
@@ -205,8 +209,30 @@ function show(): void {
 }
 
 /** A picture from Dada's copy: the parcel, a page for one weather, or a part of the letter. */
+// how much of each thing makes a full heap in the picture of the shelf
+const FULL = { milk: 200, patti: 250, sugar: 170 } as const;
+// the grocer, head and shoulders, drawn as finely as the people on the street
+let keeper: HTMLCanvasElement | null = null;
+function keeperFace(): HTMLCanvasElement {
+  if (keeper) return keeper;
+  const d = 3, whole = paintFinePerson({ skin: '#8d5633', top: '#e9e2cf', vest: '#3d4a6b', beard: true, grey: true, hat: 3 }, 'stand', d);
+  keeper = document.createElement('canvas');
+  keeper.width = keeper.height = 24 * d;
+  keeper.getContext('2d')!.drawImage(whole, (SPRITE.footX - 12) * d, (SPRITE.footY - 35) * d, 24 * d, 24 * d, 0, 0, 24 * d, 24 * d);
+  return keeper;
+}
 function paintPicture(el: HTMLCanvasElement, what: string): void {
   const c = el.getContext('2d')!, [kind, which] = what.split('.');
+  if (kind === 'market' || kind === 'shelf') {
+    const market = kind === 'market', prices = pricesOf(g), shelf = shelfNow(g), jars = larderNow(g);
+    // a full heap is what a busy morning gets through
+    const wares = [
+      ...GOOD_IDS.map((id) => ({ id, full: market ? 1 : shelf[id] / FULL[id], tag: market ? `RS ${prices[id]}` : amount(id, shelf[id]).toUpperCase(), low: !market && shelf[id] < g.settings.recipe[GOOD_IDS.indexOf(id)] })),
+      ...keeps(g.things).map((id) => { const have = jars[id] ?? 0; return { id, full: market ? 1 : have / EXTRAS[id].pack, tag: market ? `RS ${EXTRAS[id].rupees}` : have ? String(have) : 'NONE', low: !market && !have }; }),
+    ];
+    paintPlace(el, { market, wares, keeper: market ? keeperFace() : null, built: g.things.includes('store'), cold: g.things.includes('fridge') });
+    return;
+  }
   if (kind === 'page') {
     const sky = which as Weather;
     paintCopy(c, { scene: sky, pair: [PAGES[sky].masala], done: !!g.dada?.done.includes(sky) });
@@ -225,6 +251,7 @@ function render(): void {
     el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
   });
   if (g.morning && g.phase === 'open') updateLive(panel, g);
+  drawZoom();
   show();
   hud();
 }
@@ -284,10 +311,10 @@ function clearOver(): void {
   bubbles.clear();
 }
 
-panel.addEventListener('click', (e) => {
+function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (pcup && person) {
@@ -333,8 +360,18 @@ panel.addEventListener('click', (e) => {
   } else if (thing) {
     // a second tap must not buy whatever has just moved up into its place
     if (performance.now() - changedAt < 500) return;
-    if (buyThing(g, thing as ThingId)) sound.play('buy');
+    if (leavesTooLittle(g, thing as ThingId) && asked !== thing) {
+      asked = thing;
+      sound.play('tap');
+      toast('That leaves too little for stock. Tap again to buy it anyway.');
+    } else if (buyThing(g, thing as ThingId)) {
+      sound.play('buy');
+      toast(`${THINGS.find((t) => t.id === thing)!.name}: yours. Shabaash!`);
+    }
     changedAt = performance.now();
+  } else if (more) {
+    const [id, k] = more.split('.');
+    if (buyMore(g, id as Extra, k === '1' ? 1 : -1)) sound.play('tap');
   } else if (pack) {
     const [good, n] = pack.split('.');
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
@@ -362,7 +399,8 @@ panel.addEventListener('click', (e) => {
         clearOver();
       }
     }
-    else if (act === 'market') market = true;
+    else if (act === 'market') { market = true; closing = changing = false; }
+    else if (act === 'shelf') zoomIn('shelf');
     else if (act === 'stall') market = decorating = reading = false;
     else if (act === 'copy') reading = true;
     else if (act === 'parcel') { if (openParcel(g)) sound.play('buy'); }
@@ -427,7 +465,22 @@ panel.addEventListener('click', (e) => {
   g.seen = Date.now();
   render();
   save();
-});
+}
+panel.addEventListener('click', press);
+
+// ---- a short word at the foot of the picture, which goes away by itself
+let toasted = 0;
+// the thing that has been warned about once, so that a second tap buys it
+let asked = '';
+// which of their few lines the people behind the stall are on
+let spoken = 0;
+function toast(text: string): void {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); $('scene').append(el); }
+  el.textContent = text;
+  clearTimeout(toasted);
+  toasted = window.setTimeout(() => el!.remove(), 3200);
+}
 
 // ---- near or far
 // A tap on the stall or the milestone comes closer, and a tap on the picture steps back. The button does the same
@@ -447,14 +500,68 @@ const onPicture = (e: MouseEvent) => {
 $('closer').addEventListener('click', () => look(focus === 'road' ? 'stall' : 'road'));
 /** What a tap there would come closer to, if anything. */
 const under = (e: MouseEvent): Focus | null => (street.onStall(...onPicture(e)) ? 'stall' : street.onStone(...onPicture(e)) ? 'stone' : null);
+
+// ---- one thing, up close
+let zoomed: Thing | null = null;
+const card = document.createElement('div');
+card.id = 'zoom';
+card.hidden = true;
+document.body.append(card);
+function drawZoom(): void {
+  card.hidden = !zoomed;
+  if (!zoomed) return;
+  card.innerHTML = `<div class="sheet ${zoomed}" role="dialog" aria-label="${zoomed === 'slate' ? 'Price slate' : 'A closer look'}">${zoomHtml(g, zoomed)}</div>`;
+  card.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
+  if (g.phase === 'open') updateLive(card, g);
+}
+function zoomIn(what: Thing): void {
+  if (what === 'radio') { sound.wake(); soundBox(); return; }
+  zoomed = what;
+  sound.play('tap');
+  drawZoom();
+  changedAt = performance.now();
+  // it grows out of the thing that was tapped
+  if (what === 'shelf' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const from = street.thingBox(what), box = game.canvas.getBoundingClientRect(), sheet = card.firstElementChild as HTMLElement, to = sheet.getBoundingClientRect();
+  const dx = box.left + (from.x + from.w / 2) * zoom - (to.left + to.width / 2), dy = box.top + (from.y + from.h / 2) * zoom - (to.top + to.height / 2);
+  sheet.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${Math.max(0.05, (from.w * zoom) / to.width)})`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+}
+function zoomOut(): void {
+  zoomed = null;
+  drawZoom();
+}
+card.addEventListener('click', (e) => {
+  // the tap that opened it must not land on what is inside
+  if (performance.now() - changedAt < 350) return;
+  if (e.target === card || (e.target as Element).closest('[data-do="zoom-close"]')) zoomOut();
+  else press(e);
+});
+const onSomeone = (e: MouseEvent): boolean => g.phase === 'open' && street.personAt(...onPicture(e)) !== null;
+const thingUnder = (e: MouseEvent): Thing | null => (visiting || decorating ? null : street.thingAt(...onPicture(e)));
 $('game').addEventListener('click', (e) => {
+  const what = thingUnder(e);
+  if (what) return zoomIn(what);
+  // a word with whoever was tapped
+  const who = !visiting && !decorating && g.phase === 'open' && g.morning ? street.personAt(...onPicture(e)) : null;
+  if (who !== null) {
+    const rupees = greet(g.morning!, who);
+    sound.play(rupees ? 'coin' : 'tap');
+    if (rupees) coin({ type: 'paid', id: who, rupees: 0, tip: rupees });
+    return;
+  }
+  const crew = !visiting && !decorating ? street.crewAt(...onPicture(e)) : null;
+  if (crew && crew in CREW_LINES) {
+    const { name, lines } = CREW_LINES[crew as keyof typeof CREW_LINES];
+    sound.play('tap');
+    return toast(`${name}: “${lines[spoken++ % lines.length]}”`);
+  }
   const to = focus === 'road' ? under(e) : 'road';
   if (to) look(to);
 });
 $('game').addEventListener('pointermove', (e) => {
-  $('game').style.cursor = focus !== 'road' || under(e) ? 'pointer' : '';
+  $('game').style.cursor = focus !== 'road' || under(e) || thingUnder(e) || onSomeone(e) ? 'pointer' : '';
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && focus !== 'road') look('road'); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (zoomed) zoomOut(); else if (focus !== 'road') look('road'); });
 
 // ---- words above heads and money going up
 const bubbles = new Map<number, HTMLElement>();
@@ -472,7 +579,7 @@ function coin(h: Extract<Happening, { type: 'paid' }>): void {
   if (!at || !inSight(at.x, at.y)) return;
   const el = document.createElement('div');
   el.className = 'coin';
-  el.textContent = h.tip ? `+Rs ${h.rupees} and Rs ${h.tip} tip` : `+Rs ${h.rupees}`;
+  el.textContent = !h.rupees ? `+Rs ${h.tip} tip` : h.tip ? `+Rs ${h.rupees} and Rs ${h.tip} tip` : `+Rs ${h.rupees}`;
   over.append(el);
   place(el, at.x, at.y + 6 * street.unit);
   setTimeout(() => el.remove(), 1400);
@@ -614,6 +721,7 @@ function frame(): void {
   finished();
   if (g.phase === 'open') {
     updateLive(panel, g);
+    if (zoomed) updateLive(card, g);
     hud();
     if (now - kept > 5000) { kept = now; save(); }
   }
@@ -627,4 +735,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), someone: () => { const box = game.canvas.getBoundingClientRect(), at = street.someone((g.morning?.customers ?? []).filter((c) => c.stage === 'drinking' || c.stage === 'waiting').map((c) => c.id)); return at && { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };

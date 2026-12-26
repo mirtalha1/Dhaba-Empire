@@ -27,7 +27,7 @@ export const UDHAAR_CUPS = 10;
  */
 export const THINGS = [
   { id: 'garland', day: 1, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.03 },
-  { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai, and you keep the difference.', rusk: 0.25 },
+  { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai. It comes full, and the market sells more.', rusk: 0.25 },
   { id: 'slate', day: 3, rupees: 500, name: 'Price slate', does: 'People see the price as they come up, so more stop.', more: 1.05 },
   { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line. On hot mornings you can buy ice for it.', patience: 6 },
   { id: 'sacking', day: 5, rupees: 500, name: 'Wet sacking for the milk', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
@@ -77,10 +77,10 @@ export const THINGS = [
 ] as const;
 
 /**
- * Pakoray: what a plate is sold for, what the besan and oil in it cost, how many buyers of chai take one in each
+ * Pakoray: what a plate is sold for, how many buyers of chai take one in each
  * weather, and what Nasreen Apa is paid for a morning.
  */
-export const PAKORA = { price: 80, cost: 35, odds: { clear: 0.18, fog: 0.3, rain: 0.5, heat: 0.06, dust: 0.12 }, wage: 200 } as const;
+export const PAKORA = { price: 80, odds: { clear: 0.18, fog: 0.3, rain: 0.5, heat: 0.06, dust: 0.12 }, wage: 200 } as const;
 
 /**
  * What can go in the pot, one at a time. `cup` is what it adds to the cost of a cup. `love` is how much more the cup
@@ -93,12 +93,12 @@ export const SPICES = {
   pudina: { name: 'Pudina', cup: 2, love: { clear: 0.04, fog: -0.05, rain: -0.04, heat: 0.15, dust: 0.08 } },
 } as const;
 
-/** A glass of lassi: what it sells for, what the dahi and sugar in it cost, and how many buyers take one too. */
-export const LASSI = { price: 90, cost: 40, odds: { clear: 0.1, fog: 0, rain: 0, heat: 0.6, dust: 0.25 } } as const;
+/** A glass of lassi: what it sells for, and how many buyers take one too. */
+export const LASSI = { price: 90, odds: { clear: 0.1, fog: 0, rain: 0, heat: 0.6, dust: 0.25 } } as const;
 
 /** Pink chai from the samovar and naan from the tandoor: what is made on each, and how many buyers of chai take one. */
-export const KASHMIRI = { gain: 80, odds: { clear: 0.14, fog: 0.35, rain: 0.25, heat: 0, dust: 0.05 } } as const;
-export const NAAN = { gain: 45, odds: { clear: 0.22, fog: 0.26, rain: 0.24, heat: 0.14, dust: 0.14 } } as const;
+export const KASHMIRI = { price: 100, odds: { clear: 0.14, fog: 0.35, rain: 0.25, heat: 0, dust: 0.05 } } as const;
+export const NAAN = { price: 60, odds: { clear: 0.22, fog: 0.26, rain: 0.24, heat: 0.14, dust: 0.14 } } as const;
 
 /**
  * Ice for the matka, on a hot morning with no lassi to sell. A block keeps water cold for `cups` of those who would
@@ -106,8 +106,24 @@ export const NAAN = { gain: 45, odds: { clear: 0.22, fog: 0.26, rain: 0.24, heat
  */
 export const ICE = { cups: 8, rupees: 100, later: 1.5, most: 8 } as const;
 
-/** A rusk is sold for this and costs this from the baker. */
-export const RUSK = { price: 15, cost: 8 } as const;
+/** A rusk is sold for this. */
+export const RUSK = { price: 15 } as const;
+
+/**
+ * What the things on the stall are filled with. A thing comes filled with one pack; after that it is bought at the
+ * market, so many servings at a time. `thing` is what it fills, and `sours` marks what goes off overnight as milk does.
+ */
+export const EXTRAS = {
+  rusk: { name: 'Cake rusk', thing: 'rusks', pack: 10, rupees: 80, unit: 'rusk', units: 'rusks', sours: false },
+  besan: { name: 'Besan and oil', thing: 'nasreen', pack: 10, rupees: 350, unit: 'plate', units: 'plates', sours: false },
+  dahi: { name: 'Dahi', thing: 'lassi', pack: 10, rupees: 400, unit: 'glass', units: 'glasses', sours: true },
+  mewa: { name: 'Cream and nuts', thing: 'samovar', pack: 10, rupees: 200, unit: 'cup of pink chai', units: 'cups of pink chai', sours: false },
+  atta: { name: 'Atta', thing: 'tandoor', pack: 10, rupees: 150, unit: 'naan', units: 'naan', sours: false },
+  elaichi: { name: 'Elaichi', thing: 'elaichi', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
+  adrak: { name: 'Adrak', thing: 'adrak', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
+  gur: { name: 'Gur', thing: 'gur', pack: 25, rupees: 100, unit: 'cup', units: 'cups', sours: false },
+  pudina: { name: 'Pudina', thing: 'pudina', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
+} as const;
 
 /** While you are away a cousin minds the stall, brings his own milk and keeps half. */
 export const AWAY = { hours: 2, most: 4, cups: 8 } as const;
@@ -158,6 +174,8 @@ export const MOOD = {
   /** A cup made exactly as the road likes it sometimes brings a tip. */
   tipChance: 0.35,
   tip: 10,
+  /** What someone may leave when you have a word with them over a good cup. */
+  smallTip: 5,
   /** How often someone who walks away says why. */
   sayAway: 0.55,
   /** How much someone who walked away counts against the morning, next to someone served. */

@@ -1,0 +1,33 @@
+# The first game against this one
+
+Compared on 26 December 2026, from the first game's files (game.js, sim.js, place.js, art.js). Before every update, `npm run check` runs the tests and the walk-through. When something here is brought over, move its row up and name its check.
+
+## Brought over, and what checks it
+
+| From the first game | Check |
+|---|---|
+| Side panel gets out of the way on a computer | tools/look.mjs: the picture's room while open |
+| Light, sky, street and sound change through the morning | tools/look.mjs: six o'clock and noon differ |
+| Buy more while open, close up early, sold-out board | tests/game.test.ts, tools/look.mjs |
+| Ice for the matka on hot mornings | tests/game.test.ts |
+| Tap the price slate and change the price on it | tools/look.mjs |
+| Tap the matka, rusk jar, radio and other things for a closer look | tools/look.mjs (slate, matka, radio) |
+| Snacks, lassi and spices run out and are bought again | tests/game.test.ts |
+| Pictures of the market and of your own shelf | tools/look.mjs |
+| Tap a customer for a line, sometimes a tip | tests/game.test.ts, tools/look.mjs |
+| Tap yourself close up for a line (helpers too) | tools/look.mjs (yourself) |
+| Who walked on and why, at the day's end and while open | By hand |
+| Tomorrow's weather at the day's end | By hand |
+| Nobody sits on a wet charpai | tools/look.mjs |
+| A warning when a purchase leaves too little for stock | tests/game.test.ts |
+| A notice when something is bought | By hand |
+
+## Larger parts not brought over yet
+
+Baba Karam Din's cart, the recipe notebook, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), sweetener and more than one spice, famous recipes, snack packet strips, visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, the tarpaulin, "what earned it".
+
+## Different on purpose
+
+- Only people who really buy are drawn at the stall, and a day is at most about 30 minutes (approved plan).
+- A block of ice costs Rs 100, not Rs 160: the pretend players showed the old price never paid in the new money.
+- No pouring by hand (Mir, 26 December 2026).
