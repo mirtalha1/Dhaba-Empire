@@ -17,6 +17,8 @@ import { atHome, buyForHome, visit } from './rules/home.ts';
 import { guestsFor } from './rules/people.ts';
 import { perksOf } from './rules/things.ts';
 import { packPrices, stepPrices } from './rules/stock.ts';
+import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
+import type { Mood } from './sound/music.ts';
 import type { Good } from './rules/stock.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
@@ -43,6 +45,44 @@ let said: View['said'] = null;
 let looking = !saved;
 let changedAt = 0;
 comeBack(g, Date.now());
+
+// ---- what is heard. It is a choice of this device, kept apart from the stall
+const sound = new Sound(localStorage.getItem(SOUND_KEY), (text) => localStorage.setItem(SOUND_KEY, text));
+/** The tune for what is going on: a fair, rain on the roof, lamps lit, or an ordinary morning. */
+function mood(): Mood {
+  const sky = weatherOf(g), on = festivalOn(g.day), event = eventOf(g)?.id;
+  const fair = (on && on.festival.id !== 'ramzan') || (on?.festival.id === 'ramzan' && on.n === 6) || event === 'cricket' || event === 'shaadi' || event === 'convoy';
+  if (!visiting && g.phase === 'open' && fair) return 'mela';
+  if (sky === 'rain') return 'rain';
+  return !visiting && eveningOf(g) ? 'night' : 'day';
+}
+function soundBox(): void {
+  document.getElementById('soundbox')?.remove();
+  const box = document.createElement('div');
+  box.id = 'soundbox';
+  const radio = g.things.includes('radio'), w = sound.wishes;
+  const chip = (what: string, label: string, on: boolean, says = '') => `<button data-sound="${what}" class="${on ? 'on' : ''}" aria-pressed="${on}">${label}${says ? `<small>${says}</small>` : ''}</button>`;
+  box.innerHTML = `<div class="card"><h3>Sound</h3>${chip('music', w.music ? 'Music is on' : 'Music is off', w.music)}${chip('effects', w.effects ? 'Stall noises are on' : 'Stall noises are off', w.effects)}
+    ${radio ? `<h3>The radio</h3>${chip('tune:', 'Follow the day', !w.tune)}${TUNE_NAMES.map((t) => chip(`tune:${t.id}`, t.name, w.tune === t.id, t.says)).join('')}` : '<p class="soft">With a radio on the stall you can pick the tune yourself.</p>'}
+    <button class="link" data-sound="close">Back to the stall</button></div>`;
+  box.addEventListener('click', (e) => {
+    const what = (e.target as Element).closest<HTMLElement>('[data-sound]')?.dataset.sound;
+    if (what === 'close' || e.target === box) return box.remove();
+    if (!what) return;
+    sound.wake();
+    if (what === 'music') sound.set({ music: !sound.wishes.music });
+    else if (what === 'effects') sound.set({ effects: !sound.wishes.effects });
+    else sound.set({ tune: (what.slice(5) || null) as Mood | null });
+    soundBox();
+    showSound();
+  });
+  document.body.append(box);
+}
+const showSound = () => $('soundbtn').classList.toggle('off', !sound.wishes.music && !sound.wishes.effects);
+$('soundbtn').addEventListener('click', () => { sound.wake(); soundBox(); });
+showSound();
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => sound.wake(), { capture: true });
+addEventListener('visibilitychange', () => sound.tend());
 
 const street = new Street();
 const game = new Phaser.Game({
@@ -116,6 +156,7 @@ function showHome(): void {
 }
 
 function show(): void {
+  sound.follow(mood());
   if (visiting) return showHome();
   street.morning = g.morning;
   const on = festivalOn(g.day);
@@ -229,31 +270,32 @@ panel.addEventListener('click', (e) => {
     change(g, { ...g.settings, masala: (masala || null) as Spice | null });
   } else if (athome) {
     if (performance.now() - changedAt < 500) return;
-    atHome(g, athome as 'tin' | 'kettle');
+    if (atHome(g, athome as 'tin' | 'kettle')) sound.play('coin');
     changedAt = performance.now();
   } else if (homething) {
     if (performance.now() - changedAt < 500) return;
-    buyForHome(g, homething as ThingId);
+    if (buyForHome(g, homething as ThingId)) sound.play('buy');
     changedAt = performance.now();
   } else if (feast) {
     // a second tap must not choose whatever has just appeared in its place
     if (performance.now() - changedAt < 500) return;
     const [card, option] = feast.split(':');
-    choose(g, card, option);
+    if (choose(g, card, option)) sound.play(card === 'mandi' || card === 'buy' || card === 'share' ? 'bleat' : card === 'flag' ? 'salute' : 'buy');
     changedAt = performance.now();
   } else if (thing) {
     // a second tap must not buy whatever has just moved up into its place
     if (performance.now() - changedAt < 500) return;
-    buyThing(g, thing as ThingId);
+    if (buyThing(g, thing as ThingId)) sound.play('buy');
     changedAt = performance.now();
   } else if (pack) {
     const [good, n] = pack.split('.');
-    buy(g, good as Good, n === '1' ? 1 : -1);
+    if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
     if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
+        sound.play('open');
         changing = false;
         said = null;
       }
@@ -274,12 +316,13 @@ panel.addEventListener('click', (e) => {
       visiting = null;
       clearOver();
     }
-    else if (act === 'advance') advanceChapter(g);
-    else if (act === 'part') payPart(g);
+    else if (act === 'advance') { if (advanceChapter(g)) sound.play('win'); }
+    else if (act === 'part') { if (payPart(g)) sound.play('buy'); }
     else if (act === 'moving') moving = { spot: 'anarkali', manager: managers(g)[0], take: TAKE[1] };
     else if (act === 'stay') moving = null;
     else if (act === 'move' && moving) {
       if (move(g, moving.spot, moving.manager, moving.take)) {
+        sound.play('win');
         moving = null;
         clearOver();
       }
@@ -423,6 +466,7 @@ function flyPecha(): void {
     (q('.him') as HTMLProgressElement).value = fight.his;
     if (!fight.over) { requestAnimationFrame(step); return; }
     if (fight.over > 0) { beat(g, rival.id); save(); }
+    sound.play(fight.over > 0 ? 'dhol' : 'close');
     q('.say').textContent = `“${fight.over > 0 ? rival.lost : rival.won}”`;
     q('.soft').textContent = fight.over > 0 ? 'Bo kata! You cut their string.' : 'Your kite sails off over the fields.';
     pull.remove();
@@ -443,7 +487,9 @@ function tick(seconds: number): void {
   const paid = happened.filter((h) => h.type === 'paid');
   // after time away there is no shower of coins for cups already sold
   if (paid.length <= 3) paid.forEach(coin);
+  if (paid.length && paid.length <= 3) sound.play('coin');
   if ((g.phase as string) === 'done') {
+    sound.play('close');
     changedAt = performance.now();
     changing = false;
     clearOver();
