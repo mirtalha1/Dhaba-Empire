@@ -1,6 +1,6 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
-import { EXTRAS, GOODS, ICE, MORNING, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
+import { EXTRAS, GOODS, ICE, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SEASON_DAYS } from '../content/calendar.ts';
 import { SPICE_IDS, perksOf, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
@@ -23,6 +23,7 @@ import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, 
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import { keeps, servings } from '../rules/larder.ts';
 import type { Morning } from '../rules/morning.ts';
+import { hourAt, spanOf } from '../rules/day.ts';
 import { weatherFor, type Weather } from '../rules/weather.ts';
 
 export interface View {
@@ -201,12 +202,12 @@ function homeVisit(g: Game): string {
   const chosen = home.chose === 'tin' ? 'The notes from the tin are in your pocket.' : home.chose === 'kettle' ? 'The old faces had their chai from your hand. They will keep coming.' : '';
   return `<h2>Lalamusa</h2>
     <p>${MANAGER_SAYS[home.manager]}</p>
-    <p class="soft">It sends you <b>${rupees(home.sends)}</b> every morning.</p>
+    <p class="soft">It sends you <b>${rupees(home.sends)}</b> every day.</p>
     ${chosen ? `<p class="note">${chosen}</p>` : `<div class="note fest"><h3>While you are here</h3><p>There is time for one of these.</p><div class="picks">
       <button class="pack" data-athome="tin">Take what is in the tin<small>+ ${rupees(home.sends * VISIT.tin)}</small></button>
-      ${canKettle(g) ? `<button class="pack" data-athome="kettle">Stand at the kettle<small>${rupees(VISIT.kettle)} more every morning</small></button>` : ''}</div></div>`}
+      ${canKettle(g) ? `<button class="pack" data-athome="kettle">Stand at the kettle<small>${rupees(VISIT.kettle)} more every day</small></button>` : ''}</div></div>`}
     ${glad.length ? `<div class="note story"><h3>Who came to see you</h3>${glad.map((line) => `<p>${line}</p>`).join('')}</div>` : ''}
-    ${could.length ? `<h3>The old stall could use</h3>${could.map((t) => `<div class="shelf thing"><span>${t.name}<small>${rupees(raises(t.rupees))} more every morning.</small></span><button class="pack" data-homething="${t.id}"${g.cash >= t.rupees ? '' : ' disabled'}>Buy<small>${rupees(t.rupees)}</small></button></div>`).join('')}` : '<p class="soft">It has everything it can hold for now.</p>'}
+    ${could.length ? `<h3>The old stall could use</h3>${could.map((t) => `<div class="shelf thing"><span>${t.name}<small>${rupees(raises(t.rupees))} more every day.</small></span><button class="pack" data-homething="${t.id}"${g.cash >= t.rupees ? '' : ' disabled'}>Buy<small>${rupees(t.rupees)}</small></button></div>`).join('')}` : '<p class="soft">It has everything it can hold for now.</p>'}
     <button class="go" data-do="back">Take the bus back</button>`;
 }
 
@@ -214,7 +215,7 @@ function homeVisit(g: Game): string {
 function bus(g: Game): string {
   if (!g.home) return '';
   const wait = nextVisit(g), there = visitingToday(g);
-  return `<div class="shelf"><span>Lalamusa<small>${there ? 'You went this morning.' : wait ? `The next visit can be in ${wait} ${wait === 1 ? 'morning' : 'mornings'}.` : 'Your old stall, your old customers, and the tin.'}</small></span><button class="pack" data-do="visit"${there || canVisit(g) ? '' : ' disabled'}>Visit<small>${there ? 'again' : rupees(VISIT.fare)}</small></button></div>`;
+  return `<div class="shelf"><span>Lalamusa<small>${there ? 'You went today.' : wait ? `The next visit can be in ${wait} ${wait === 1 ? 'day' : 'days'}.` : 'Your old stall, your old customers, and the tin.'}</small></span><button class="pack" data-do="visit"${there || canVisit(g) ? '' : ' disabled'}>Visit<small>${there ? 'again' : rupees(VISIT.fare)}</small></button></div>`;
 }
 
 /** Where to open, who minds the old stall, and how much to take. */
@@ -226,7 +227,7 @@ function moving(g: Game, m: Moving): string {
     <p class="soft">${town.name}, ${town.place}. ${town.is}</p>
     <div class="pot"><span>In charge here</span><div>${managers(g).map((id) => chip('manager', id, MINDERS[id], id === m.manager)).join('')}</div></div>
     <div class="pot"><span>Take along</span><div>${TAKE.map((v) => chip('take', v, rupees(v), v === m.take)).join('')}</div></div>
-    <p>You start again with a bare stall and nobody who knows you. Your cup and your price come with you. ${MINDERS[m.manager]} keeps this stall open and sends a share every morning. <b>There is no coming back yet.</b></p>
+    <p>You start again with a bare stall and nobody who knows you. Your cup and your price come with you. ${MINDERS[m.manager]} keeps this stall open and sends a share every day. <b>There is no coming back yet.</b></p>
     <button class="go" data-do="move">Open in ${town.name}</button>
     <button class="link" data-do="stay">Not yet</button>`;
 }
@@ -251,14 +252,13 @@ function controls(g: Game): string {
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
 
-const clock = (t: number, night: boolean): string => {
-  // the five minutes of a morning run from six to noon, and an evening in Ramzan from six to midnight
-  const mins = (night ? 1080 : 360) + Math.round((Math.min(t, MORNING.seconds) / MORNING.seconds) * 36) * 10;
-  const h = Math.floor(mins / 60), m = String(mins % 60).padStart(2, '0');
-  return `${h > 12 ? h - 12 : h}:${m} ${h >= 12 && h < 24 ? 'pm' : 'am'}`;
+const clock = (m: Morning, night: boolean): string => {
+  const mins = Math.floor(hourAt(m, m.time, night) * 6 + 1e-6) * 10;
+  const h = Math.floor(mins / 60) % 24, mm = String(mins % 60).padStart(2, '0');
+  return `${h % 12 || 12}:${mm} ${h >= 12 ? 'pm' : 'am'}`;
 };
-/** A day's trading is a morning, except in Ramzan and among the cinemas. */
-const morningOf = (g: Game, day: number): string => (eveningOf(g, day) ? 'Evening' : 'Morning');
+/** A day's trading runs from dawn, except in Ramzan and among the cinemas, where it starts at sunset. */
+const morningOf = (g: Game, day: number): string => (eveningOf(g, day) ? 'Evening' : 'Day');
 
 /** A morning that is not like the others, and what it asks for. */
 function townDay(g: Game): string {
@@ -281,7 +281,7 @@ function festive(g: Game): string {
   const on = festivalOn(g.day);
   if (!on) {
     const soon = comingFestival(g.day);
-    return soon.in <= 4 ? `<p class="soft intro">${soon.festival.name} ${soon.in === 1 ? 'starts tomorrow' : `is ${soon.in} mornings away`}.</p>` : '';
+    return soon.in <= 4 ? `<p class="soft intro">${soon.festival.name} ${soon.in === 1 ? 'starts tomorrow' : `is ${soon.in} days away`}.</p>` : '';
   }
   const { festival: f, n } = on, p = f.prep;
   const buy = !p ? ''
@@ -349,7 +349,7 @@ function market(v: View): string {
   const cost = open ? 0 : stockUpCost(g, can);
   const top = cost === 0 || cost > g.cash ? '' : `<button class="quiet" data-do="topup">Stock up for ${cups(Math.min(likely, can))} · ${rupees(cost)}</button>`;
   const lend = needsUdhaar(g) ? `<button class="quiet" data-do="borrow">Take ${cups(UDHAAR_CUPS)} on udhaar, pay from the takings</button>` : '';
-  const spent = basketCost(g) ? `Spent ${open ? 'today' : 'this morning'}: ${rupees(basketCost(g) - g.lent)}${g.lent ? `, and ${rupees(g.lent)} on udhaar` : ''}. ` : '';
+  const spent = basketCost(g) ? `Spent today: ${rupees(basketCost(g) - g.lent)}${g.lent ? `, and ${rupees(g.lent)} on udhaar` : ''}. ` : '';
   return `<h2>Market · ${morningOf(g, g.day).toLowerCase()} ${g.day}</h2>
     ${picture('market')}
     <p class="soft">${open ? 'The stall is open: what you buy now goes straight on the shelf.' : `Enough to make <b>${cups(cupsReady(g))}</b> your way. About ${likely} may want one today.`}</p>
@@ -409,7 +409,7 @@ export function panelHtml(v: View): string {
   if (g.phase === 'open') {
     if (v.market) return market(v);
     const m = g.morning!;
-    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p><p class="soft" data-live="lost"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>${iceLive(g)}`;
+    const head = `<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p><p class="soft" data-live="lost"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>${iceLive(g)}`;
     const shut = v.closing
       ? '<p class="soft">Close up now? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close up</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
       : '<button class="link" data-do="shut">Close up for today</button>';
@@ -422,7 +422,7 @@ export function panelHtml(v: View): string {
   const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
   return `${away(g)}<h2>${morningOf(g, r.day)} ${r.day} is over · ${cups(r.sold)} sold</h2>
     <div class="result">
-      ${row('Cash box this morning', rupees(r.before))}
+      ${row('Cash box at the start', rupees(r.before))}
       ${r.bought ? row('Bought for the shelf', `− ${rupees(r.bought)}`) : ''}
       ${row('Taken for chai', `+ ${rupees(r.took)}`)}
       ${r.tips ? row('Tips', `+ ${rupees(r.tips)}`) : ''}
@@ -468,7 +468,7 @@ function lost(r: Report): string {
 export function updateLive(root: HTMLElement, g: Game): void {
   const m: Morning = g.morning!;
   const set = (name: string, text: string) => { const el = root.querySelector<HTMLElement>(`[data-live="${name}"]`); if (el && el.textContent !== text) el.textContent = text; };
-  set('clock', m.time >= MORNING.seconds ? 'Last cups' : clock(m.time, eveningOf(g)));
+  set('clock', m.time >= spanOf(m) ? 'Last cups' : clock(m, eveningOf(g)));
   set('sold', `${cups(m.tally.sold)} · ${rupees(m.tally.took + m.tally.tips)}`);
   const left = Math.floor(Math.min(...GOOD_IDS.map((id, i) => m.shelf[id] / m.settings.recipe[i])));
   const gone = m.soldOut ? `Khatam! The ${GOODS[m.soldOut.good].name.split(' ')[0].toLowerCase()} has run out.` : '';
@@ -490,5 +490,5 @@ export function updateLive(root: HTMLElement, g: Game): void {
     }
   }
   const bar = root.querySelector<HTMLElement>('[data-live="bar"]');
-  if (bar) bar.style.width = `${Math.min(100, (m.time / MORNING.seconds) * 100)}%`;
+  if (bar) bar.style.width = `${Math.min(100, (m.time / spanOf(m)) * 100)}%`;
 }

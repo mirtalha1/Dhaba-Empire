@@ -54,3 +54,15 @@ test('every sound of the day can be made', () => {
   }
   sound.whistle();
 });
+
+test('a whole day goes from dawn through noon to sunset, and on into the night, without a jump', () => {
+  for (const until of [19, 23]) for (const weather of WEATHERS) for (let i = 1; i <= 600; i++) {
+    const a = daylight((i - 1) / 600, weather, false, until), b = daylight(i / 600, weather, false, until);
+    assert.ok(apart(a.tint, b.tint) < 8 && Math.abs(a.lamps - b.lamps) < 0.05 && Math.abs(a.wash - b.wash) < 0.06, `${weather} to ${until} at ${i}`);
+  }
+  const at = (hour: number) => daylight((hour - 6) / 17, 'clear', false, 23);
+  assert.ok(at(9).lamps === 0 && at(15).lamps === 0 && at(19).lamps > 0.5 && at(22).lamps === 1, 'lamps come on at dusk');
+  assert.ok(apart(at(12).tint, at(19).tint) > 80 && apart(at(19).tint, at(22).tint) > 60, 'noon, sunset and night are plainly different');
+  assert.equal(hourOf(1, false, 19), 19);
+  assert.ok(roadGap((17 - 6) / 13, false, 19) < roadGap((15 - 6) / 13, false, 19), 'busier at five than at three');
+});

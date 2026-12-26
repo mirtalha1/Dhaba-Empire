@@ -30,6 +30,17 @@ const MORNING: readonly Key[] = [
   [0.7, 0x4f9fe0, 0xd8efff, 0.45, 0xffffff, 0.04, 0, 0, 0.36, 0.3, 0xffffff],
   [1, 0xd6e6ea, 0xfffdf0, 0.94, 0xfff1c8, 0.24, 0, 0, 0.46, 0.1, 0xffffff],
 ];
+/** Noon to the night, by the hour on the clock: the glare, a warm afternoon, the sunset and the lamps coming on. */
+const LATER: readonly Key[] = [
+  [12, 0xd6e6ea, 0xfffdf0, 0.94, 0xfff1c8, 0.24, 0, 0, 0.46, 0.1, 0xffffff],
+  [13.5, 0xd6e6ea, 0xfffdf0, 0.9, 0xfff1c8, 0.2, 0, 0, 0.55, 0.12, 0xffffff],
+  [15.5, 0x5aa0e0, 0xffe8c0, 0.45, 0xfff6e4, 0.05, 0, 0, 0.66, 0.3, 0xfff6e0],
+  [17, 0x5b7fc0, 0xffc070, 0.75, 0xffd9a0, 0, 0, 0, 0.76, 0.55, 0xffc060],
+  [18.3, 0x4a3f86, 0xff8a3c, 0.92, 0xffc49c, 0, 0.35, 0, 0.82, 0.8, 0xff7a3c],
+  [19, 0x2e2a68, 0xd0607a, 0.75, 0xc69cc0, 0, 0.75, 0, 0.86, 1.1, 0xff5a3c],
+  [20.3, 0x171c46, 0x8a527a, 0, 0x8a8ac8, 0, 1, 0, 0.86, 1.2, 0xff5a3c],
+  [23, 0x0a0d2a, 0x2c2a58, 0.8, 0x6a70ac, 0, 1, 0, 0.86, 1.2, 0xff5a3c],
+];
 /** Sunset to late evening, in Ramzan and among the cinemas. */
 const EVENING: readonly Key[] = [
   [0, 0x4a3f86, 0xff8a3c, 0.92, 0xffc49c, 0, 0.2, 0, 0.82, 0.8, 0xff7a3c],
@@ -43,12 +54,17 @@ const mix = (a: number, b: number, t: number): number => {
   return part(16) | part(8) | part(0);
 };
 
-/** The light when the day is this far gone, from 0 to 1. */
-export function daylight(k: number, weather: Weather, evening = false): Light {
-  const keys = evening ? EVENING : MORNING, at = Math.min(1, Math.max(0, k));
+/** The hour on the clock when this much of a day is gone, from six in the morning or six at night. */
+export const hourOf = (k: number, evening = false, until = 12): number => (evening ? 18 + Math.min(1, Math.max(0, k)) * 6 : 6 + Math.min(1, Math.max(0, k)) * (until - 6));
+
+/** The light when the day is this far gone, from 0 to 1. A day that is not an evening runs until `until` o'clock. */
+export function daylight(k: number, weather: Weather, evening = false, until = 12): Light {
+  const at = Math.min(1, Math.max(0, k)), hour = hourOf(at, evening, until);
+  // the first six hours are keyed by shares of a morning, the rest by the clock
+  const keys = evening ? EVENING : hour <= 12 ? MORNING : LATER, x = evening ? at : hour <= 12 ? (hour - 6) / 6 : hour;
   let i = 1;
-  while (i < keys.length - 1 && at > keys[i][0]) i++;
-  const a = keys[i - 1], b = keys[i], t = (at - a[0]) / (b[0] - a[0]);
+  while (i < keys.length - 1 && x > keys[i][0]) i++;
+  const a = keys[i - 1], b = keys[i], t = (x - a[0]) / (b[0] - a[0]);
   const num = (n: 3 | 5 | 6 | 7 | 8 | 9) => a[n] + (b[n] - a[n]) * t;
   const col = (n: 1 | 2 | 4 | 10) => mix(a[n], b[n], t);
   const out: Light = { top: col(1), low: col(2), wash: num(3), tint: col(4), glare: num(5), lamps: num(6), mist: num(7), sun: { x: num(8), y: num(9), colour: col(10) } };
@@ -56,14 +72,13 @@ export function daylight(k: number, weather: Weather, evening = false): Light {
   if (weather === 'rain' || weather === 'dust' || weather === 'fog') {
     out.wash *= 0.4;
     out.glare *= 0.3;
-    if (weather === 'rain' && !evening) out.tint = mix(0x808cb4, 0xf0f2ff, Math.min(1, at * 1.4));
-    if (weather === 'fog') out.mist = Math.max(out.mist, 0.3 * (1 - at));
+    // grey all day, giving way to the dark as the sun goes
+    if (weather === 'rain' && !evening) out.tint = mix(mix(0x808cb4, 0xf0f2ff, Math.min(1, (hour - 6) / 4.3)), out.tint, Math.min(1, Math.max(0, (hour - 16) / 2)));
+    if (weather === 'fog' && !evening) out.mist = Math.max(out.mist, 0.3 * (1 - (hour - 6) / 6));
+    else if (weather === 'fog') out.mist = Math.max(out.mist, 0.3 * (1 - at));
   }
   return out;
 }
-
-/** The hour on the clock, from six in the morning or six at night. */
-export const hourOf = (k: number, evening = false): number => (evening ? 18 : 6) + Math.min(1, Math.max(0, k)) * 6;
 
 /** When the trains go by, far off across the fields, as shares of the day. */
 export const TRAINS: readonly (readonly [number, number])[] = [[0.08, 0.2], [0.62, 0.74]];
@@ -73,27 +88,33 @@ export function trainAt(k: number): number | null {
   return run ? (k - run[0]) / (run[1] - run[0]) : null;
 }
 
-/** When the children walk to school, as shares of the day. */
+/** When the children walk to school, as shares of the six hours from six. */
 export const SCHOOL = [0.22, 0.44] as const;
 /** How far along their way the children are, or null when none are out. They stay in from rain and dust. */
-export function schoolAt(k: number, weather: Weather, holiday: boolean, evening = false): number | null {
-  if (holiday || evening || weather === 'rain' || weather === 'dust' || k < SCHOOL[0] || k > SCHOOL[1]) return null;
-  return (k - SCHOOL[0]) / (SCHOOL[1] - SCHOOL[0]);
+export function schoolAt(k: number, weather: Weather, holiday: boolean, evening = false, until = 12): number | null {
+  // as shares of the six hours of a morning
+  const x = (hourOf(k, false, until) - 6) / 6;
+  if (holiday || evening || weather === 'rain' || weather === 'dust' || x < SCHOOL[0] || x > SCHOOL[1]) return null;
+  return (x - SCHOOL[0]) / (SCHOOL[1] - SCHOOL[0]);
 }
 
-/** How long between vehicles against the usual: a quiet road at dawn, busy at eight, slack in the noon sun. */
-export function roadGap(k: number, evening = false): number {
+/** How long between vehicles against the usual: a quiet road at dawn, busy at eight, slack in the heat, busy again at five. */
+export function roadGap(k: number, evening = false, until = 12): number {
   if (evening) return k < 0.4 ? 0.7 : k < 0.75 ? 1.2 : 2.2;
-  return k < 0.16 ? 2.4 : k < 0.28 ? 1.2 : k < 0.55 ? 0.55 : k < 0.75 ? 0.9 : 1.6;
+  const hour = hourOf(k, false, until);
+  return hour < 6.96 ? 2.4 : hour < 7.68 ? 1.2 : hour < 9.3 ? 0.55 : hour < 10.5 ? 0.9 : hour < 12 ? 1.6 : hour < 14 ? 0.9 : hour < 16 ? 1.6 : hour < 18.5 ? 0.6 : hour < 20 ? 1 : 2;
 }
 
 export type Call = 'rooster' | 'sparrows' | 'crow' | 'bell' | 'school' | 'horn' | 'putter' | 'koel' | 'kite' | 'crickets' | 'rain' | 'cicada';
 /** What is heard round the stall at this time, and about how many seconds pass between one and the next. */
-export function calls(k: number, weather: Weather, evening = false): readonly (readonly [Call, number])[] {
+export function calls(k: number, weather: Weather, evening = false, until = 12): readonly (readonly [Call, number])[] {
   if (weather === 'rain') return [['rain', 1], ...(k > 0.3 ? [['horn', 22] as const] : [])];
   if (evening) return k < 0.3 ? [['crow', 5], ['sparrows', 3], ['horn', 12], ['bell', 14]] : [['crickets', 1.6], ['horn', 25]];
-  if (k < 0.16) return [['rooster', 9], ['sparrows', 2], ['bell', 30]];
-  if (k < 0.45) return [['sparrows', 3], ['crow', 9], ['bell', 8], ['putter', 14], ['school', 17]];
-  if (k < 0.7) return [['horn', 7], ['putter', 9], ['bell', 13], ['crow', 14]];
-  return [['koel', 8], ['kite', 15], ['horn', 18], ...(weather === 'heat' ? [['cicada', 2.5] as const] : [])];
+  const hour = hourOf(k, false, until);
+  if (hour < 6.96) return [['rooster', 9], ['sparrows', 2], ['bell', 30]];
+  if (hour < 8.7) return [['sparrows', 3], ['crow', 9], ['bell', 8], ['putter', 14], ['school', 17]];
+  if (hour < 10.2) return [['horn', 7], ['putter', 9], ['bell', 13], ['crow', 14]];
+  if (hour < 16) return [['koel', 8], ['kite', 15], ['horn', 18], ...(weather === 'heat' ? [['cicada', 2.5] as const] : [])];
+  if (hour < 19) return [['sparrows', 2.5], ['crow', 6], ['bell', 8], ['horn', 9], ['putter', 12]];
+  return [['crickets', 1.6], ['horn', 25]];
 }

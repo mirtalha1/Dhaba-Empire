@@ -3,6 +3,7 @@ import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
 import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
+import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
@@ -138,6 +139,12 @@ export interface Morning {
   iceSent?: number;
   /** Rusks, dahi, spice and the rest, in servings. */
   larder?: Larder;
+  /** The player's seconds the day takes and the hours it opens and shuts; none for a day saved before they varied. */
+  seconds?: number;
+  from?: number;
+  until?: number;
+  /** What the choices of the day have done to the stall's name, added when it shuts. */
+  nudge?: number;
 }
 
 export interface Arrival {
@@ -167,14 +174,17 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null, matka = false): { due: Arrival[]; thirsty: Arrival[] } {
-  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : TOWNS[town].rush;
+function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null, matka = false, shape?: { seconds: number; crowd: number; until: number }): { due: Arrival[]; thirsty: Arrival[] } {
+  // Lalamusa has a whole day's comings and goings; elsewhere the town's own shape is drawn out over its hours
+  const whole = shape && town === 'lalamusa' ? (shape.until === 23 ? [...DAY_RUSH, ...NIGHT_RUSH] : DAY_RUSH) : null;
+  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1) * (shape?.crowd ?? 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : whole ?? TOWNS[town].rush;
+  const span = shape?.seconds ?? MORNING.seconds;
   const luck = 0.92 + random() * 0.16, sky = weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather];
   const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * luck * sky * crowd);
   const total = rush.reduce((a, b) => a + b, 0);
-  const slice = MORNING.seconds / rush.length;
+  const slice = span / rush.length;
   // nobody sets out so late that the stall has shut before they get there
-  const last = MORNING.seconds - MORNING.walkIn - MORNING.think - MORNING.pour - 2;
+  const last = span - MORNING.walkIn - MORNING.think - MORNING.pour - 2;
   // some time in the busy hours, as often as the road is busy then
   const when = () => {
     let pick = random() * total;
@@ -219,6 +229,11 @@ export interface Stall {
   larder?: Larder;
   /** A cup that people here remember: Dada's, or one of your own that has a name. */
   heir?: Settings | null;
+  /** How long this day is and how many it brings; none is five minutes of a full morning. */
+  seconds?: number;
+  crowd?: number;
+  from?: number;
+  until?: number;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
@@ -227,8 +242,8 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const { due, thirsty } = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined);
-  guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
+  const { due, thirsty } = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined, stall.seconds ? { seconds: stall.seconds, crowd: stall.crowd ?? 1, until: stall.until ?? 12 } : undefined);
+  guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at * ((stall.seconds ?? MORNING.seconds) / MORNING.seconds), party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
     seed,
@@ -256,6 +271,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     event: stall.event ?? null,
     ...(stall.ice !== undefined && { thirsty, ice: stall.ice * ICE.cups }),
     ...(stall.larder && { larder: { ...stall.larder } }),
+    ...(stall.seconds && { seconds: stall.seconds, from: stall.from, until: stall.until }),
   };
 }
 
@@ -413,10 +429,15 @@ function verdictOf(m: Morning): number {
   return judged ? starsAfter(m.stars, t.happiness / (t.sold + (t.gaveUp + t.tooDear + t.poorCup) * MOOD.turnedAway)) : m.stars;
 }
 
+/** The name at closing, with what the day's choices added. */
+function nameAfter(m: Morning, share: number): number {
+  const moved = m.stars + (verdictOf(m) - m.stars) * share;
+  return Math.min(5, Math.max(0, moved + (m.nudge ?? 0)));
+}
+
 /** Shuts the stall before the day is over. The name moves only as much as the day that was open. */
 export function closeEarly(m: Morning): void {
-  const share = Math.min(1, m.time / MORNING.seconds);
-  m.stars += (verdictOf(m) - m.stars) * share;
+  m.stars = nameAfter(m, Math.min(1, m.time / spanOf(m)));
   m.done = true;
   m.due = [];
   m.thirsty = [];
@@ -524,9 +545,9 @@ function stepOne(m: Morning, out: Happening[]): void {
     }
   }
   m.customers = m.customers.filter((c) => c.stage !== 'gone');
-  if (m.time >= MORNING.seconds && !m.due.length && !m.customers.length) {
+  if (m.time >= spanOf(m) && !m.due.length && !m.customers.length) {
     m.done = true;
-    m.stars = verdictOf(m);
+    m.stars = nameAfter(m, 1);
     out.push({ type: 'finished' });
   }
 }

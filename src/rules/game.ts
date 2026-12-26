@@ -1,7 +1,7 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
-import { AWAY, EXTRAS, FIRST_SHELF, GOODS, ICE, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
+import { AWAY, EXTRAS, FIRST_SHELF, GOODS, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
@@ -15,6 +15,7 @@ import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
 import { CHAPTERS } from '../content/chapters.ts';
 import { PARTS_OF_LAHORE, SENT, TAKE, TOWNS, type CityId, type Spot } from '../content/cities.ts';
+import { dayShape, hourAt, spanOf } from './day.ts';
 import { advance, closeEarly, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
 import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
@@ -220,7 +221,8 @@ export function moreToBuy(g: Game, money: number): { packs: Larder; cost: number
 /** How busy the road is on a morning, against a clear and ordinary one, with the stall as it stands. */
 function crowd(g: Game, day: number): number {
   const sky = weatherFor(day, g.seed), perks = perksOf(g.things), event = eventOf(g, day);
-  return (event ? eventPeople(event, g.things) : 1) * (sky === 'rain' ? perks.rain : sky === 'heat' ? perks.heat : WEATHER_PEOPLE[sky]) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
+  const day0 = dayShape(day, chapterOf(g), g.things.includes('meter'), eveningOf(g, day));
+  return day0.crowd * (event ? eventPeople(event, g.things) : 1) * (sky === 'rain' ? perks.rain : sky === 'heat' ? perks.heat : WEATHER_PEOPLE[sky]) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
 }
 
 /** Whether ice is any use this morning: hot, a matka to put it in, and no lassi to sell. */
@@ -237,7 +239,7 @@ export function buyIce(g: Game, blocks: 1 | -1): boolean {
 }
 
 /** Whether more ice can be sent for: the matka has gone warm and there is still road left in the day. */
-export const iceOffer = (g: Game): boolean => g.phase === 'open' && !!g.morning && g.morning.thirsty !== undefined && !g.morning.ice && g.morning.time < MORNING.seconds - 20;
+export const iceOffer = (g: Game): boolean => g.phase === 'open' && !!g.morning && g.morning.thirsty !== undefined && !g.morning.ice && g.morning.time < spanOf(g.morning) - 20;
 
 export function fetchIce(g: Game): boolean {
   if (!iceOffer(g)) return false;
@@ -414,7 +416,8 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
 
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: g.ice ?? 0 }), larder: larderOf(g.things, g.larder) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { ...shape, stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: g.ice ?? 0 }), larder: larderOf(g.things, g.larder) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
   g.phase = 'open';
   g.away = null;
   return true;
@@ -432,22 +435,22 @@ export function advice(m: Morning, soured: number): string {
   const names = ['doodh (milk)', 'patti (tea)', 'cheeni (sugar)'];
   const out = m.soldOut ?? (t.missed >= 3 ? m.ranOut : undefined);
   if (out) {
-    const hour = 6 + Math.floor((Math.min(MORNING.seconds, out.time) / MORNING.seconds) * 6), what = GOODS[out.good].name.split(' ')[0].toLowerCase();
-    return `The ${what} ran out around ${hour} o'clock and about ${t.missed} ${m.soldOut ? 'more came after that. Stock up for more cups.' : 'went without. Buy more in the morning.'}`;
+    const hour = Math.floor(hourAt(m, out.time)), what = GOODS[out.good].name.split(' ')[0].toLowerCase();
+    return `The ${what} ran out around ${hour > 12 ? hour - 12 : hour} o'clock and about ${t.missed} ${m.soldOut ? 'more came after that. Stock up for more cups.' : 'went without. Start the day with more.'}`;
   }
   let most = 0, part = 0, way = 0;
   t.grumbles.forEach((pair, p) => pair.forEach((n, w) => { if (n > most) { most = n; part = p; way = w; } }));
   if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere for a better cup. Change the cup, one bar at a time.`;
   const gone = EXTRA_IDS.find((id) => (t.short?.[id] ?? 0) >= 3);
   if (gone) return `The ${EXTRAS[gone].name.toLowerCase()} ran out and ${t.short![gone]} went without. Buy more at the market.`;
-  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on in the heat for want of cold water. On the next hot morning, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
+  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on in the heat for want of cold water. On the next hot day, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
   if (most >= 3) return `${most} said it wanted ${way === 0 ? 'more' : 'less'} ${names[part]}. ${way === 0 ? 'Add' : 'Take away'} one bar.`;
   // some always walk on; it is worth a word only when they are many
   if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} walked away at your price. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
   if (soured * GOODS.milk.step >= 500) return `${amount('milk', soured)} of milk turned overnight. Buy less of it.`;
   if (t.gaveUp >= 8) return `${t.gaveUp} left because the line was slow. There is only one pair of hands for now.`;
   if (!t.tooDear && t.sold > 15 && m.settings.price < PRICE.max) return 'Nobody minded the price. You could ask for a little more.';
-  return t.sold ? 'A good morning. Nobody had much to complain about.' : 'Nobody bought a cup.';
+  return t.sold ? 'A good day. Nobody had much to complain about.' : 'Nobody bought a cup.';
 }
 
 /** Cash in hand, counting what the open stall has taken so far. */
@@ -523,8 +526,8 @@ export function fetchOffer(g: Game): { packs: Stock; cost: number; cups: number;
   if (g.phase !== 'open' || !m) return null;
   const left = cupsFrom(m.shelf, m.settings.recipe);
   // too late in the day for anyone else to come
-  if (left > 5 || m.time > MORNING.seconds - 20) return null;
-  const rest = Math.max(8, Math.ceil((likelyCups(g) * (1 - m.time / MORNING.seconds)) / 5) * 5);
+  if (left > 5 || m.time > spanOf(m) - 20) return null;
+  const rest = Math.max(8, Math.ceil((likelyCups(g) * (1 - m.time / spanOf(m))) / 5) * 5);
   const money = spare(g), prices = pricesOf(g);
   for (let cups = rest; cups > left; cups--) {
     const packs = packsFor(m.shelf, m.settings.recipe, cups), cost = costOfPacks(packs, prices);
@@ -579,8 +582,8 @@ export function comeBack(g: Game, now: number): void {
   let gone = Math.max(0, (now - g.seen) / 1000);
   g.seen = now;
   if (g.phase === 'open' && g.morning) {
-    const left = Math.max(0, MORNING.seconds - g.morning.time);
-    run(g, Math.min(gone, MORNING.seconds * 2));
+    const span = spanOf(g.morning), left = Math.max(0, span - g.morning.time);
+    run(g, Math.min(gone, span * 2));
     gone -= left;
   }
   // nobody minds a stall that has never opened

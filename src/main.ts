@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './screens/style.css';
-import { EXTRAS, MORNING, PRICE, THINGS } from './content/economy.ts';
+import { EXTRAS, PRICE, THINGS } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
 import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
@@ -26,6 +26,7 @@ import type { DecorKind } from './content/decor.ts';
 import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
 import type { Good } from './rules/stock.ts';
+import { spanOf } from './rules/day.ts';
 import { keeps, type Extra } from './rules/larder.ts';
 import { paintPlace } from './views/paint/place.js';
 import { CREW_LINES } from './content/lines.ts';
@@ -59,14 +60,15 @@ comeBack(g, Date.now());
 // ---- what is heard. It is a choice of this device, kept apart from the stall
 const sound = new Sound(localStorage.getItem(SOUND_KEY), (text) => localStorage.setItem(SOUND_KEY, text));
 /** How far through the day it is: 0 while setting up, 1 once it is over. */
-const passed = (): number => (g.morning ? Math.min(1, g.morning.time / MORNING.seconds) : 0);
+const passed = (): number => (g.morning ? Math.min(1, g.morning.time / spanOf(g.morning)) : 0);
+const shuts = (): number => g.morning?.until ?? (g.morning ? 12 : 19);
 let trainHeard = false;
 /** The tune and the sounds from round about move on with the hours. */
 function hear(): void {
   sound.follow(mood());
   if (visiting) return;
   const k = passed();
-  sound.around(calls(k, weatherOf(g), eveningOf(g)));
+  sound.around(calls(k, weatherOf(g), eveningOf(g), shuts()));
   const train = g.phase === 'open' && !g.city && trainAt(k) !== null;
   if (train && !trainHeard) sound.whistle();
   trainHeard = train;

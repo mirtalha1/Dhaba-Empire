@@ -11,6 +11,7 @@ import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
 import { daylight, roadGap, schoolAt, trainAt, type Light } from './daylight.ts';
+import { spanOf } from '../rules/day.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/people.ts';
@@ -567,11 +568,13 @@ export class Street extends Phaser.Scene {
   }
 
   /** How far through the day it is: 0 while setting up, 1 once the last cup has gone. */
-  private get passed(): number { return this.plain ? 0.46 : this.morning ? Math.min(1, this.morning.time / MORNING.seconds) : 0; }
+  private get passed(): number { return this.plain ? 0.46 : this.morning ? Math.min(1, this.morning.time / spanOf(this.morning)) : 0; }
+  /** The hour this day shuts; a picture that is not a day's trading stands in a morning. */
+  private get until(): number { return this.plain ? 12 : this.morning?.until ?? (this.morning ? 12 : 19); }
 
   /** The day going by, drawn over everything, so that it is the same from near and far. */
   private sky(): void {
-    const l = this.place, k = this.passed, light = daylight(k, this.weather, this.night);
+    const l = this.place, k = this.passed, light = daylight(k, this.weather, this.night, this.until);
     if (this.sun) this.sun.setPosition(this.snap(l.w * light.sun.x), this.snap(l.horizon * (0.12 + 0.86 * light.sun.y))).setTint(light.sun.colour);
     const wash = this.wash.clear(), bands = 18, bh = l.horizon / bands;
     for (let i = 0; i < bands && light.wash > 0.01; i++) wash.fillStyle(blend(light.top, light.low, (i / (bands - 1)) ** 1.15), light.wash).fillRect(0, i * bh, l.w, bh + 0.5);
@@ -680,7 +683,7 @@ export class Street extends Phaser.Scene {
   /** The children on the village path on their way to school. */
   private walkToSchool(k: number): void {
     const holiday = this.festival === 'eid' || this.festival === 'azha' || this.festival === 'azadi';
-    const at = this.morning ? schoolAt(k, this.weather, holiday, this.night) : null, l = this.place, d = this.fine;
+    const at = this.morning ? schoolAt(k, this.weather, holiday, this.night, this.until) : null, l = this.place, d = this.fine;
     if (at === null) { for (const o of this.scholars) o.setVisible(false); return; }
     for (let i = 0; i < 6; i++) {
       const girl = i % 3 === 1, step = (Math.floor(this.clock * 4 + i) % 2) as 0 | 1;
@@ -1009,7 +1012,7 @@ export class Street extends Phaser.Scene {
       // trucks pass now and then, not one after another: they cross in front of the customers
       // a convoy brings truck upon truck, and dear petrol keeps them all at home
       const spaced = this.event === 'convoy' && lane === 'near' ? 0.25 : this.event === 'petrol' ? 2.5 : 1;
-      this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced * roadGap(this.passed, this.night);
+      this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced * roadGap(this.passed, this.night, this.until);
       // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
       const ride: Ride = lane === 'far' ? (Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);

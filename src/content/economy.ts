@@ -29,7 +29,7 @@ export const THINGS = [
   { id: 'garland', day: 1, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.03 },
   { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai. It comes full, and the market sells more.', rusk: 0.25 },
   { id: 'slate', day: 3, rupees: 500, name: 'Price slate', does: 'People see the price as they come up, so more stop.', more: 1.05 },
-  { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line. On hot mornings you can buy ice for it.', patience: 6 },
+  { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line. On hot days you can buy ice for it.', patience: 6 },
   { id: 'sacking', day: 5, rupees: 500, name: 'Wet sacking for the milk', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
   { id: 'radio', day: 6, rupees: 700, name: 'Radio', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
   { id: 'board', day: 7, rupees: 900, name: 'CHAI signboard', does: 'Read from far up the road, so more people stop.', more: 1.06 },
@@ -43,7 +43,7 @@ export const THINGS = [
   { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery for the pot. Best on foggy mornings, and it costs more a cup.' },
   { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest.', more: 1.06, tip: 0.04 },
   { id: 'chhappar', day: 17, rupees: 2500, name: 'Thatch roof on four posts', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
-  { id: 'nasreen', day: 18, rupees: 1500, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 200 a morning. They sell best in rain and fog.', pakora: 1, more: 1.03 },
+  { id: 'nasreen', day: 18, rupees: 1500, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 200 a day. They sell best in rain and fog.', pakora: 1, more: 1.03 },
   { id: 'laltain', day: 19, rupees: 900, name: 'A laltain on a stick', does: 'Lit before sunrise, so the early ones see you. More stop.', more: 1.03 },
   { id: 'charpai2', day: 20, rupees: 1500, name: 'A second charpai', does: 'Room for two more to sit, and more stop.', more: 1.05, tip: 0.04 },
   { id: 'dari', day: 21, rupees: 600, name: 'A striped dari', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
@@ -78,7 +78,7 @@ export const THINGS = [
 
 /**
  * Pakoray: what a plate is sold for, how many buyers of chai take one in each
- * weather, and what Nasreen Apa is paid for a morning.
+ * weather, and what Nasreen Apa is paid for a day.
  */
 export const PAKORA = { price: 80, odds: { clear: 0.18, fog: 0.3, rain: 0.5, heat: 0.06, dust: 0.12 }, wage: 200 } as const;
 
@@ -133,10 +133,23 @@ export const ROAD_LIKES = [3, 4, 3] as const;
 
 export const PRICE = { min: 35, max: 90, step: 5, start: 50, fair: 60 } as const;
 
+/**
+ * The length of a day in the player's seconds: `first` is for the first week, then
+ * `seconds` by chapter. With the electricity meter the stall stays open into the night: the day takes `lit` times as
+ * long, brings `litCrowd` times the people and costs `power` rupees. `hurry` is how much faster the button runs.
+ */
+export const DAY = {
+  opens: 6, closes: 19, night: 23, evening: 18,
+  // [up to this day, seconds, share of a full day's people]
+  first: [[1, 120, 0.6], [3, 180, 0.7], [7, 240, 0.85]] as readonly (readonly [number, number, number])[],
+  seconds: [300, 390, 480],
+  lit: 1.5, litCrowd: 1.25, power: 150, hurry: 3,
+} as const;
+
 export const MORNING = {
-  /** Length of the morning in seconds. Five minutes is the shortest day Mir wants. */
+  /** The seconds of a full early day, which crowds and stars are reckoned against. */
   seconds: 300,
-  /** How many people come by wanting chai, before price and name are counted. */
+  /** How many people come by wanting chai in a full day, before price and name are counted. */
   people: 46,
   /** How busy each tenth of the morning is. */
   rush: [1.15, 1.35, 1.2, 1, 0.9, 0.75, 0.75, 0.8, 0.85, 0.7],
