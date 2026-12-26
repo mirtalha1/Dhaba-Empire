@@ -46,6 +46,7 @@ export const PIECES: readonly Piece[] = [
   { id: 'taj', kind: 'roof', name: 'Truck crown', rupees: 9000, life: 5, ch: 3, after: 0 },
   { id: 'parcham', kind: 'keep', name: 'Little parcham', life: 2, earn: 'Raise the flag at your stall on 14 August' },
   { id: 'guddi', kind: 'keep', name: 'The kite you won', life: 2, earn: 'Cut a kite at Basant' },
+  { id: 'ketli', kind: 'keep', name: 'Dada’s kettle', life: 3, earn: 'Answer every page of Dada’s copy' },
   { id: 'haar', kind: 'keep', name: 'Bakray ka haar', life: 2, earn: 'Share or keep a bakra at Bari Eid' },
 ];
 

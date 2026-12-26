@@ -18,6 +18,9 @@ import { guestsFor } from './rules/people.ts';
 import { perksOf } from './rules/things.ts';
 import { packPrices, stepPrices } from './rules/stock.ts';
 import { looks, putUp } from './rules/decor.ts';
+import { openParcel, readLetter, writePage } from './rules/dada.ts';
+import { LETTER, PAGES } from './content/dada.ts';
+import { paintCopy } from './views/paint/copy.js';
 import type { DecorKind } from './content/decor.ts';
 import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
@@ -37,7 +40,7 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
-let market = false, decorating = false, changing = false, erasing = false;
+let market = false, decorating = false, reading = false, changing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
@@ -124,7 +127,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, decorating, changing, erasing, looking, person, said, moving, visiting: !!visiting });
+const view = (): View => ({ g, market, decorating, reading, changing, erasing, looking, person, said, moving, visiting: !!visiting });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -177,10 +180,21 @@ function show(): void {
   street.setLesson(lessonOn(g.people) && !['rain', 'dust'].includes(weatherOf(g)) && on?.festival.id !== 'ramzan', g.people.amma.met > 0);
 }
 
+/** A picture from Dada's copy: the parcel, a page for one weather, or a part of the letter. */
+function paintPicture(el: HTMLCanvasElement, what: string): void {
+  const c = el.getContext('2d')!, [kind, which] = what.split('.');
+  if (kind === 'page') {
+    const sky = which as Weather;
+    paintCopy(c, { scene: sky, pair: [PAGES[sky].masala], done: !!g.dada?.done.includes(sky) });
+  } else if (kind === 'letter') paintCopy(c, { scene: Number(which), t: 1 });
+  else paintCopy(c, { scene: kind as 'parcel' | 'last' });
+}
+
 function render(): void {
   app.dataset.phase = g.phase;
   panel.innerHTML = panelHtml(view());
   // the faces are cut from the same pictures the street uses
+  panel.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
     const d = 4, whole = paintFinePerson(PEOPLE[el.dataset.face as Who].look, 'stand', d);
     el.width = el.height = 18 * d;
@@ -199,7 +213,7 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 /** Carry on from another copy that has been saved more often than this one. */
 function adopt(other: Game): void {
   g = other;
-  market = decorating = changing = erasing = false;
+  market = decorating = reading = changing = erasing = false;
   person = null;
   said = null;
   moving = null;
@@ -302,7 +316,7 @@ panel.addEventListener('click', (e) => {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'decorate', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -313,7 +327,15 @@ panel.addEventListener('click', (e) => {
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
     else if (act === 'market') market = true;
-    else if (act === 'stall') market = decorating = false;
+    else if (act === 'stall') market = decorating = reading = false;
+    else if (act === 'copy') reading = true;
+    else if (act === 'parcel') { if (openParcel(g)) sound.play('buy'); }
+    else if (act === 'letter') { if (readLetter(g, about === undefined ? undefined : (about as string) === 'tell')) sound.play((g.dada?.n ?? 0) >= LETTER.length ? 'win' : 'tap'); }
+    else if (act === 'his' || act === 'mine') {
+      // his chai for this weather, or your own, set on the stall
+      const brew = act === 'mine' ? g.dada?.mine : g.dada?.done.includes(weatherOf(g)) ? PAGES[weatherOf(g)] : undefined;
+      if (brew && (!brew.masala || g.things.includes(brew.masala))) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: brew.masala ?? null }); sound.play('tap'); reading = false; }
+    } else if (act === 'write') { if (writePage(g, panel.querySelector<HTMLInputElement>('#pagename')?.value ?? '')) sound.play('win'); }
     else if (act === 'decorate') decorating = true;
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);
@@ -364,7 +386,7 @@ panel.addEventListener('click', (e) => {
       clearOver();
     }
     changedAt = performance.now();
-    if (['open', 'next', 'market', 'stall', 'decorate', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (['open', 'next', 'market', 'stall', 'decorate', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();

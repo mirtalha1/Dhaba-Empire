@@ -3,6 +3,8 @@
 import { AWAY, FIRST_SHELF, GOODS, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { buyPiece, drawOf, onSale, type Decor } from './decor.ts';
+import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
+import { PAGES } from '../content/dada.ts';
 import { festivalById, festivalOn, type FestivalId } from './calendar.ts';
 import { eventOn, eventPeople, eventSlow } from './events.ts';
 import { JHANDI } from '../content/feasts.ts';
@@ -72,6 +74,8 @@ export interface Report {
   advice: string;
   /** How the cups of the people with names went. */
   guests?: GuestCup[];
+  /** What became of the page of Dada's copy that was loose. */
+  copy?: string;
 }
 
 export interface AwayReport { times: number; cups: number; share: number }
@@ -99,6 +103,8 @@ export interface Game {
   things: ThingId[];
   /** What has been chosen for its look. */
   decor?: Decor;
+  /** Dada's school copy, once it has come. It goes where you go. */
+  dada?: Copy;
   /** The town this stall stands in, and the morning it opened there; neither for Lalamusa. */
   city?: CityId;
   arrived?: number;
@@ -151,7 +157,7 @@ export const comingTomorrow = (g: Game) => comingNext(g.things, g.day - before(g
 /** What a pack of each thing costs this player on a given morning. */
 export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
   const out = packPrices(day, g.seed);
-  const off = (1 - perksOf(g.things).cheaper) * townOf(g).goods;
+  const off = (1 - perksOf(g.things).cheaper - copyCheaper(g)) * townOf(g).goods;
   out.milk = Math.round(out.milk * milkFactor(g.people) * off);
   out.patti = Math.round(out.patti * pattiFactor(g.people) * off);
   out.sugar = Math.round(out.sugar * off);
@@ -245,10 +251,16 @@ export function getReady(g: Game): boolean {
   return true;
 }
 
+/** The cup people here remember today: Dada's for this weather once its page is answered, or else your own page. */
+function remembered(g: Game): Settings | null {
+  const sky = weatherOf(g), brew = g.dada?.done.includes(sky) ? PAGES[sky] : g.dada?.mine;
+  return brew ? { price: g.settings.price, recipe: brew.recipe, masala: brew.masala ?? null } : null;
+}
+
 /** What the things do today, with the good word of friends added. */
 function todaysPerks(g: Game) {
   const perks = perksOf(g.things), event = eventOf(g), feast = feastPerks(g);
-  const more = perks.more * drawOf(g) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
+  const more = perks.more * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
   return { ...perks, more, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow };
 }
 
@@ -315,7 +327,7 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
 
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
   g.phase = 'open';
   g.away = null;
   return true;
@@ -370,6 +382,8 @@ function close(g: Game): void {
   g.shelf.milk -= soured;
   const guests = t.guests ?? [];
   g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  const page = bookCopy(g, m.weather, t.sold);
+  if (page) g.report.copy = page;
   g.stars = m.stars;
   g.served = (g.served ?? 0) + t.sold;
   g.heard = m.heard;

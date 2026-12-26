@@ -173,6 +173,12 @@ export function paintKeepsake(c: Ctx, l: Layout, d: number, id: string): void {
       p.line([[x - 5.4, y + 2], [x + 5.4, y + 2]], 0.3, '#7a4a28');
       p.oval(x, y + 2, 1.6, 1.6, '#fff8ec').oval(x, y + 2, 0.8, 0.8, '#c4142d');
       p.poly([[x - 2.2, y + 10.4], [x, y + 7.6], [x + 2.2, y + 10.4]], '#ff4f8b');
+    } else if (id === 'ketli') {
+      p.rect(x - 5, y + 9, 10, 1.2, C.dwood);
+      p.poly([[x - 4, y + 9], [x - 4.6, y + 5], [x - 2.6, y + 2], [x + 2.6, y + 2], [x + 4.6, y + 5], [x + 4, y + 9]], '#d9962a');
+      p.rect(x - 3.4, y + 4, 1.2, 4, '#ffe6a8').rect(x - 1.6, y + 0.6, 3.2, 1.6, '#a5701c').oval(x, y, 1, 0.7, '#d9962a');
+      p.line([[x + 4.4, y + 5.4], [x + 6.6, y + 2.6]], 1, '#d9962a');
+      p.line([[x - 4, y + 3], [x - 6, y + 1.4], [x - 4, y + 7]], 0.6, '#7a4a28');
     } else {
       for (let i = 0; i <= 14; i++) {
         const t = (i / 14) * Math.PI * 2, col = i % 3 === 0 ? C.gold : i % 3 === 1 ? '#c4142d' : '#f0c93a';

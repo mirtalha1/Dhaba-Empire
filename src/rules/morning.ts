@@ -8,6 +8,7 @@ import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
 import { MATCH_RUSH } from '../content/events.ts';
 import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { TOWNS, type CityId } from '../content/cities.ts';
+import { REMEMBERED } from '../content/dada.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
 import type { Guest, GuestCup } from './people.ts';
@@ -85,6 +86,7 @@ export interface Tally {
 }
 
 export interface Morning {
+  heir?: Settings;
   /** Which town the stall stands in; none for Lalamusa. */
   town?: CityId;
   seed: number;
@@ -182,6 +184,8 @@ export interface Stall {
   ready?: boolean;
   town?: CityId;
   event?: EventId | null;
+  /** A cup that people here remember: Dada's, or one of your own that has a name. */
+  heir?: Settings | null;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
@@ -195,6 +199,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
   due.sort((a, b) => a.at - b.at);
   return {
     seed,
+    ...(stall.heir && { heir: structuredClone({ ...stall.heir }) }),
     time: 0,
     stars: stall.stars,
     weather: stall.weather,
@@ -319,7 +324,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   } else if (wrong && throwDie(m) < MOOD.grumble + off * MOOD.grumblePerStep) {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
     c.verdict = CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1];
-  } else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = masala && throwDie(m) < 0.5 ? SPICE_LINES[masala] : m.festival && throwDie(m) < 0.5 ? FESTIVAL_LINES[m.festival] : HAPPY_LINES;
+  } else if (m.heir && m.heir.recipe.every((v, i) => v === m.settings.recipe[i]) && (m.heir.masala ?? null) === (masala ?? null) && throwDie(m) < MOOD.praise) c.verdict = REMEMBERED;
+  else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = masala && throwDie(m) < 0.5 ? SPICE_LINES[masala] : m.festival && throwDie(m) < 0.5 ? FESTIVAL_LINES[m.festival] : HAPPY_LINES;
   else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
 }
 

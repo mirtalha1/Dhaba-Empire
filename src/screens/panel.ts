@@ -7,6 +7,10 @@ import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/cal
 import { CHAPTERS } from '../content/chapters.ts';
 import { eventHelp } from '../rules/events.ts';
 import { cards as feastCards } from '../rules/feasts.ts';
+import { CHOICE, INTRO, LETTER, PAGES } from '../content/dada.ts';
+import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS } from '../rules/dada.ts';
+import { COPY } from '../views/paint/copy.js';
+import type { Spice } from '../rules/things.ts';
 import { DECOR_KINDS, PIECES } from '../content/decor.ts';
 import { looks, owned, room } from '../rules/decor.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
@@ -25,6 +29,8 @@ export interface View {
   market: boolean;
   /** Choosing the look of the stall. */
   decorating: boolean;
+  /** Dada's copy is open. */
+  reading: boolean;
   changing: boolean;
   erasing: boolean;
   /** Whose page is open. */
@@ -123,6 +129,50 @@ function decorate(g: Game): string {
     <p class="soft">A good-looking stall stops more people, up to one in ten more. What you buy stays yours, so change it whenever you like.</p>
     ${rows}
     ${earn.length ? `<h3>Keepsakes not yet won</h3><p class="soft">${earn.map((p) => `<b>${p.name}.</b> ${p.earn}.`).join('<br>')}</p>` : ''}
+    <button class="go" data-do="stall">Done</button>`;
+}
+
+/** A picture from the copy, painted into the canvas by the page once it is up. */
+const picture = (what: string): string => `<canvas class="copy" data-copy="${what}" width="${COPY.w}" height="${COPY.h}" aria-hidden="true"></canvas>`;
+
+/** What the copy has for this morning: the parcel, a part of his letter, or the page that has come loose. */
+function fromCopy(g: Game): string {
+  if (parcelWaits(g)) return `<div class="note story">${picture('parcel')}<h3>A parcel from Kharian</h3><p>${INTRO.text}</p><p class="quote">${INTRO.quote}</p><p>${INTRO.how}</p><button class="quiet" data-do="parcel">Keep it under the counter</button></div>`;
+  const i = letterWaits(g);
+  if (i !== null) {
+    const part = LETTER[i];
+    const answers = i === CHOICE.at ? `<div class="answers"><button class="quiet" data-do="letter.tell">${CHOICE.tell}</button><button class="quiet" data-do="letter.keep">${CHOICE.keep}</button></div>` : `<button class="quiet" data-do="letter">${part.end ?? 'Go on'}</button>`;
+    return `<div class="note story">${picture(`letter.${i}`)}<h3>On the back of the page</h3><p>${part.text}${g.city ? (part.bayana ?? '') + (part.board ?? '') : ''}</p><p class="quote">“${part.quote}”${part.by ? ` (${part.by})` : ''}</p>${part.brings ? `<p>${part.brings}</p>` : ''}${answers}</div>`;
+  }
+  const sky = loose(g, weatherOf(g));
+  if (!sky) return '';
+  const p = PAGES[sky], near = g.dada!.near[sky];
+  return `<div class="note story">${picture(`page.${sky}`)}<h3>A page has come loose: ${p.name}</h3><p>${p.text}</p>${near ? `<p class="soft">${nearText(sky, near)}</p>` : ''}</div>`;
+}
+
+/** The way into the copy, once the parcel has been opened. */
+const copyRow = (g: Game): string => (g.dada?.opened ? `<div class="shelf"><span>Dada’s copy<small>${g.dada.done.length} of ${WEATHERS.length} pages answered.</small></span><button class="pack" data-do="copy">Read</button></div>` : '');
+
+function cupWords(brew: { recipe: readonly number[]; masala?: Spice | null }): string {
+  return `${brew.masala ? SPICES[brew.masala].name : 'Nothing'} in the pot. Milk ${brew.recipe[0]}, patti ${brew.recipe[1]}, cheeni ${brew.recipe[2]}.`;
+}
+
+/** Every page that has come loose so far, the letter as far as it has been read, and at the end your own page. */
+function copyBook(g: Game): string {
+  const d = g.dada!, sky = weatherOf(g);
+  const pages = WEATHERS.filter((w) => d.seen.includes(w) || d.done.includes(w) || w === sky).map((w) => {
+    const p = PAGES[w], done = d.done.includes(w), near = d.near[w];
+    return `<div class="note story">${picture(`page.${w}`)}<h3>${p.name} · ${p.day}</h3><p>${p.text}</p>${done ? `<p><b>${cupWords(p)}</b></p><p class="quote">“${p.say}”</p>${w === sky && g.things.includes(p.masala) ? '<button class="quiet" data-do="his">Make his chai today</button>' : ''}` : near ? `<p class="soft">${nearText(w, near)}</p>` : ''}</div>`;
+  }).join('');
+  const glued = WEATHERS.length - (pages.match(/class="note story"/g)?.length ?? 0);
+  const letter = LETTER.slice(0, d.n).map((part, i) => `<p>${part.text}</p><p class="quote">“${part.quote}”</p>${i === CHOICE.at ? `<p class="soft">${d.told ? CHOICE.told : CHOICE.kept}</p>` : ''}`).join('');
+  const mine = !canWrite(g) ? '' : `<div class="note story">${picture('last')}<h3>The last page</h3>${d.mine ? `<p>${d.mine.name}: ${cupWords(d.mine)}</p>${!d.mine.masala || g.things.includes(d.mine.masala) ? '<button class="quiet" data-do="mine">Make it today</button>' : ''}` : '<p>Set the cup and the pot the way that is yours, then give it a name. When you serve it, more people stop.</p>'}
+    <p class="soft">Now set: ${cupWords(g.settings)}</p><input id="pagename" maxlength="18" placeholder="Name your chai" aria-label="Name your chai"><button class="quiet" data-do="write">${d.mine ? 'Write it again as now set' : 'Write it on the page'}</button></div>`;
+  return `<h2>Dada’s copy</h2>
+    ${pages}
+    ${glued > 0 ? `<p class="soft">${glued} ${glued === 1 ? 'page is' : 'pages are'} still stuck. Each comes loose on a day of its own weather.</p>` : ''}
+    ${letter ? `<h3>His letter</h3>${letter}` : ''}
+    ${mine}
     <button class="go" data-do="stall">Done</button>`;
 }
 
@@ -276,6 +326,7 @@ export function panelHtml(v: View): string {
     if (v.visiting && g.home) return homeVisit(g);
     if (v.market) return market(v);
     if (v.decorating) return decorate(g);
+    if (v.reading && g.dada) return copyBook(g);
     if (v.person) return page(g, v.person);
     const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
     const season = seasonOf(g.day), sky = weatherOf(g);
@@ -290,6 +341,7 @@ export function panelHtml(v: View): string {
     return `${away(g)}${news}${ripe(g) ? climb(g) : ''}${cards(v)}<h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
       <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p>
       ${townDay(g)}
+      ${fromCopy(g)}
       ${festive(g)}
       ${choices(g)}
       ${known(g)}
@@ -298,6 +350,7 @@ export function panelHtml(v: View): string {
       <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
       ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
       ${lookRow(g)}
+      ${copyRow(g)}
       ${bus(g)}
       ${g.day > 1 && !ripe(g) ? climb(g) : ''}
       <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>
@@ -335,6 +388,7 @@ export function panelHtml(v: View): string {
     </div>
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
     ${cards(v)}
+    ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
     <p><b>Tomorrow:</b> ${r.advice}</p>
     ${eventOf(g, r.day + 1) ? `<p>Word on the road is that tomorrow brings <b>${eventOf(g, r.day + 1)!.name.toLowerCase()}</b>.</p>` : ''}
     ${soon ? `<p>New for your stall tomorrow: <b>${soon.name}</b>, ${rupees(priceOfThing(g, soon.id))}.</p>` : ''}
