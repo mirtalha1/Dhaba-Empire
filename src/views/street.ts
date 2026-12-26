@@ -164,8 +164,8 @@ export class Street extends Phaser.Scene {
   }
 
   /** The screen changed size: paint the fixed things again and move everyone to their new places. */
-  fit(w: number, h: number, px: number, dpr: number, covered = 0): void {
-    const next = layout(w, h, covered), same = next.w === this.place.w && next.h === this.place.h && covered === this.screen.covered;
+  fit(w: number, h: number, px: number, dpr: number, covered = 0, cart = false): void {
+    const next = layout(w, h, covered, cart), same = next.w === this.place.w && next.h === this.place.h && next.stall.x === this.place.stall.x && covered === this.screen.covered;
     if (same && px === this.screen.px && dpr === this.screen.dpr) { if (this.ready) this.aim(); return; }
     this.place = next;
     this.screen = { px, dpr, covered };
@@ -452,7 +452,7 @@ export class Street extends Phaser.Scene {
   private scenery(focus: Focus): Piece[] {
     const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
     const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
-      key: `${name}-${Object.values(this.dress).join('.')}-${w}-${this.field}-${this.festival}-${this.event}-${this.props.join('+')}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
+      key: `${name}-${Object.values(this.dress).join('.')}-${w}-${this.field}-${this.festival}-${this.event}-${this.props.join('+')}-${this.town}-${this.night}-${l.w}x${l.h}-${l.stall.x}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
       x: crop.x,
       y: crop.y,

@@ -41,7 +41,7 @@ export function zoomHtml(g: Game, what: Thing): string {
   if (what === 'packets') return `<h2>Nimko, paapar and biscuits</h2><p>${rupees(SNACK.price)} a packet, printed on each one. About one buyer in four takes one, and they never spoil. There ${larderNow(g).packet === 1 ? 'is' : 'are'} ${servings('packet', larderNow(g).packet ?? 0)} on the strips. The market sells ${EXTRAS.packet.pack} for ${rupees(EXTRAS.packet.rupees)}.</p>${shut}`;
   if (what === 'rusks') return `<h2>Cake rusk</h2><p>${rupees(RUSK.price)} each, and about one buyer in four takes one. There ${larderNow(g).rusk === 1 ? 'is' : 'are'} ${servings('rusk', larderNow(g).rusk ?? 0)} in the jar. The market sells ${EXTRAS.rusk.pack} for ${rupees(EXTRAS.rusk.rupees)}.</p>${shut}`;
   if (what === 'mitthu') return `<h2>Mitthu</h2><p class="say">“${['Mithu ko chai do!', 'Chai! Chai!', 'Khush aamdeed!'][g.saves % 3]}”</p>${shut}`;
-  if (what === 'thela') return `${babaWords(g)}${shut}`;
+  if (what === 'thela') return `<div class="note story">${babaWords(g)}</div>${shut}`;
   if (what === 'tv') return `${tvHtml()}${shut}`;
   const left = cupsFrom(shelfNow(g), g.settings.recipe, g.settings.sweet), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
   const about = what === 'fridge' ? 'No milk ever turns in here. ' : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';

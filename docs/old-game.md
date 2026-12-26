@@ -25,6 +25,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | How to make pakoray, lassi (three kinds), pink chai, naan and cake rusk, and what the day wants of each | tests/dishes.test.ts, filmed by hand |
 | The TV: the news, a drama with an episode a day, three old films, live cricket and the 1992 final | filmed by hand |
 | Parathas (sada, aloo, anda), samosay, chapli kababs (and qeema naan), nimbu pani, qehwa and kulfi, each with its recipe, stock and drawing | tests/sides.test.ts, filmed by hand |
+| Baba Karam Din's cart and the dish of each season, with a word of him first, a welcome, and going halves on his sacks | tests/baba.test.ts, filmed by hand |
 | Strips of snack packets to sell | tests/game.test.ts, filmed by hand |
 | The tarpaulin over the charpais | tests/rain.test.ts, filmed by hand |
 | The recipe notebook, "use it" for a day like this, and famous blends | tests/notebook.test.ts, filmed by hand |
@@ -36,12 +37,13 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Baba Karam Din's cart and the dish of each season; recipes for the festival food (iftari, sewaiyan, tikka); staff levels and the hazri register; chai for the bazaar shops and the regulars' credit book; kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba; some daytime visitors (the vlogger, the qawwals, the dhaba down the road and others); the fuller day report ("what earned it"); fridge sizes and the freezer; the borrowed wire before the meter.
+Recipes for the festival food (iftari, sewaiyan, tikka); staff levels and the hazri register; chai for the bazaar shops and the regulars' credit book; kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba; some daytime visitors (the vlogger, the qawwals, the dhaba down the road and others); the fuller day report ("what earned it"); fridge sizes and the freezer; the borrowed wire before the meter.
 
 Compared again on 27 December 2026 by running both games, going through the first one's rules and the requests made while playing it. The first comparison went by files and feature names, so a single control (brewing time) or a behaviour (putting things away in rain) was never listed.
 
 ## Different on purpose
 
+- Baba Karam Din buys his own goods and cooks his own way. The first game had him turn up with no story and let the player set his recipes, which made no sense to Mir.
 - There is no limit of five dishes a day. A buyer takes one plate and one extra drink at the most.
 - A dish is bought once in the Shop, not learned. Qehwa does not sell on its own once the milk is finished, which the old game did.
 

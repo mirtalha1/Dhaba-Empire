@@ -36,6 +36,9 @@ export const SMALLEST = { w: 160, h: 130 } as const;
  */
 export const ROOM = 168;
 
+/** With Baba Karam Din's cart past the lassi pot, the far right of the picture is taken too. */
+export const CART_ROOM = 189;
+
 /**
  * How many screen pixels across one drawn pixel is, given the screen pixels in a unit of the street as seen from far.
  * From far a unit has at least two drawn pixels, so faces and lettering keep their shape. Nearer, a drawn pixel is a
@@ -46,14 +49,18 @@ export function pixelSize(dpr: number, unit: number, near: boolean): number {
   return Math.min(unit, Math.max(2, near ? most : Math.min(most, Math.floor(unit / 2))));
 }
 
-/** `covered` is how much of the right-hand side lies under something, so the stall is set in what is left of it. */
-export function layout(w: number, h: number, covered = 0): Layout {
+/**
+ * `covered` is how much of the right-hand side lies under something, so the stall is set in what is left of it.
+ * With `cart`, the stall gives up some of the left to make way for the cart on the right.
+ */
+export function layout(w: number, h: number, covered = 0, cart = false): Layout {
   // the road is deep, so that a truck in the near lane hides no more than the customers' feet
   const road = h - 50 - Math.max(0, Math.min(70, Math.floor((h - 180) * (w > 230 ? 0.4 : 0.5))));
   // a stall is one small table by the road: no roof, no walls, nowhere to sit
   const width = 48;
   const seen = w - covered;
-  const x = Math.round((seen - width) / 2);
+  const middle = Math.round((seen - width) / 2);
+  const x = cart ? Math.min(middle, Math.max(55, seen - 134)) : middle;
   const base = road - 24;
   const on = (p: Spot): Spot => ({ x: x + p.x, y: base + p.y });
   return {

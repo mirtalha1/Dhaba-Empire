@@ -42,7 +42,7 @@ import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
-import { ROOM, SMALLEST } from './views/layout.ts';
+import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
 import { zoomHtml, type Thing, type OnStreet } from './screens/zoom.ts';
 
@@ -153,14 +153,18 @@ let zoom = 1;
 /** How much of the street's height must fit: a hall upstairs needs more, so it is seen from a little further off. */
 let tallest: number = SMALLEST.h;
 const headroom = (): number => ((visiting ? g.home!.things : g.things).includes('hall') ? 156 : SMALLEST.h);
+/** Whether Baba Karam Din's cart is on the street, which the picture makes room for. */
+const carted = (): boolean => { const stage = visiting ? null : babaStage(g); return stage === 'here' || stage === 'waiting'; };
+let madeWay = false;
 function fit(): void {
   tallest = headroom();
+  madeWay = carted();
   const { clientWidth: cw, clientHeight: ch } = scene;
   if (!cw || !ch) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   // on a computer the menus lie over the right of the picture: the stall and its queue are set in what is left
   covered = wide.matches && !folded ? $('dock').offsetWidth + 16 : 0;
-  const px = Math.max(1, Math.floor(Math.min(((cw - covered) * dpr) / (covered ? ROOM : SMALLEST.w), (ch * dpr) / tallest)));
+  const px = Math.max(1, Math.floor(Math.min(((cw - covered) * dpr) / (covered ? (madeWay ? CART_ROOM : ROOM) : SMALLEST.w), (ch * dpr) / tallest)));
   const w = Math.ceil((cw * dpr) / px), h = Math.ceil((ch * dpr) / px);
   // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
   zoom = 1 / dpr;
@@ -170,7 +174,7 @@ function fit(): void {
     game.scale.resize(w * px, h * px);
     game.scale.setZoom(zoom);
   }
-  street.fit(w, h, px, dpr, Math.round((covered * dpr) / px));
+  street.fit(w, h, px, dpr, Math.round((covered * dpr) / px), madeWay);
   // a resized canvas is empty until it is drawn on again, and on a phone that shows as a blank flash:
   // draw it now, before the screen is next shown
   if (resized && game.loop.running) game.step(performance.now(), 0);
@@ -217,7 +221,7 @@ function showHome(): void {
   street.plain = true;
   street.setDay(weatherOf(g), seasonOf(g.day).crop, fest, false, 'lalamusa', fest === 'ramzan', null, home.pet ? ['goat'] : []);
   street.setThings(home.things, looks(home));
-  if (headroom() !== tallest) fit();
+  if (headroom() !== tallest || carted() !== madeWay) fit();
   street.setSlate(home.things.includes('slate') ? g.settings.price : null);
   street.setIce(false);
   street.setLesson(lessonOn(home.people) && !['rain', 'dust'].includes(weatherOf(g)) && fest !== 'ramzan', home.people.amma.met > 0);
@@ -247,7 +251,7 @@ function show(): void {
   street.plain = choosing;
   const tried = choosing && trying ? wares(g).find((w) => w.id === trying) : undefined;
   street.setThings(withCart(tried?.of === 'thing' ? [...g.things, tried.id] : g.things), tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
-  if (headroom() !== tallest) fit();
+  if (headroom() !== tallest || carted() !== madeWay) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
   street.setIce(iced());
   // nobody holds a class out in the rain or a dust storm, or at iftar
@@ -312,11 +316,7 @@ function render(): void {
   tabs.innerHTML = tabsHtml(now);
   // the faces are cut from the same pictures the street uses
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
-  panel.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
-    const d = 4, whole = paintFinePerson(el.dataset.face === 'baba' ? BABA_LOOK : PEOPLE[el.dataset.face as Who].look, 'stand', d);
-    el.width = el.height = 18 * d;
-    el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
-  });
+  paintFaces(panel);
   paintWares();
   if (g.morning && g.phase === 'open') updateLive(panel, g);
   drawZoom();
@@ -499,9 +499,13 @@ function press(e: Event): void {
       const said = answerVisit(g, act === 'say-yes');
       if (said) { toast(said); sound.play('tap'); save(); }
     }
-    else if (act === 'baba.yes' || act === 'baba.no') {
-      if (answerBaba(g, act === 'baba.yes')) { zoomed = null; toast(act === 'baba.yes' ? WORDS.yes : WORDS.no); sound.play('tap'); drawZoom(); }
-    } else if (act === 'baba.halves' || act === 'baba.leave') { if (answerSacks(g, act === 'baba.halves')) sound.play(act === 'baba.halves' ? 'coin' : 'tap'); }
+    else if (act === 'baba') {
+      // "baba.yes" welcomes him, "baba.halves" goes halves on the sacks
+      const word = about as string;
+      if (word === 'yes' || word === 'no') {
+        if (answerBaba(g, word === 'yes')) { zoomed = null; toast(word === 'yes' ? WORDS.yes : WORDS.no); sound.play('tap'); }
+      } else if (answerSacks(g, word === 'halves')) sound.play(word === 'halves' ? 'coin' : 'tap');
+    }
     else if (act === 'fetch') { if (fetchMore(g)) sound.play('buy'); }
     else if (act === 'ice' || act === 'ice-less') { if (buyIce(g, act === 'ice' ? 1 : -1)) sound.play('buy'); }
     else if (act === 'ice-more') { if (fetchIce(g)) sound.play('buy'); }
@@ -655,6 +659,7 @@ function drawZoom(): void {
   if (!zoomed) return;
   card.innerHTML = `<div class="sheet ${zoomed}" role="dialog" aria-label="${zoomed === 'slate' ? 'Price slate' : 'A closer look'}">${zoomHtml(g, zoomed)}</div>`;
   card.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
+  paintFaces(card);
   if (zoomed === 'tv') showTv();
   if (g.phase === 'open') updateLive(card, g);
 }
@@ -664,6 +669,13 @@ function showTv(): void {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   shown = performance.now();
   paintTv(card, g, still ? 0 : shown / 1000, !still);
+}
+function paintFaces(root: Element): void {
+  root.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
+    const d = 4, whole = paintFinePerson(el.dataset.face === 'baba' ? BABA_LOOK : PEOPLE[el.dataset.face as Who].look, 'stand', d);
+    el.width = el.height = 18 * d;
+    el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
+  });
 }
 function zoomIn(what: Thing): void {
   if (what === 'radio') { sound.wake(); soundBox(); return; }
