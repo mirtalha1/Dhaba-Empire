@@ -27,7 +27,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Baba Karam Din's cart, the recipe notebook, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), sweetener and more than one spice, famous recipes, snack packet strips, visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, the tarpaulin, "what earned it".
+Baba Karam Din's cart, the recipe notebook, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), more than one spice at a time, famous recipes, snack packet strips, visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, the tarpaulin, "what earned it".
 
 ## Different on purpose
 

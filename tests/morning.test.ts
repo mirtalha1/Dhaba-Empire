@@ -29,7 +29,7 @@ test('every rupee taken is a cup somebody was poured', () => {
   assert.equal(paid.length, m.tally.sold);
   assert.equal(paid.reduce((a, h) => a + (h.type === 'paid' ? h.rupees : 0), 0), m.tally.took);
   assert.equal(paid.reduce((a, h) => a + (h.type === 'paid' ? h.tip : 0), 0), m.tally.tips);
-  assert.equal(m.tally.cost, m.tally.sold * costOfCup(good.recipe, stepPrices(packPrices(1, 0))));
+  assert.equal(m.tally.cost, m.tally.sold * costOfCup(good.recipe, stepPrices(packPrices(1, 0)), undefined));
 });
 
 test('the morning lasts at least five minutes and then ends', () => {
@@ -50,7 +50,7 @@ test('a new price and a new cup count from the next cup poured', () => {
   const paid = run(m).filter((h) => h.type === 'paid');
   assert.ok(paid.length > 0);
   assert.ok(paid.every((h) => h.type === 'paid' && h.rupees === 55));
-  assert.equal(m.tally.cost - before.cost, paid.length * costOfCup([2, 2, 2], stepPrices(packPrices(1, 0))));
+  assert.equal(m.tally.cost - before.cost, paid.length * costOfCup([2, 2, 2], stepPrices(packPrices(1, 0)), undefined));
 });
 
 const present = (m: Morning) => m.customers.filter((c) => c.place && c.stage !== 'leaving' && c.stage !== 'gone');

@@ -200,7 +200,7 @@ test('the things on the stall each do something, and are bought once, from the m
   for (const k of ['more', 'patience', 'tip', 'rusk'] as const) assert.ok(all[k] > none[k], k);
   for (const k of ['pour', 'sours', 'gas'] as const) assert.ok(all[k] < none[k], k);
   // what goes in the pot does its work through the cup, not the stall
-  for (const thing of THINGS) if (!(thing.id in SPICES)) assert.notDeepEqual(perksOf([thing.id]), none, thing.id);
+  for (const thing of THINGS) if (!(thing.id in SPICES) && thing.id !== 'gur') assert.notDeepEqual(perksOf([thing.id]), none, thing.id);
 
   const g = newGame(1, 0);
   assert.equal(buyThing(g, 'rusks'), false, 'not on offer on the first morning');
@@ -240,7 +240,7 @@ test('what goes in the pot costs a little, lifts the cup in its weather, and is 
 
 test('a shelf that runs out can be filled again while the stall is open, and serving carries on', () => {
   const g = newGame(7, 0);
-  g.shelf = { milk: 9, patti: 50, sugar: 80 };
+  g.shelf = { milk: 9, patti: 50, sugar: 80, gur: 0 };
   assert.ok(open(g));
   run(g, 90);
   const m = g.morning!;
@@ -261,7 +261,7 @@ test('a shelf that runs out can be filled again while the stall is open, and ser
 
 test('people go on coming to an empty stall until noon, and find it finished', () => {
   const g = newGame(7, 0);
-  g.shelf = { milk: 9, patti: 50, sugar: 80 };
+  g.shelf = { milk: 9, patti: 50, sugar: 80, gur: 0 };
   open(g);
   run(g, 100);
   const missed = g.morning!.tally.missed;
@@ -271,7 +271,7 @@ test('people go on coming to an empty stall until noon, and find it finished', (
 
 test('the stall can be closed early: the takings are kept and the name moves less', () => {
   const g = newGame(7, 0), all = newGame(7, 0);
-  for (const x of [g, all]) { x.shelf = { milk: 500, patti: 500, sugar: 500 }; open(x); }
+  for (const x of [g, all]) { x.shelf = { milk: 500, patti: 500, sugar: 500, gur: 0 }; open(x); }
   run(g, 100);
   run(all, 400);
   const took = g.morning!.tally.took + g.morning!.tally.tips;
@@ -398,7 +398,7 @@ test('the market can be visited while the stall is open', () => {
 
 test('a purchase that would leave too little for stock is asked about first', () => {
   const g = newGame(7, 0);
-  g.shelf = { milk: 0, patti: 0, sugar: 0 };
+  g.shelf = { milk: 0, patti: 0, sugar: 0, gur: 0 };
   const shopping = topUpCost(g, likelyCups(g)), price = THINGS.find((t) => t.id === 'garland')!.rupees;
   g.cash = price + shopping;
   assert.equal(leavesTooLittle(g, 'garland'), false);

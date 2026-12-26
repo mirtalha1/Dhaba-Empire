@@ -34,7 +34,7 @@ test('a try says how close it was, and the right cup answers the page', () => {
 test('every page answered reads out the whole letter, with one choice, and a page of your own', () => {
   const g = heir();
   openParcel(g);
-  for (const w of WEATHERS) { g.settings = { recipe: [...PAGES[w].recipe] as Recipe, masala: PAGES[w].masala }; bookCopy(g, w, 10); }
+  for (const w of WEATHERS) { g.settings = { recipe: [...PAGES[w].recipe] as Recipe, masala: PAGES[w].masala, sweet: PAGES[w].sweet }; bookCopy(g, w, 10); }
   assert.equal(g.dada!.done.length, LETTER.length);
   assert.ok(readLetter(g));
   assert.ok(readLetter(g));

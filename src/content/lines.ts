@@ -54,6 +54,12 @@ export const WEATHER_LINES = {
   heat: ['Uff, kitni garmi hai!', 'Garmi mein bhi chai, haan.', 'Pankha hi laga lo, ustaad.', 'Pasina pasina ho {gaya|gayi}.', 'Thanda paani hai?', 'Garam ko garam kaat ta hai.', 'Dhoop sar pe chadh gayi.', 'Lassi hoti to maza aata.'],
   dust: ['Kya andhi chali hai!', 'Aankhon mein mitti ghus gayi.', 'Pyali dhaanp ke dena.', 'Gala mitti se bhar gaya.', 'Sab kuch peela peela hai.', 'Mausam kharab hai aaj.', 'Munh pe kapra baandh lo.', 'Hawa mein chhat ur jaaye gi.'],
 } as const;
+/** For sweetness, when it is gur in the cup: [too little, too much]. */
+export const GUR_LINES: readonly [readonly string[], readonly string[]] = [
+  ['Meetha kam hai.', 'Pheeki hai yaar.', 'Gur thora aur daalo.', 'Thori meethi karo!', 'Meetha dhoondti reh jaaye zabaan.', 'Gur bhool gaye?', 'Ek dali aur, ustaad.'],
+  ['Itni meethi? Tauba!', 'Gur zyada ho gaya.', 'Chai hai ya sharbat?', 'Honth chipak gaye!', 'Poori bheli daal di?', 'Subah subah itna meetha!', 'Gur kam rakho, ustaad.'],
+];
+
 /** Said when something from the pot is noticed. */
 export const SPICE_LINES = {
   elaichi: ['Elaichi ki khushbu!', 'Wah, elaichi wali.', 'Elaichi daali hai, haan?', 'Khushbu door tak aati hai.'],

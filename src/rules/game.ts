@@ -1,7 +1,7 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
-import { AWAY, EXTRAS, FIRST_SHELF, GOODS, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
+import { AWAY, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
@@ -20,10 +20,10 @@ import { goalFor, goalMet, goalText, watchGoal, type DayGoal } from './goals.ts'
 import { apply, offer, outcome, planVisits, waiting, type Debt, type Offer, type VisitId } from './visits.ts';
 import { advance, closeEarly, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
 import { makeRng } from './rng.ts';
-import { GOOD_IDS, amount, costOfCup, costOfPacks, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
+import { GOOD_IDS, amount, costOfCup, costOfPacks, cupGoods, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
 import { weatherFor, type Weather } from './weather.ts';
 
-export const VERSION = 3;
+export const VERSION = 4;
 
 export type Manager = 'bashir' | 'nasreen' | 'cousin';
 export interface Home {
@@ -198,12 +198,13 @@ export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
   out.milk = Math.round(out.milk * milkFactor(g.people) * off);
   out.patti = Math.round(out.patti * pattiFactor(g.people) * off);
   out.sugar = Math.round(out.sugar * off);
+  out.gur = Math.round(out.gur * off);
   const market = eventOf(g, day)?.goods ?? 1;
   if (market !== 1) for (const good of GOOD_IDS) out[good] = Math.round(out[good] * market);
   return out;
 }
-export const cupsReady = (g: Game): number => cupsFrom(g.shelf, g.settings.recipe);
-export const cupCostOf = (g: Game): number => costOfCup(g.settings.recipe, stepPrices(pricesOf(g))) + spiceCost(g.settings.masala);
+export const cupsReady = (g: Game): number => cupsFrom(g.shelf, g.settings.recipe, g.settings.sweet);
+export const cupCostOf = (g: Game): number => costOfCup(g.settings.recipe, stepPrices(pricesOf(g)), g.settings.sweet) + spiceCost(g.settings.masala);
 export const basketCost = (g: Game): number => costOfPacks(g.basket, pricesOf(g)) + costOfMore(g.more ?? {});
 
 /** What is on the shelf and in the jars just now: the morning's own, while the stall is open. */
@@ -311,7 +312,7 @@ export function shortages(g: Game): { need: number; goods: { good: Good; for: nu
   const need = m ? Math.ceil(likelyCups(g) * share) + Math.round(waiting * 0.8) : likelyCups(g);
   if (need <= 0) return null;
   const shelf = shelfNow(g), recipe = g.settings.recipe, jar = larderNow(g), want = wanted(g);
-  const goods = GOOD_IDS.map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need);
+  const goods = cupGoods(g.settings.sweet).map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need);
   // spices go in every cup; the rest only some people take, so a little under is nothing to fuss about
   const extras = keeps(g.things).flatMap((id) => {
     const of = id === g.settings.masala ? need : Math.round((want[id] ?? 0) * share), have = Math.floor(jar[id] ?? 0);
@@ -322,7 +323,7 @@ export function shortages(g: Game): { need: number; goods: { good: Good; for: nu
 
 /** Buys a pack, or takes back one bought this morning. */
 export function buy(g: Game, good: Good, packs: 1 | -1): boolean {
-  if (g.phase === 'done' || (g.phase === 'open' && packs < 0)) return false;
+  if (g.phase === 'done' || (g.phase === 'open' && packs < 0) || (good === 'gur' && packs > 0 && !g.things.includes('gur'))) return false;
   const price = pricesOf(g)[good];
   if (packs > 0) {
     if (spare(g) < price) return false;
@@ -341,7 +342,7 @@ export function buy(g: Game, good: Good, packs: 1 | -1): boolean {
   return true;
 }
 
-export const topUpCost = (g: Game, cups: number): number => costOfPacks(packsFor(g.shelf, g.settings.recipe, cups), pricesOf(g));
+export const topUpCost = (g: Game, cups: number): number => costOfPacks(packsFor(g.shelf, g.settings.recipe, cups, g.settings.sweet), pricesOf(g));
 
 /** The most cups up to this many that the money will stock the shelf for. */
 export function affordable(g: Game, cups: number): number {
@@ -351,7 +352,7 @@ export function affordable(g: Game, cups: number): number {
 }
 
 export function topUp(g: Game, cups: number): boolean {
-  const packs = packsFor(g.shelf, g.settings.recipe, affordable(g, cups));
+  const packs = packsFor(g.shelf, g.settings.recipe, affordable(g, cups), g.settings.sweet);
   let bought = false;
   for (const good of GOOD_IDS) for (let i = 0; i < packs[good]; i++) bought = buy(g, good, 1) || bought;
   // and then whatever else is running low, with what is left
@@ -366,7 +367,7 @@ export const needsUdhaar = (g: Game): boolean => g.phase === 'before' && cupsRea
 /** The shopkeeper makes up a few cups' worth, to be paid from the takings. So nobody is ever stuck. */
 export function borrow(g: Game): boolean {
   if (!needsUdhaar(g)) return false;
-  const packs = packsFor(g.shelf, g.settings.recipe, UDHAAR_CUPS), cost = costOfPacks(packs, pricesOf(g));
+  const packs = packsFor(g.shelf, g.settings.recipe, UDHAAR_CUPS, g.settings.sweet), cost = costOfPacks(packs, pricesOf(g));
   for (const good of GOOD_IDS) { g.basket[good] += packs[good]; g.shelf[good] += packs[good] * GOODS[good].pack; }
   g.lent += cost;
   return true;
@@ -381,6 +382,8 @@ export function buyThing(g: Game, id: ThingId): boolean {
   if (g.phase !== 'before' || !thing || g.cash < priceOfThing(g, id)) return false;
   g.cash -= priceOfThing(g, id);
   g.things.push(thing.id);
+  // the lump of gur is something to use up, so it goes on the shelf
+  if (thing.id === 'gur') g.shelf.gur += GUR.first;
   return true;
 }
 
@@ -420,7 +423,7 @@ export function getReady(g: Game): boolean {
 /** The cup people here remember today: Dada's for this weather once its page is answered, or else your own page. */
 function remembered(g: Game): Settings | null {
   const sky = weatherOf(g), brew = g.dada?.done.includes(sky) ? PAGES[sky] : g.dada?.mine;
-  return brew ? { price: g.settings.price, recipe: brew.recipe, masala: brew.masala ?? null } : null;
+  return brew ? { price: g.settings.price, recipe: brew.recipe, masala: brew.masala ?? null, sweet: brew.sweet ?? null } : null;
 }
 
 /** What the things do today, with the good word of friends added. */
@@ -493,6 +496,9 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   delete g.larder;
   delete g.more;
   delete g.feasts;
+  // nothing of the old pot or the gur came along
+  g.settings.masala = null;
+  delete g.settings.sweet;
   return true;
 }
 
@@ -517,7 +523,7 @@ export function change(g: Game, settings: Settings): void {
 /** The one thing most worth doing differently tomorrow. */
 export function advice(m: Morning, soured: number): string {
   const t = m.tally;
-  const names = ['doodh (milk)', 'patti (tea)', 'cheeni (sugar)'];
+  const names = ['doodh (milk)', 'patti (tea)', m.settings.sweet ? 'gur' : 'cheeni (sugar)'];
   const out = m.soldOut ?? (t.missed >= 3 ? m.ranOut : undefined);
   if (out) {
     const hour = Math.floor(hourAt(m, out.time)), what = GOODS[out.good].name.split(' ')[0].toLowerCase();
@@ -621,13 +627,13 @@ export function setCup(g: Game, who: Who, cup: Recipe | null): void {
 export function fetchOffer(g: Game): { packs: Stock; cost: number; cups: number; left: number } | null {
   const m = g.morning;
   if (g.phase !== 'open' || !m) return null;
-  const left = cupsFrom(m.shelf, m.settings.recipe), short = shortages(g)?.goods.length ? shortages(g)!.need : 0;
+  const left = cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet), short = shortages(g)?.goods.length ? shortages(g)!.need : 0;
   // too late in the day for anyone else to come
   if ((left > 5 && !short) || m.time > spanOf(m) - 20) return null;
   const rest = Math.max(8, Math.ceil(Math.max(short, likelyCups(g) * (1 - m.time / spanOf(m))) / 5) * 5);
   const money = spare(g), prices = pricesOf(g);
   for (let cups = rest; cups > left; cups--) {
-    const packs = packsFor(m.shelf, m.settings.recipe, cups), cost = costOfPacks(packs, prices);
+    const packs = packsFor(m.shelf, m.settings.recipe, cups, m.settings.sweet), cost = costOfPacks(packs, prices);
     if (cost <= money) return cost ? { packs, cost, cups, left } : null;
   }
   return null;

@@ -41,9 +41,9 @@ export function zoomHtml(g: Game, what: Thing): string {
     const event = eventOf(g);
     return `<h2>Khabrain, the news</h2><div class="screen"><p>${TODAY[weatherOf(g)][1]}</p>${event ? `<p>${event.name}.</p>` : ''}</div><p class="soft">The dramas and matches of the first game are not on this TV yet.</p>${shut}`;
   }
-  const left = cupsFrom(shelfNow(g), g.settings.recipe), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
+  const left = cupsFrom(shelfNow(g), g.settings.recipe, g.settings.sweet), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
   const about = what === 'fridge' ? 'No milk ever turns in here. ' : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';
   const jars = keeps(g.things).map((id) => `${EXTRAS[id].name}: ${larderNow(g)[id] ? servings(id, larderNow(g)[id]!) : 'none'}.`).join(' ');
-  const goods = GOOD_IDS.map((id) => `${GOODS[id].name}: ${amount(id, shelfNow(g)[id])}.`).join(' ');
+  const goods = GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur')).map((id) => `${GOODS[id].name}: ${amount(id, shelfNow(g)[id])}.`).join(' ');
   return `<h2>${title}</h2>${picture('shelf')}<p>${about}There is enough for ${left} ${left === 1 ? 'cup' : 'cups'}.</p><p class="soft">${goods} ${jars}</p>${shut}`;
 }

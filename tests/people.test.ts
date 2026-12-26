@@ -38,7 +38,7 @@ test('a cup that is not theirs is told apart by what is furthest out', () => {
 
 test('a morning ends even when the shelf runs out before one with a name arrives', () => {
   for (let seed = 1; seed <= 40; seed++) {
-    const stall = { ...usualStall(NAME.start), shelf: { milk: 30, patti: 40, sugar: 30 } };
+    const stall = { ...usualStall(NAME.start), shelf: { milk: 30, patti: 40, sugar: 30, gur: 0 } };
     const m = openMorning(seed, stall, settings, [], [akram(null), sakina(null)]);
     advance(m, 600);
     assert.ok(m.done, `morning ${seed} never ended`);

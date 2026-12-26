@@ -19,9 +19,9 @@ import { advance, fullShelf, greet, openMorning, type Happening, type Morning } 
 import { atHome, buyForHome, visit } from './rules/home.ts';
 import { guestsFor } from './rules/people.ts';
 import { perksOf } from './rules/things.ts';
-import { packPrices, stepPrices, GOOD_IDS, amount } from './rules/stock.ts';
+import { packPrices, stepPrices, GOOD_IDS, amount, cupGoods, type Sweet } from './rules/stock.ts';
 import { looks, putUp } from './rules/decor.ts';
-import { openParcel, readLetter, writePage } from './rules/dada.ts';
+import { openParcel, readLetter, writePage, canMake } from './rules/dada.ts';
 import { LETTER, PAGES } from './content/dada.ts';
 import { paintCopy } from './views/paint/copy.js';
 import { calls, trainAt } from './views/daylight.ts';
@@ -244,7 +244,7 @@ function show(): void {
 
 /** A picture from Dada's copy: the parcel, a page for one weather, or a part of the letter. */
 // how much of each thing makes a full heap in the picture of the shelf
-const FULL = { milk: 200, patti: 250, sugar: 170 } as const;
+const FULL = { milk: 200, patti: 250, sugar: 170, gur: 170 } as const;
 // the grocer, head and shoulders, drawn as finely as the people on the street
 let keeper: HTMLCanvasElement | null = null;
 function keeperFace(): HTMLCanvasElement {
@@ -261,7 +261,7 @@ function paintPicture(el: HTMLCanvasElement, what: string): void {
     const market = kind === 'market', prices = pricesOf(g), shelf = shelfNow(g), jars = larderNow(g);
     // a full heap is what a busy morning gets through
     const wares = [
-      ...GOOD_IDS.map((id) => ({ id, full: market ? 1 : shelf[id] / FULL[id], tag: market ? `RS ${prices[id]}` : amount(id, shelf[id]).toUpperCase(), low: !market && shelf[id] < g.settings.recipe[GOOD_IDS.indexOf(id)] })),
+      ...GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur')).map((id) => ({ id, full: market ? 1 : shelf[id] / FULL[id], tag: market ? `RS ${prices[id]}` : amount(id, shelf[id]).toUpperCase(), low: !market && shelf[id] < (g.settings.recipe[cupGoods(g.settings.sweet).indexOf(id)] ?? 0) })),
       ...keeps(g.things).map((id) => { const have = jars[id] ?? 0; return { id, full: market ? 1 : have / EXTRAS[id].pack, tag: market ? `RS ${EXTRAS[id].rupees}` : have ? String(have) : 'NONE', low: !market && !have }; }),
     ];
     paintPlace(el, { market, wares, keeper: market ? keeperFace() : null, built: g.things.includes('store'), cold: g.things.includes('fridge') });
@@ -269,7 +269,7 @@ function paintPicture(el: HTMLCanvasElement, what: string): void {
   }
   if (kind === 'page') {
     const sky = which as Weather;
-    paintCopy(c, { scene: sky, pair: [PAGES[sky].masala], done: !!g.dada?.done.includes(sky) });
+    paintCopy(c, { scene: sky, pair: [PAGES[sky].sweet ?? PAGES[sky].masala!], done: !!g.dada?.done.includes(sky) });
   } else if (kind === 'letter') paintCopy(c, { scene: Number(which), t: 1 });
   else paintCopy(c, { scene: kind as 'parcel' | 'last' });
 }
@@ -374,7 +374,7 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, sweet, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
@@ -411,6 +411,8 @@ function press(e: Event): void {
     moving = { spot: (spot as Spot) ?? moving.spot, manager: (manager as Manager) ?? moving.manager, take: take ? Number(take) : moving.take };
   } else if (masala !== undefined) {
     change(g, { ...g.settings, masala: (masala || null) as Spice | null });
+  } else if (sweet !== undefined) {
+    change(g, { ...g.settings, sweet: (sweet || null) as Sweet | null });
   } else if (athome) {
     if (performance.now() - changedAt < 500) return;
     if (atHome(g, athome as 'tin' | 'kettle')) sound.play('coin');
@@ -492,7 +494,7 @@ function press(e: Event): void {
     else if (act === 'his' || act === 'mine') {
       // his chai for this weather, or your own, set on the stall
       const brew = act === 'mine' ? g.dada?.mine : g.dada?.done.includes(weatherOf(g)) ? PAGES[weatherOf(g)] : undefined;
-      if (brew && (!brew.masala || g.things.includes(brew.masala))) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: brew.masala ?? null }); sound.play('tap'); reading = false; }
+      if (brew && canMake(g.things, brew)) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: brew.masala ?? null, sweet: brew.sweet ?? null }); sound.play('tap'); reading = false; }
     } else if (act === 'write') { if (writePage(g, panel.querySelector<HTMLInputElement>('#pagename')?.value ?? '')) sound.play('win'); }
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);

@@ -10,7 +10,7 @@ import { CHAPTERS } from '../content/chapters.ts';
 import { eventHelp } from '../rules/events.ts';
 import { cards as feastCards } from '../rules/feasts.ts';
 import { CHOICE, INTRO, LETTER, PAGES } from '../content/dada.ts';
-import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS } from '../rules/dada.ts';
+import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS, canMake } from '../rules/dada.ts';
 import { COPY } from '../views/paint/copy.js';
 import { skyIcon } from './icons.ts';
 import { daySeconds } from '../rules/day.ts';
@@ -23,7 +23,7 @@ import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { asked, goalToday, leavesTooLittle } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, shortages, pricesOf, topUpCost, weatherOf, type Game, type Report } from '../rules/game.ts';
-import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
+import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings } from '../rules/larder.ts';
 import type { Morning } from '../rules/morning.ts';
 import { hourAt, spanOf } from '../rules/day.ts';
@@ -109,7 +109,7 @@ function page(g: Game, who: Who): string {
     <ul class="memory">${remembered(m, p.woman).map((line) => `<li>${line}</li>`).join('')}${other ? `<li>${p.other}</li>` : ''}</ul>
     ${m.last?.line ? `<p class="quote">Last time: “${m.last.line}”</p>` : ''}
     <p class="soft">${m.cup ? `The cup you make for ${p.woman ? 'her' : 'him'}:` : `${p.woman ? 'She' : 'He'} gets the same cup as everyone. Change a bar to make ${his} own:`}</p>
-    <div class="steps">${GOOD_IDS.map((id, i) => bars(i, GOODS[id].name, cup[i], 'pcup')).join('')}</div>
+    <div class="steps">${cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, cup[i], 'pcup')).join('')}</div>
     ${m.cup ? '<button class="quiet" data-do="same">Same as everyone’s</button>' : ''}
     <button class="go" data-do="closepage">Done</button>`;
 }
@@ -194,8 +194,8 @@ function fromCopy(g: Game): string {
 /** The way into the copy, once the parcel has been opened. */
 const copyRow = (g: Game): string => (g.dada?.opened ? `<div class="shelf"><span>Dada’s copy<small>${g.dada.done.length} of ${WEATHERS.length} pages answered.</small></span><button class="pack" data-do="copy">Read</button></div>` : '');
 
-function cupWords(brew: { recipe: readonly number[]; masala?: Spice | null }): string {
-  return `${brew.masala ? SPICES[brew.masala].name : 'Nothing'} in the pot. Milk ${brew.recipe[0]}, patti ${brew.recipe[1]}, cheeni ${brew.recipe[2]}.`;
+function cupWords(brew: { recipe: readonly number[]; masala?: Spice | null; sweet?: Sweet | null }): string {
+  return `${brew.masala ? SPICES[brew.masala].name : 'Nothing'} in the pot. Milk ${brew.recipe[0]}, patti ${brew.recipe[1]}, ${brew.sweet ?? 'cheeni'} ${brew.recipe[2]}.`;
 }
 
 /** Every page that has come loose so far, the letter as far as it has been read, and at the end your own page. */
@@ -203,11 +203,11 @@ function copyBook(g: Game): string {
   const d = g.dada!, sky = weatherOf(g);
   const pages = WEATHERS.filter((w) => d.seen.includes(w) || d.done.includes(w) || w === sky).map((w) => {
     const p = PAGES[w], done = d.done.includes(w), near = d.near[w];
-    return `<div class="note story">${picture(`page.${w}`)}<h3>${p.name} · ${p.day}</h3><p>${p.text}</p>${done ? `<p><b>${cupWords(p)}</b></p><p class="quote">“${p.say}”</p>${w === sky && g.things.includes(p.masala) ? '<button class="quiet" data-do="his">Make his chai today</button>' : ''}` : near ? `<p class="soft">${nearText(w, near)}</p>` : ''}</div>`;
+    return `<div class="note story">${picture(`page.${w}`)}<h3>${p.name} · ${p.day}</h3><p>${p.text}</p>${done ? `<p><b>${cupWords(p)}</b></p><p class="quote">“${p.say}”</p>${w === sky && canMake(g.things, p) ? '<button class="quiet" data-do="his">Make his chai today</button>' : ''}` : near ? `<p class="soft">${nearText(w, near)}</p>` : ''}</div>`;
   }).join('');
   const glued = WEATHERS.length - (pages.match(/class="note story"/g)?.length ?? 0);
   const letter = LETTER.slice(0, d.n).map((part, i) => `<p>${part.text}</p><p class="quote">“${part.quote}”</p>${i === CHOICE.at ? `<p class="soft">${d.told ? CHOICE.told : CHOICE.kept}</p>` : ''}`).join('');
-  const mine = !canWrite(g) ? '' : `<div class="note story">${picture('last')}<h3>The last page</h3>${d.mine ? `<p>${d.mine.name}: ${cupWords(d.mine)}</p>${!d.mine.masala || g.things.includes(d.mine.masala) ? '<button class="quiet" data-do="mine">Make it today</button>' : ''}` : '<p>Set the cup and the pot the way that is yours, then give it a name. When you serve it, more people stop.</p>'}
+  const mine = !canWrite(g) ? '' : `<div class="note story">${picture('last')}<h3>The last page</h3>${d.mine ? `<p>${d.mine.name}: ${cupWords(d.mine)}</p>${canMake(g.things, d.mine) ? '<button class="quiet" data-do="mine">Make it today</button>' : ''}` : '<p>Set the cup and the pot the way that is yours, then give it a name. When you serve it, more people stop.</p>'}
     <p class="soft">Now set: ${cupWords(g.settings)}</p><input id="pagename" maxlength="18" placeholder="Name your chai" aria-label="Name your chai"><button class="quiet" data-do="write">${d.mine ? 'Write it again as now set' : 'Write it on the page'}</button></div>`;
   return `<h2>Dada’s copy</h2>
     ${pages}
@@ -272,6 +272,16 @@ function priceRow(price: number): string {
   return `<div class="step"><span>${label}</span><button data-price="-1" aria-label="Lower the price"${price <= PRICE.min ? ' disabled' : ''}>−</button><output>Rs ${price}</output><button data-price="1" aria-label="Raise the price"${price >= PRICE.max ? ' disabled' : ''}>+</button></div>`;
 }
 
+/** Cheeni or gur, never both, once there is gur to choose. */
+function sweetRow(g: Game): string {
+  if (!g.things.includes('gur')) return '';
+  const chip = (id: string, name: string) => `<button data-sweet="${id}" class="${(g.settings.sweet ?? '') === id ? 'on' : ''}" aria-pressed="${(g.settings.sweet ?? '') === id}">${name}</button>`;
+  return `<div class="pot"><span>Sweeten with</span><div>${chip('', 'Cheeni')}${chip('gur', 'Gur')}</div></div>`;
+}
+
+/** The goods this stall has a use for: gur only once there is a lump of it. */
+const stocked = (g: Game): Good[] => GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur'));
+
 /** What goes in the pot, once there is anything to put in it. */
 function potRow(g: Game): string {
   const have = SPICE_IDS.filter((id) => g.things.includes(id));
@@ -282,8 +292,8 @@ function potRow(g: Game): string {
 }
 
 function controls(g: Game): string {
-  const cup = GOOD_IDS.map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
-  return `<div class="steps">${cup}${potRow(g)}${priceRow(g.settings.price)}</div>
+  const cup = cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
+  return `<div class="steps">${cup}${sweetRow(g)}${potRow(g)}${priceRow(g.settings.price)}</div>
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
 
@@ -340,7 +350,7 @@ function tag(good: Good, price: number): string {
 
 /** What Master Akram has read out of the market page. */
 function next(g: Game, good: Good): string {
-  if (!marketPage(g.people).includes(good)) return '';
+  if (!(marketPage(g.people) as readonly Good[]).includes(good)) return '';
   const now = pricesOf(g)[good], then = pricesOf(g, g.day + 1)[good];
   return `<em class="soft">${then > now ? '↑ costs more tomorrow' : then < now ? '↓ cheaper tomorrow' : 'same tomorrow'}</em>`;
 }
@@ -381,10 +391,10 @@ function market(v: View): string {
   // between the day's end and the morning there is only the shelf to look at
   if (g.phase === 'done') {
     return `<h2>Your shelf</h2>${picture('shelf')}
-      ${GOOD_IDS.map((id) => `<div class="good"><span><b>${GOODS[id].name}</b><small>${amount(id, shelf[id])} left</small></span></div>`).join('')}
+      ${stocked(g).map((id) => `<div class="good"><span><b>${GOODS[id].name}</b><small>${amount(id, shelf[id])} left</small></span></div>`).join('')}
       <p class="soft">The market opens again in the morning.</p>`;
   }
-  const rows = GOOD_IDS.map((id) => `<div class="good"><span><b>${GOODS[id].name}</b>${id === 'milk' && milkFactor(g.people) < 1 ? '<em class="cheap">Amma’s price</em>' : tag(id, prices[id])}${next(g, id)}<small>${amount(id, shelf[id])} on the shelf</small></span>
+  const rows = stocked(g).map((id) => `<div class="good"><span><b>${GOODS[id].name}</b>${id === 'milk' && milkFactor(g.people) < 1 ? '<em class="cheap">Amma’s price</em>' : tag(id, prices[id])}${next(g, id)}<small>${amount(id, shelf[id])} on the shelf</small></span>
       <button data-buy="${id}.-1" aria-label="Put back ${amount(id, GOODS[id].pack)} of ${id}"${!open && g.basket[id] ? '' : ' disabled'}>−</button>
       <button class="pack" data-buy="${id}.1" aria-label="Buy ${amount(id, GOODS[id].pack)} of ${id}"${spare(g) >= prices[id] ? '' : ' disabled'}>+ ${amount(id, GOODS[id].pack)}<small>${rupees(prices[id])}</small></button></div>`).join('');
   const cost = open ? 0 : stockUpCost(g, can);
@@ -600,7 +610,7 @@ export function updateLive(root: HTMLElement, g: Game): void {
   const set = (name: string, text: string) => { const el = root.querySelector<HTMLElement>(`[data-live="${name}"]`); if (el && el.textContent !== text) el.textContent = text; };
   set('clock', m.time >= spanOf(m) ? 'Last cups' : clock(m, eveningOf(g)));
   set('sold', `${cups(m.tally.sold)} · ${rupees(m.tally.took + m.tally.tips)}`);
-  const left = Math.floor(Math.min(...GOOD_IDS.map((id, i) => m.shelf[id] / m.settings.recipe[i])));
+  const left = cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet);
   const gone = m.soldOut ? `Khatam! The ${GOODS[m.soldOut.good].name.split(' ')[0].toLowerCase()} has run out.` : '';
   set('shelf', gone || `Left on the shelf: enough for ${cups(left)}.`);
   root.querySelector('[data-live="shelf"]')?.classList.toggle('khatam', !!gone);

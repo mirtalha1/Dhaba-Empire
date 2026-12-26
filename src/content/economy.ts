@@ -5,13 +5,15 @@ export const GOODS = {
   milk: { name: 'Doodh (milk)', step: 20, unit: 'ml', pack: 25, rupees: 100, swing: [0.9, 1.15] },
   patti: { name: 'Patti (tea)', step: 1, unit: 'g', pack: 50, rupees: 100, swing: [0.9, 1.1] },
   sugar: { name: 'Cheeni (sugar)', step: 6.25, unit: 'g', pack: 40, rupees: 40, swing: [0.85, 1.25] },
+  // sweetens in place of cheeni, the same weight for the same sweetness, at twice the money
+  gur: { name: 'Gur (jaggery)', step: 6.25, unit: 'g', pack: 40, rupees: 80, swing: [0.85, 1.25] },
 } as const;
 
 /** Gas for one cup, paid out of the takings. */
 export const GAS = 5;
 
 /** The shelf of a brand new stall, in steps: enough for a few cups, not for a whole morning. */
-export const FIRST_SHELF = { milk: 50, patti: 50, sugar: 80 } as const;
+export const FIRST_SHELF = { milk: 50, patti: 50, sugar: 80, gur: 0 } as const;
 
 /** What share of the milk left over has turned by the next morning. */
 export const SOURS = 0.5;
@@ -40,7 +42,7 @@ export const THINGS = [
   { id: 'paint', day: 12, rupees: 1000, name: 'Truck paint for the table', does: 'Painted the way the trucks are. More people stop, and some tip.', more: 1.02, tip: 0.05 },
   { id: 'elaichi', day: 13, rupees: 300, name: 'Jar of elaichi', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
   { id: 'adrak', day: 14, rupees: 500, name: 'Basket of adrak', does: 'Ginger for the pot. It warms people up in fog and rain.' },
-  { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery for the pot. Best on foggy mornings, and it costs more a cup.' },
+  { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery to sweeten with, in place of cheeni. Best on foggy mornings, and it costs twice as much. Comes with 500 g.' },
   { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest.', more: 1.06, tip: 0.04 },
   { id: 'chhappar', day: 17, rupees: 2500, name: 'Thatch roof on four posts', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
   { id: 'nasreen', day: 18, rupees: 1500, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 200 a day. They sell best in rain and fog.', pakora: 1, more: 1.03 },
@@ -89,9 +91,11 @@ export const PAKORA = { price: 80, odds: { clear: 0.18, fog: 0.3, rain: 0.5, hea
 export const SPICES = {
   elaichi: { name: 'Elaichi', cup: 2, love: { clear: 0.07, fog: 0.05, rain: 0.05, heat: 0.04, dust: 0.05 } },
   adrak: { name: 'Adrak', cup: 2, love: { clear: 0.02, fog: 0.11, rain: 0.13, heat: -0.08, dust: 0.05 } },
-  gur: { name: 'Gur', cup: 4, love: { clear: 0.02, fog: 0.16, rain: 0.07, heat: -0.07, dust: 0.03 } },
   pudina: { name: 'Pudina', cup: 2, love: { clear: 0.04, fog: -0.05, rain: -0.04, heat: 0.15, dust: 0.08 } },
 } as const;
+
+/** What gur adds to a cup's welcome when it sweetens in cheeni's place, and what a new lump of it holds. */
+export const GUR = { love: { clear: 0.02, fog: 0.16, rain: 0.07, heat: -0.07, dust: 0.03 }, first: 80 } as const;
 
 /** A glass of lassi: what it sells for, and how many buyers take one too. */
 export const LASSI = { price: 90, odds: { clear: 0.1, fog: 0, rain: 0, heat: 0.6, dust: 0.25 } } as const;
@@ -121,7 +125,6 @@ export const EXTRAS = {
   atta: { name: 'Atta', thing: 'tandoor', pack: 10, rupees: 150, unit: 'naan', units: 'naan', sours: false },
   elaichi: { name: 'Elaichi', thing: 'elaichi', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
   adrak: { name: 'Adrak', thing: 'adrak', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
-  gur: { name: 'Gur', thing: 'gur', pack: 25, rupees: 100, unit: 'cup', units: 'cups', sours: false },
   pudina: { name: 'Pudina', thing: 'pudina', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
 } as const;
 

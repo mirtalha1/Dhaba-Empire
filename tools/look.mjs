@@ -232,6 +232,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   // nobody sits on a wet charpai
   await page.evaluate(() => { window.chaiCheck.state().game.things.push('charpai', 'charpai2'); window.chaiCheck.day(3, 'rain'); window.chaiCheck.skip(8); });
   await page.waitForTimeout(3000);
+  // a redraw in those seconds puts the day's own weather back, so ask for rain once more before counting
+  await page.evaluate(() => window.chaiCheck.day(3, 'rain'));
+  await page.waitForTimeout(300);
   const wet = await page.evaluate(() => window.chaiCheck.sitting());
   if (wet) problems.push(`${name}: ${wet} sitting out in the rain`);
   await page.evaluate(() => { const things = window.chaiCheck.state().game.things; things.splice(things.indexOf('charpai'), 1); things.splice(things.indexOf('charpai2'), 1); window.chaiCheck.day(3, 'rain'); });

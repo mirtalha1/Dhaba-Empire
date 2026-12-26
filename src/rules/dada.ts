@@ -4,11 +4,14 @@ import { keepsake, type Decor } from './decor.ts';
 import type { Recipe } from './cup.ts';
 import type { Weather } from './weather.ts';
 import type { Spice } from './things.ts';
+import type { Sweet } from './stock.ts';
 
 /** A cup as it is made: what goes in, and what goes in the pot. */
-export interface Brew { recipe: Recipe; masala?: Spice | null }
+export interface Brew { recipe: Recipe; masala?: Spice | null; sweet?: Sweet | null }
+/** Whether the stall owns what this cup calls for. */
+export const canMake = (things: readonly string[], b: Brew): boolean => [b.masala, b.sweet].every((x) => !x || things.includes(x));
 /** How close the last try at a page was: whether the pot had his flavour, and if so which part of the cup was out. */
-export interface Near { flavour: boolean; part?: 0 | 1 | 2; way?: -1 | 1 }
+export interface Near { flavour: boolean; /** Only the sweetening was wrong. */ sweet?: boolean; part?: 0 | 1 | 2; way?: -1 | 1 }
 
 export interface Copy {
   /** The parcel has been opened. */
@@ -42,7 +45,7 @@ export function openParcel(g: Heir): boolean {
 /** The page that has come loose this morning and is still to be answered. */
 export const loose = (g: Heir, weather: Weather): Weather | null => (g.dada?.opened && !g.dada.done.includes(weather) ? weather : null);
 
-export const sameBrew = (a: Brew, b: Brew): boolean => a.recipe.every((v, i) => v === b.recipe[i]) && (a.masala ?? null) === (b.masala ?? null);
+export const sameBrew = (a: Brew, b: Brew): boolean => a.recipe.every((v, i) => v === b.recipe[i]) && (a.masala ?? null) === (b.masala ?? null) && (a.sweet ?? null) === (b.sweet ?? null);
 
 /** Whether this cup is his, on a day of its page, once the page is answered; or your own. */
 export function heirloom(g: Heir, weather: Weather, brew: Brew = g.settings): 'his' | 'mine' | null {
@@ -55,7 +58,7 @@ export function bookCopy(g: Heir, weather: Weather, sold: number): string {
   const d = g.dada, page = PAGES[weather];
   if (!d?.opened || d.done.includes(weather)) return '';
   if (!d.seen.includes(weather)) d.seen.push(weather);
-  const flavour = (g.settings.masala ?? null) === page.masala;
+  const pot = (g.settings.masala ?? null) === page.masala, flavour = pot && (g.settings.sweet ?? null) === (page.sweet ?? null);
   const off = g.settings.recipe.map((v, i) => v - page.recipe[i]);
   if (flavour && off.every((v) => !v)) {
     if (sold < CUPS) return `That is how he made it, but too few drank it for the page to come loose. It takes ${CUPS} cups.`;
@@ -64,14 +67,14 @@ export function bookCopy(g: Heir, weather: Weather, sold: number): string {
     return `The page called ${page.name} has its answer. Something is written on the back of it.`;
   }
   const part = off.reduce((best, v, i) => (Math.abs(v) > Math.abs(off[best]) ? i : best), 0) as 0 | 1 | 2;
-  d.near[weather] = flavour ? { flavour, part, way: off[part] > 0 ? 1 : -1 } : { flavour };
+  d.near[weather] = flavour ? { flavour, part, way: off[part] > 0 ? 1 : -1 } : { flavour, ...(pot && { sweet: true }) };
   return '';
 }
 
-const PART_NAMES = ['milk', 'patti', 'cheeni'] as const;
+const PART_NAMES = ['milk', 'patti', 'sweetness'] as const;
 export function nearText(weather: Weather, near: Near): string {
   const last = `Last ${PAGES[weather].day}:`;
-  return near.flavour ? `${last} what was in the pot was right, but there was too ${near.way! > 0 ? 'much' : 'little'} ${PART_NAMES[near.part!]}.` : `${last} what he put in the pot was not in yours.`;
+  return near.flavour ? `${last} what was in the pot was right, but there was too ${near.way! > 0 ? 'much' : 'little'} ${PART_NAMES[near.part!]}.` : near.sweet ? `${last} he did not sweeten it like that.` : `${last} what he put in the pot was not in yours.`;
 }
 
 /** The part of the letter waiting to be read, counted from 0. */
@@ -94,7 +97,7 @@ export const canWrite = (g: Heir): boolean => g.dada?.n === LETTER.length;
 export function writePage(g: Heir, name: string): boolean {
   const clean = name.replace(/[<>&"]/g, '').trim().slice(0, 18);
   if (!canWrite(g) || !clean) return false;
-  g.dada!.mine = { name: clean, recipe: [...g.settings.recipe] as Recipe, masala: g.settings.masala ?? null };
+  g.dada!.mine = { name: clean, recipe: [...g.settings.recipe] as Recipe, masala: g.settings.masala ?? null, sweet: g.settings.sweet ?? null };
   return true;
 }
 

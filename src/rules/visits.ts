@@ -78,7 +78,7 @@ export const busCups = (m: Morning): number => Math.max(4, Math.min(12, Math.rou
 const DRIVER_CUPS = 5;
 const dice = (c: Ctx, salt: number) => makeRng(c.seed + c.day * 911 + salt)();
 const stars = (n: number) => `Stars ${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(2)} tonight.`;
-const lacks = (m: Morning, cups: number): string | undefined => (cupsFrom(m.shelf, m.settings.recipe) < cups ? 'Not enough on the shelf for that.' : undefined);
+const lacks = (m: Morning, cups: number): string | undefined => (cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet) < cups ? 'Not enough on the shelf for that.' : undefined);
 const short = (c: Ctx, rupees: number): string | undefined => (c.money < rupees ? 'Not enough in the box.' : undefined);
 
 /** The question and its two answers, as they stand. */
@@ -128,7 +128,7 @@ export function outcome(v: Visit, yes: boolean, m: Morning, c: Ctx): Outcome {
 /** Puts the outcome on the morning: the shelf, the takings and the name. Money and friendships that outlive the day are the caller's. */
 export function apply(m: Morning, o: Outcome): void {
   const t = m.tally, price = m.settings.price;
-  for (let i = 0; i < (o.sell ?? 0) + (o.give ?? 0); i++) useCup(m.shelf, m.settings.recipe);
+  for (let i = 0; i < (o.sell ?? 0) + (o.give ?? 0); i++) useCup(m.shelf, m.settings.recipe, m.settings.sweet);
   if (o.sell) {
     // a cup sold in a rush is judged like the rest of the day's
     t.happiness += o.sell * (t.sold ? t.happiness / t.sold : 0);

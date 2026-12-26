@@ -1,5 +1,5 @@
 // What the small things on the stall add up to.
-import { GAS, MOOD, MORNING, SOURS, SPICES, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { GAS, GUR, MOOD, MORNING, SOURS, SPICES, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
 import type { Weather } from './weather.ts';
 
 export type ThingId = (typeof THINGS)[number]['id'];
@@ -59,6 +59,7 @@ export type Spice = keyof typeof SPICES;
 export const SPICE_IDS = Object.keys(SPICES) as Spice[];
 /** How much more the cup is worth with this in the pot, on a morning like this. */
 export const liftOf = (spice: Spice | null | undefined, weather: Weather): number => (spice ? SPICES[spice].love[weather] : 0);
+export const gurLift = (sweet: 'gur' | null | undefined, weather: Weather): number => (sweet ? GUR.love[weather] : 0);
 export const spiceCost = (spice: Spice | null | undefined): number => (spice ? SPICES[spice].cup : 0);
 
 const roofed = (owned: readonly ThingId[]): boolean => owned.includes('chhappar') || owned.includes('tin') || owned.includes('pakka');

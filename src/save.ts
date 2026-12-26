@@ -26,11 +26,37 @@ export function parse(text: string | null): Game | 'newer' | null {
     // cups were not counted before the chapters: reckon what a stall of this age will have sold
     g.served ??= (g.day - 1) * 38;
     if (g.morning) g.morning.perks ??= perksOf(g.things);
+    sweeten(g);
     g.v = VERSION;
     return g;
   } catch {
     return null;
   }
+}
+
+/** Gur was once something for the pot, on top of the cheeni. Now it sweetens the cup in cheeni's place. */
+function sweeten(g: Game): void {
+  if (g.shelf.gur !== undefined) return;
+  type Jars = Record<string, number | undefined>;
+  // what was left of the old jar, counted in cups of the usual sweetness, goes on the shelf
+  const steps = (jars: Jars | undefined) => (g.things.includes('gur') ? (jars?.gur ?? 25) * 3 : 0);
+  const move = (x: { masala?: unknown; sweet?: 'gur' | null } | null | undefined) => { if (x && x.masala === 'gur') { x.masala = null; x.sweet = 'gur'; } };
+  const larder = g.larder as Jars | undefined, more = g.more as Jars | undefined, m = g.morning;
+  g.shelf.gur = steps(larder);
+  // a pack bought this morning can still be put back
+  g.basket.gur = more?.gur ?? 0;
+  delete larder?.gur;
+  delete more?.gur;
+  if (m) {
+    const jars = m.larder as Jars | undefined;
+    m.shelf.gur = steps(jars);
+    m.step.gur = 2;
+    delete jars?.gur;
+    move(m.settings);
+    move(m.heir);
+  }
+  move(g.settings);
+  move(g.dada?.mine);
 }
 
 interface Box { getItem(k: string): string | null; setItem(k: string, v: string): void }
