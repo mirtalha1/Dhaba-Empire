@@ -46,7 +46,7 @@ test('what a festival sells is paid for once a day, and counted in the box', () 
   const r = g.report!;
   assert.equal(r.festival, 'basant');
   assert.ok(r.extra! > 0);
-  assert.equal(r.before - r.bought + r.took + r.tips + r.extra! - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + r.extra! - r.gas - r.lent, r.after);
 });
 
 test('in Ramzan the rush comes at iftar', () => {
@@ -69,7 +69,7 @@ test('a player who keeps buying has a whole year without going broke, and lassi 
     for (const d of year.days) {
       assert.ok(d.after >= 0, `day ${d.day}`);
       const extra = (d.rusks ?? 0) + (d.pakora ?? 0) + (d.lassi ?? 0) + (d.pink ?? 0) + (d.naan ?? 0) + (d.extra ?? 0) - (d.spice ?? 0) - (d.wage ?? 0);
-      assert.equal(d.before - d.bought + d.took + d.tips + extra - d.gas - d.lent, d.after, `day ${d.day}`);
+      assert.equal(d.before - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) - (d.power ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
     }
     assert.ok(year.things.includes('lassi'));
     assert.ok(year.days.slice(30, 40).reduce((a, d) => a + (d.lassi ?? 0), 0) > 10 * (LASSI.price - EXTRAS.dahi.rupees / EXTRAS.dahi.pack));

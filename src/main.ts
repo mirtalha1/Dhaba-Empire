@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import './screens/style.css';
-import { EXTRAS, PRICE, THINGS } from './content/economy.ts';
+import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -150,7 +150,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, decorating, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting });
+const view = (): View => ({ g, market, decorating, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -379,7 +379,7 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -389,6 +389,11 @@ function press(e: Event): void {
       owed = 0;
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
+    else if (act === 'hurry') hurry = !hurry;
+    else if (act === 'say-yes' || act === 'say-no') {
+      const said = answerVisit(g, act === 'say-yes');
+      if (said) { toast(said); sound.play('tap'); save(); }
+    }
     else if (act === 'fetch') { if (fetchMore(g)) sound.play('buy'); }
     else if (act === 'ice' || act === 'ice-less') { if (buyIce(g, act === 'ice' ? 1 : -1)) sound.play('buy'); }
     else if (act === 'ice-more') { if (fetchIce(g)) sound.play('buy'); }
@@ -674,9 +679,29 @@ function flyPecha(): void {
 
 // ---- time. It runs by the clock, so a morning goes on while the page is out of sight
 let owed = 0, owedHome = 0, kept = Date.now();
+/** What at the stall is asking for you: a choice at the counter, something run out, or no ice left. */
+const calling = (): string => [atCounter(g)?.id ?? '', g.morning?.soldOut?.good ?? '', g.morning?.thirsty !== undefined && !g.morning.ice && g.morning.tally.parched ? 'ice' : ''].join();
+let hurry = false, called = ',,';
+/** Puts up or takes down the choice at the counter, and slows a hurried day when something new needs you. */
+function mind(): void {
+  if (g.phase !== 'open') { hurry = false; called = ',,'; street.pace = 1; return; }
+  const now = calling();
+  if (now !== called) {
+    const before = called.split(','), after = now.split(',');
+    if (after.some((x, i) => x && x !== before[i])) {
+      hurry = false;
+      if (after[0] !== before[0]) sound.play('call');
+    }
+    called = now;
+    changedAt = performance.now();
+    render();
+    if (atCounter(g)) panel.scrollTop = 0;
+  }
+  street.pace = hurry ? DAY.hurry : 1;
+}
 function tick(seconds: number): void {
   if (g.phase !== 'open') return;
-  owed += seconds;
+  owed += seconds * (hurry ? DAY.hurry : 1);
   const steps = Math.floor(owed * 10);
   if (!steps) return;
   owed -= steps / 10;
@@ -701,13 +726,14 @@ function frame(): void {
   if (now - g.seen > 30000) {
     // the page slept: the stall catches up, and a long absence is counted
     comeBack(g, now);
-    changing = false;
+    changing = hurry = false;
     render();
     save();
   } else {
     const seconds = (now - g.seen) / 1000;
     g.seen = now;
     tick(seconds);
+    mind();
     if (visiting) {
       // the morning moves in tenths of a second, so frames are added up until there is one
       owedHome += seconds;

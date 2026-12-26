@@ -66,7 +66,7 @@ export const THINGS = [
   { id: 'tv', ch: 2, after: 12, rupees: 9000, name: 'A TV', does: 'For cricket and the news. People stop, and stay.', more: 1.06, patience: 4, needs: 'pakka' },
   { id: 'store', ch: 2, after: 15, rupees: 6000, name: 'A pantry', does: 'Room to buy wholesale: doodh, patti and cheeni cost a tenth less.', cheaper: 0.1, needs: 'pakka' },
   { id: 'tandoor', ch: 2, after: 18, rupees: 20000, name: 'A clay tandoor', does: 'Hot naan from your own oven. The smell does half the selling.', naan: 1, more: 1.02, needs: 'pakka' },
-  { id: 'meter', ch: 2, after: 21, rupees: 10000, name: 'An electricity meter', does: 'Your own line, with lamps over the yard.', more: 1.04, needs: 'pakka' },
+  { id: 'meter', ch: 2, after: 21, rupees: 10000, name: 'An electricity meter', does: 'Your own line and lamps over the yard, so you stay open till eleven at night. The bill is Rs 150 a day.', more: 1.04, needs: 'pakka' },
   { id: 'fridge', ch: 2, after: 24, rupees: 14000, name: 'A fridge', does: 'No milk ever turns again.', sours: 0, needs: 'pakka' },
   // and the third
   { id: 'hall', ch: 3, after: 0, rupees: 40000, name: 'A family hall upstairs', does: 'Curtains, a view of the road, and whole families stopping for the evening.', more: 1.1, tip: 0.03, patience: 6, needs: 'pakka' },

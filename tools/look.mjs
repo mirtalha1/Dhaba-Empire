@@ -81,11 +81,22 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(700);
   await page.click('[data-cup="1.4"]');
   await page.click('[data-price="1"]');
+  if (!(await page.locator('#panel .goal').isVisible())) problems.push(`${name}: the day’s goal is not shown before opening`);
   await page.click('[data-do="open"]');
+  // the first day is two minutes; this walk looks at so much that it is given five
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; m.seconds = 300; for (const a of m.due) a.at *= 2.5; for (const v of m.visits) { v.at *= 2.5; v.until *= 2.5; } });
   await page.waitForTimeout(9000);
   await shot('2-first-customers');
   await room('open');
   const dawn = await tone();
+  // a quiet hour can be hurried
+  const time = () => page.evaluate(() => window.chaiCheck.state().morning.time);
+  await page.click('[data-do="hurry"]');
+  const slow = await time();
+  await page.waitForTimeout(3000);
+  const ran = (await time()) - slow;
+  if (ran < 6) problems.push(`${name}: hurried, three seconds ran only ${ran.toFixed(1)}`);
+  await page.click('[data-do="hurry"]');
   await page.evaluate(() => window.chaiCheck.skip(45));
   // watched all through a busy stretch: nobody's way goes through the table or behind it
   let through = 0;
@@ -93,8 +104,23 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (through) problems.push(`${name}: ${through} walked through the table`);
   await shot('3-busy');
   await fits('busy');
+  // a choice walks up to the counter, and slows a hurried day
+  await page.click('[data-do="hurry"]');
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(Math.max(0, m.visits[0].at - m.time + 1) / 3); });
+  await page.waitForTimeout(900);
+  if (!(await page.locator('.note.choice').isVisible())) problems.push(`${name}: the first choice did not come up`);
+  else {
+    await shot('3-choice');
+    await fits('choice');
+    if ((await page.textContent('[data-do="hurry"]')) !== 'Hurry ▸▸') problems.push(`${name}: a choice did not slow the hurried day`);
+    await page.click('[data-do="say-yes"]');
+    await page.waitForTimeout(700);
+    if ((await page.locator('.note.choice').count()) || !(await page.locator('#toast').isVisible())) problems.push(`${name}: the answer did not say what came of it`);
+  }
   // a customer can be spoken to
-  const who = await page.evaluate(() => window.chaiCheck.someone());
+  // the day has lulls, so someone is waited for
+  let who = await page.evaluate(() => window.chaiCheck.someone());
+  for (let i = 0; !who && i < 60; i++) { await page.waitForTimeout(500); who = await page.evaluate(() => window.chaiCheck.someone()); }
   if (!who) problems.push(`${name}: nobody at the stall could be tapped`);
   else {
     const before = await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)));
@@ -118,6 +144,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   const near = () => page.getAttribute('#closer', 'aria-pressed');
   const tap = async (at) => { await (name === 'wide' ? page.mouse.click(at.x, at.y) : page.touchscreen.tap(at.x, at.y)); await page.waitForTimeout(700); };
   const stallAt = () => page.evaluate(() => window.chaiCheck.stallAt());
+  // people standing at the table would take the taps that are meant for it
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.held = [m.customers.splice(0), m.due.splice(0)]; });
+  await page.waitForTimeout(600);
   const table = await stallAt();
   await tap({ x: 30, y: table.y - 110 });
   if ((await near()) !== 'false') problems.push(`${name}: a tap on the sky came closer`);
@@ -139,6 +168,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   // close up, the one behind the stall has something to say
   await tap(await page.evaluate(() => window.chaiCheck.keeperAt()));
   if (!(await page.locator('#toast').isVisible()) || (await near()) !== 'true') problems.push(`${name}: tapping yourself did not get a line`);
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; m.customers.push(...window.held[0]); m.due.push(...window.held[1]); });
   for (const weather of ['fog', 'rain']) {
     await page.evaluate((w) => window.chaiCheck.day(3, w), weather);
     await page.waitForTimeout(2500);
@@ -162,16 +192,24 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('4-changing');
   await fits('changing');
   await page.click('[data-do="done-changing"]');
+  // one o'clock
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds * 0.54 - m.time); });
+  await page.waitForTimeout(1500);
+  await shot('4b-one-oclock');
+  const noon = await tone();
   await page.evaluate(() => window.chaiCheck.skip(320));
   await page.waitForTimeout(800);
   await shot('5-done');
-  const noon = await tone(), apart = (a, b) => Math.round(Math.hypot(...a.map((v, i) => v - b[i])));
-  if (apart(dawn.sky, noon.sky) < 90 || apart(dawn.all, noon.all) < 60) problems.push(`${name}: six o'clock and noon look too alike: sky ${apart(dawn.sky, noon.sky)}, all ${apart(dawn.all, noon.all)}`);
-  console.log(name, 'dawn to noon: sky', apart(dawn.sky, noon.sky), 'all', apart(dawn.all, noon.all));
+  // dawn and sunset are cousins; it is the middle of the day that must look unlike both
+  const dusk = await tone(), apart = (a, b) => Math.round(Math.hypot(...a.map((v, i) => v - b[i])));
+  for (const [when, other] of [['dawn', dawn], ['sunset', dusk]]) {
+    if (apart(noon.sky, other.sky) < 90 || apart(noon.all, other.all) < 60) problems.push(`${name}: one o’clock and ${when} look too alike: sky ${apart(noon.sky, other.sky)}, all ${apart(noon.all, other.all)}`);
+    console.log(name, when, 'to one o’clock: sky', apart(noon.sky, other.sky), 'all', apart(noon.all, other.all));
+  }
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
   const r = s.game.report;
-  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
+  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
   await page.click('[data-do="next"]');
   await page.waitForTimeout(800);
   await shot('6-next');
@@ -232,7 +270,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(2500);
   await shot('9e-things-busy-closer');
   await page.click('#closer');
-  await page.evaluate(() => window.chaiCheck.skip(320));
+  await page.evaluate(() => window.chaiCheck.skip(700));
   await page.waitForTimeout(800);
   await shot('9f-things-done');
   await fits('things done');
@@ -304,11 +342,17 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-do="fetch"]');
   await page.waitForTimeout(900);
   if (await page.locator('.khatam-board').count()) problems.push(`${name}: more was fetched and it still says khatam`);
-  // the clock reaches noon before the day is done
-  await page.evaluate(() => window.chaiCheck.skip(206));
+  // the clock reaches sunset before the day is done, through a one o’clock that looks like one
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds * 0.54 - m.time); });
+  await page.waitForTimeout(1500);
+  await shot('13b-afternoon');
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds * 0.88 - m.time); });
+  await page.waitForTimeout(1500);
+  await shot('13b-evening');
+  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds - 3 - m.time); });
   await page.waitForTimeout(300);
   const late = await page.evaluate(() => [window.chaiCheck.state().phase, document.querySelector('[data-live="clock"]')?.textContent]);
-  if (late[0] === 'open' && !['12:00 pm', 'Last cups'].includes(late[1])) problems.push(`${name}: at the last moment the clock says ${late[1]}`);
+  if (late[0] === 'open' && !['6:50 pm', '7:00 pm', 'Last cups'].includes(late[1])) problems.push(`${name}: at the last moment the clock says ${late[1]}`);
   await page.evaluate(() => window.chaiCheck.skip(60));
   await page.waitForTimeout(700);
   await page.click('[data-do="next"]');

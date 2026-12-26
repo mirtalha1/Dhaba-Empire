@@ -11,7 +11,7 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | Against common sense | Keep left (lane by the dhaba runs rightward). Nobody walks in a lane. Film what moves | tools/look.mjs frames |
 | People walked over something standing in the road's edge (it was painted into the ground) | Anything that stands up is its own piece, sorted by the line it stands on, so people pass behind it | Film people walking past it |
 | Someone judged the chai before tasting it | Words about a cup come after the glass has been to the lips | tests/ |
-| Pace wrong | A day is at least 5 minutes, at most about 30. Stars move slowly at first | tools/players.ts, tests/ |
+| Pace wrong | A day runs from dawn to sunset: 2 minutes on day 1, 3 on days 2 and 3, 4 to the end of week 1, then 5 to 8, and longer with the night open. Each day has a goal and two choices. Stars move slowly at first | tools/players.ts, tests/ |
 | Money breaks | Nobody can get stuck at Rs 0. Playing always beats leaving. Always something to save for | tools/players.ts, tests/ |
 | A change or tap does the wrong thing | A change counts from the next cup. Guard double taps. Try by tapping, not by calling functions | tools/look.mjs taps |
 | Story in the wrong order | One calendar. At most one new thing a day. Nothing passes while away | Step 6 tests |

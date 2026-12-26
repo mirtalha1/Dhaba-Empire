@@ -568,6 +568,8 @@ export class Street extends Phaser.Scene {
   }
 
   /** How far through the day it is: 0 while setting up, 1 once the last cup has gone. */
+  /** How fast the day is being run: everyone walks as fast as the clock does. */
+  pace = 1;
   private get passed(): number { return this.plain ? 0.46 : this.morning ? Math.min(1, this.morning.time / spanOf(this.morning)) : 0; }
   /** The hour this day shuts; a picture that is not a day's trading stands in a morning. */
   private get until(): number { return this.plain ? 12 : this.morning?.until ?? (this.morning ? 12 : 19); }
@@ -1034,7 +1036,7 @@ export class Street extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    const dt = Math.min(0.1, delta / 1000);
+    const dt = Math.min(0.1, delta / 1000) * this.pace;
     this.clock += dt;
     const l = this.place;
     const open = !!this.morning && !this.morning.done, beat = Math.floor(this.clock * 2.6);

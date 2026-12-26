@@ -1,4 +1,6 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
+import { watchGoal, type DayGoal } from './goals.ts';
+import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
 import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
@@ -95,6 +97,8 @@ export interface Tally {
   tapped?: number;
   /** What was asked for after it had run out. */
   short?: Larder;
+  /** Money the day's choices brought in or cost, apart from cups. */
+  other?: number;
 }
 
 export interface Morning {
@@ -145,6 +149,10 @@ export interface Morning {
   until?: number;
   /** What the choices of the day have done to the stall's name, added when it shuts. */
   nudge?: number;
+  /** The day's goal, the choices that come up, and the milk that will have turned by night. */
+  goal?: DayGoal;
+  visits?: Visit[];
+  turns?: number;
 }
 
 export interface Arrival {
@@ -555,6 +563,9 @@ function stepOne(m: Morning, out: Happening[]): void {
 /** Moves the morning on by this many seconds and says what happened. */
 export function advance(m: Morning, seconds: number): Happening[] {
   const out: Happening[] = [];
-  for (let left = Math.round(seconds / STEP); left > 0 && !m.done; left--) stepOne(m, out);
+  for (let left = Math.round(seconds / STEP); left > 0 && !m.done; left--) {
+    stepOne(m, out);
+    watchGoal(m);
+  }
   return out;
 }

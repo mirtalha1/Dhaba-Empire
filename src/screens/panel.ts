@@ -1,4 +1,5 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { goalSoFar, goalText } from '../rules/goals.ts';
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { EXTRAS, GOODS, ICE, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SEASON_DAYS } from '../content/calendar.ts';
@@ -17,7 +18,7 @@ import { looks, owned, room } from '../rules/decor.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
-import { piecesBefore, piecesNow } from '../rules/game.ts';
+import { asked, goalToday, piecesBefore, piecesNow } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
@@ -48,6 +49,8 @@ export interface View {
   moving: Moving | null;
   /** Looking in on the stall left behind. */
   visiting: boolean;
+  /** The day is being run at three times the pace. */
+  hurry: boolean;
 }
 export interface Moving { spot: Spot; manager: Manager; take: number }
 
@@ -391,6 +394,7 @@ export function panelHtml(v: View): string {
       <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p>
       ${townDay(g)}
       ${fromCopy(g)}
+      <p class="goal"><b>Today’s goal:</b> ${goalText(goalToday(g))} <span class="soft">· ${rupees(goalToday(g).reward)}</span></p>
       ${festive(g)}
       ${choices(g)}
       ${known(g)}
@@ -407,15 +411,15 @@ export function panelHtml(v: View): string {
       ${g.day > 1 ? (v.erasing ? '<div class="row"><button class="quiet" data-do="keep">Keep my stall</button><button class="link danger" data-do="erase-yes">Erase it and start again</button></div>' : '<button class="link" data-do="erase">Start over</button>') : ''}`;
   }
   if (g.phase === 'open') {
-    if (v.market) return market(v);
+    if (v.market) return counter(g) + market(v);
     const m = g.morning!;
-    const head = `<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p><p class="soft" data-live="lost"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>${iceLive(g)}`;
+    const head = `${counter(g)}<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="goal" data-live="goal"></p><p class="soft" data-live="shelf"></p><p class="soft" data-live="lost"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>${iceLive(g)}`;
     const shut = v.closing
       ? '<p class="soft">Close up now? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close up</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
       : '<button class="link" data-do="shut">Close up for today</button>';
     return v.changing
       ? `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
-      : `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}<button class="quiet" data-do="change">Cup and price</button><button class="quiet" data-do="market">Market</button>${shut}`;
+      : `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}<div class="acts"><button class="quiet" data-do="hurry" aria-pressed="${v.hurry}" title="Hurry the quiet hours">${v.hurry ? 'Slow down' : 'Hurry ▸▸'}</button><button class="quiet" data-do="change">Cup and price</button><button class="quiet" data-do="market">Market</button></div>${shut}`;
   }
   const r = g.report!;
   const soon = comingTomorrow(g);
@@ -436,11 +440,17 @@ export function panelHtml(v: View): string {
       ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
       ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}
       ${r.ice ? row('Ice for the matka', `− ${rupees(r.ice)}`) : ''}
+      ${r.reward ? row('Goal met', `+ ${rupees(r.reward)}`) : ''}
+      ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
+      ${r.other ? row('Today’s choices', `${r.other > 0 ? '+' : '−'} ${rupees(Math.abs(r.other))}`) : ''}
+      ${r.power ? row('Electricity', `− ${rupees(r.power)}`) : ''}
       ${r.wage ? row(g.things.includes('bashir') || g.things.includes('guddu') ? 'Wages' : 'Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
       ${row('Gas', `− ${rupees(r.gas)}`)}
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
+    ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}
+    ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
     ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} stopped for the cold water.` : ''}${r.parched ? ` ${r.parched} walked on in the heat.` : ''}</p>` : ''}
     ${cards(v)}
@@ -462,6 +472,13 @@ function lost(r: Report): string {
   if (!why.length) return '';
   const most = Math.max(r.sold, ...why.map(([, n]) => n));
   return `<div class="lost"><h3>Who walked on</h3>${[['Had a cup', r.sold] as const, ...why].map(([label, n], i) => `<span>${label}</span><i class="${i ? 'bad' : ''}" style="--w:${Math.round((n / most) * 100)}%"></i><b>${n}</b>`).join('')}</div>`;
+}
+
+/** The choice waiting at the counter, if there is one. */
+function counter(g: Game): string {
+  const a = asked(g);
+  if (!a) return '';
+  return `<div class="note choice" role="group" aria-label="A choice"><p>${a.ask}</p><div class="pair"><button class="pack" data-do="say-yes" data-live="say-yes">${a.yes}</button><button class="pack" data-do="say-no">${a.no}</button></div><p class="soft" data-live="cant"></p></div>`;
 }
 
 /** The numbers that move while the stall is open, changed in place so buttons under a thumb stay put. */
@@ -488,6 +505,13 @@ export function updateLive(root: HTMLElement, g: Game): void {
       more.hidden = !iceOffer(g) || cashNow(g) - m.tally.sold * m.perks.gas < icePrice(g);
       if (!more.hidden) set('ice-more', `Send for ice · ${rupees(icePrice(g))}`);
     }
+  }
+  if (m.goal) set('goal', `Goal: ${goalText(m.goal)} · ${goalSoFar(m)}`);
+  const yes = root.querySelector<HTMLButtonElement>('[data-live="say-yes"]');
+  if (yes) {
+    const cant = asked(g)?.cant ?? '';
+    yes.disabled = !!cant;
+    set('cant', cant);
   }
   const bar = root.querySelector<HTMLElement>('[data-live="bar"]');
   if (bar) bar.style.width = `${Math.min(100, (m.time / spanOf(m)) * 100)}%`;

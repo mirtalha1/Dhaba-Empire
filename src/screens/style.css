@@ -193,3 +193,15 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .lost i { display: block; height: 10px; width: var(--w); background: var(--gold); }
 .lost i.bad { background: #e8677a; }
 #toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 14px; background: var(--card); border: 2px solid var(--gold); font-weight: 600; text-align: center; pointer-events: none; z-index: 3; }
+
+.goal { margin: 0; }
+.choices { margin: 0; padding-left: 18px; color: var(--soft); }
+.note.choice { border-color: #d9480f; }
+.note.choice p { margin: 0; }
+.note.choice .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.note.choice .pair button { min-height: 44px; }
+.note.choice .pair button:disabled { opacity: 0.55; }
+.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.acts button { min-height: 44px; padding-left: 4px; padding-right: 4px; }
+/* on a phone the picture keeps its half while the stall is open, and what does not fit under it scrolls */
+@media (max-width: 819px) { #app[data-phase="open"] { grid-template-rows: auto minmax(51%, 1fr) minmax(0, auto); } }

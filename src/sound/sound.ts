@@ -4,7 +4,7 @@ import { line, type Mood } from './music.ts';
 import type { Call } from '../views/daylight.ts';
 
 export interface Wishes { music: boolean; effects: boolean; /** A tune picked on the radio; none follows the day. */ tune: Mood | null }
-export type Noise = 'tap' | 'coin' | 'buy' | 'open' | 'close' | 'win' | 'dhol' | 'bleat' | 'salute';
+export type Noise = 'tap' | 'coin' | 'buy' | 'open' | 'close' | 'win' | 'dhol' | 'bleat' | 'salute' | 'call';
 
 export const SOUND_KEY = 'chai-dhaba-2-sound';
 export const TUNE_NAMES: readonly { id: Mood; name: string; says: string }[] = [
@@ -207,6 +207,7 @@ export class Sound {
     else if (noise === 'open') [392, 523, 659, 784].forEach((f, i) => this.beep(f, 0.12, i * 0.09, 'triangle', 0.08));
     else if (noise === 'close') [784, 659, 523].forEach((f, i) => this.beep(f, 0.16, i * 0.12, 'triangle', 0.08));
     else if (noise === 'win') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.beep(f, 0.2, i * 0.14));
+    else if (noise === 'call') { this.beep(784, 0.14, 0, 'triangle', 0.07); this.beep(1047, 0.22, 0.14, 'triangle', 0.07); }
     else if (noise === 'dhol') [0, 0.3, 0.45, 0.75, 1.2, 1.5, 1.65, 1.95].forEach((t, i) => { this.beep(i % 4 === 0 ? 82 : 128, 0.16, t, 'sine', 0.09); this.beep(i % 4 === 0 ? 300 : 620, 0.03, t, 'triangle', 0.02); });
     else if (noise === 'salute') for (const [f, t, long] of [[392, 0, 0.2], [392, 0.22, 0.1], [523, 0.34, 0.3], [659, 0.66, 0.3], [784, 0.98, 0.7]]) { this.beep(f, long, t, 'triangle', 0.07); this.beep(f * 1.5, long, t, 'sine', 0.025); }
     else this.bleat();

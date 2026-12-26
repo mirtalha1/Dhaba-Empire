@@ -28,6 +28,7 @@ Baba Karam Din's cart, the recipe notebook, regulars' credit and bazaar orders, 
 
 ## Different on purpose
 
-- Only people who really buy are drawn at the stall, and a day is at most about 30 minutes (approved plan).
+- Only people who really buy are drawn at the stall, and days are short: 2 minutes at first, about 12 at most (approved plans).
+- The day runs from six to sunset (to eleven at night with the meter), with a goal, two choices and a button to hurry quiet hours. The first game had none of these.
 - A block of ice costs Rs 100, not Rs 160: the pretend players showed the old price never paid in the new money.
 - No pouring by hand (Mir, 26 December 2026).
