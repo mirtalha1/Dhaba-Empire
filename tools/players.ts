@@ -47,7 +47,7 @@ export function week(seed: number, settings: Settings, mornings = 7) {
     bought.push(furnish(g));
     // on a festival, get ready what it sells, if that still leaves enough to stock the shelf
     const on = festivalOn(g.day);
-    if (on && g.cash - on.festival.prep.cost >= topUpCost(g, likelyCups(g))) getReady(g);
+    if (on?.festival.prep && g.cash - on.festival.prep.cost >= topUpCost(g, likelyCups(g))) getReady(g);
     // whatever is on the shelf that suits the morning best goes in the pot
     const have = SPICE_IDS.filter((id) => g.things.includes(id));
     g.settings.masala = have.sort((a, b) => liftOf(b, weatherOf(g)) - liftOf(a, weatherOf(g)))[0] ?? null;

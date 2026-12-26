@@ -9,7 +9,7 @@ import type { CityId } from '../content/cities.ts';
 import type { EventId } from '../rules/events.ts';
 import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
-import { BULBS, paintFineBunting, paintFineGoat, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
+import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/people.ts';
@@ -105,6 +105,8 @@ export class Street extends Phaser.Scene {
   private town: CityId = 'lalamusa';
   private evening = false;
   private event: EventId | null = null;
+  /** What the festival's choices have put out: a flag, a goat, a table. */
+  private props: readonly string[] = [];
   /** The price chalked on the slate, once there is one. */
   private slate: number | null = null;
   private slateSign: Phaser.GameObjects.Image | null = null;
@@ -143,8 +145,8 @@ export class Street extends Phaser.Scene {
   }
 
   /** The kind of morning it is: its weather, what stands in the fields and which festival is on. */
-  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean, town: CityId = 'lalamusa', evening = false, event: EventId | null = null): void {
-    const same = weather === this.weather && field === this.field && festival === this.festival && town === this.town && evening === this.evening && event === this.event;
+  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean, town: CityId = 'lalamusa', evening = false, event: EventId | null = null, props: readonly string[] = []): void {
+    const same = weather === this.weather && field === this.field && festival === this.festival && town === this.town && evening === this.evening && event === this.event && props.join() === this.props.join();
     if (same && prepared === this.prepared) return;
     this.weather = weather;
     this.field = field;
@@ -153,6 +155,7 @@ export class Street extends Phaser.Scene {
     this.town = town;
     this.evening = evening;
     this.event = event;
+    this.props = props;
     if (!this.ready) return;
     if (same) this.paintScene(); else this.rebuild();
   }
@@ -327,7 +330,7 @@ export class Street extends Phaser.Scene {
   private scenery(focus: Focus): Piece[] {
     const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
     const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
-      key: `${name}-${w}-${this.field}-${this.festival}-${this.event}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
+      key: `${name}-${w}-${this.field}-${this.festival}-${this.event}-${this.props.join('+')}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
       x: crop.x,
       y: crop.y,
@@ -363,7 +366,12 @@ export class Street extends Phaser.Scene {
     const event = this.event;
     if (event === 'shaadi') list.push(piece('shamiana', l.stall.base - 14, (c) => paintFineShamiana(c, l, d)));
     else if (event && event !== 'convoy') list.push(piece('happening', l.stall.base + 6, (c) => paintFineHappening(c, l, d, event)));
-    if (fest === 'azha') list.push(piece('goat', l.stall.base + 9, (c) => paintFineGoat(c, l, d)));
+    const out = (id: string) => this.props.includes(id);
+    if (out('goat')) list.push(piece('goat', l.stall.base + 9, (c) => paintFineGoat(c, l, d)));
+    if (out('mandi')) list.push(piece('mandi', l.stall.base + 12, (c) => paintFineMandi(c, l, d)));
+    if (out('table')) list.push(piece('table', l.stall.base + 16, (c) => paintFineTable(c, l, d)));
+    if (out('balloons')) list.push(piece('balloons', l.stall.base + 12, (c) => paintFineBalloons(c, l, d)));
+    if (out('flag-small') || out('flag-big')) list.push(piece('flag', l.stall.base + 3, (c) => paintFineFlag(c, l, d, out('flag-big'))));
     // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
     for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d))); }
     return list;

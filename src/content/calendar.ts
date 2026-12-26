@@ -17,14 +17,14 @@ export const SEASONS = [
 
 /**
  * `from` is its first morning in the year and `days` how long it lasts. `people` and `tips` are how much busier and
- * freer with money the road is. `prep` is the one thing that can be made ready for it each day: what it costs, how
+ * freer with money the road is. `prep` is the one thing that can be made ready for it each day, if there is one: what it costs, how
  * many buyers of chai take one, and what is made on each.
  */
 export const FESTIVALS = [
   { id: 'basant', from: 18, days: 2, name: 'Basant', intro: 'Kites over every roof, and the whole road is out.', people: 1.35, tips: 0.1, prep: { name: 'A bundle of kites to sell', row: 'Kites', cost: 600, odds: 0.35, gain: 60 } },
   { id: 'ramzan', from: 27, days: 6, name: 'Ramzan', intro: 'Everyone is fasting, so the stall opens at sunset, for iftar.', people: 1, tips: 0.1, prep: { name: 'Iftari plates of khajoor and chaat', row: 'Iftari', cost: 500, odds: 0.5, gain: 40 } },
   { id: 'eid', from: 33, days: 2, name: 'Choti Eid', intro: 'Eid Mubarak! New clothes, full pockets and open hands.', people: 1.25, tips: 0.25, prep: { name: 'A pot of sewaiyan', row: 'Sewaiyan', cost: 600, odds: 0.45, gain: 45 } },
-  { id: 'azadi', from: 45, days: 1, name: '14 August', intro: 'Green and white all the way down the road.', people: 1.3, tips: 0.1, prep: { name: 'Paper flags to sell', row: 'Flags', cost: 400, odds: 0.4, gain: 35 } },
+  { id: 'azadi', from: 45, days: 1, name: '14 August', intro: 'Green and white all the way down the road.', people: 1.3, tips: 0.1, prep: null },
   { id: 'azha', from: 55, days: 2, name: 'Bari Eid', intro: 'Eid Mubarak! Meat on every stove and guests on every road.', people: 1.15, tips: 0.2, prep: { name: 'Tikka over the coals', row: 'Tikka', cost: 900, odds: 0.35, gain: 75 } },
 ] as const;
 

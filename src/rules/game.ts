@@ -4,6 +4,8 @@ import { AWAY, FIRST_SHELF, GOODS, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA,
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { festivalById, festivalOn, type FestivalId } from './calendar.ts';
 import { eventOn, eventPeople, eventSlow } from './events.ts';
+import { JHANDI } from '../content/feasts.ts';
+import { feastPerks, flagsSold, newRamzan, type Feasts } from './feasts.ts';
 import { fairPrice, willing, type Recipe } from './cup.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
@@ -53,6 +55,8 @@ export interface Report {
   /** The festival, and what was made on the thing got ready for it. */
   festival?: FestivalId | null;
   extra?: number;
+  /** Taken for paper flags on 14 August. */
+  flags?: number;
   lent: number;
   after: number;
   /** Steps of milk that had turned by the next morning. */
@@ -100,6 +104,8 @@ export interface Game {
   served?: number;
   /** The morning on which something was last got ready for a festival. */
   ready?: number;
+  /** What festivals have left behind them, and what has been chosen this morning. */
+  feasts?: Feasts;
   /** The pages of the people with names. */
   people: Memories;
   phase: Phase;
@@ -156,7 +162,7 @@ function crowd(g: Game, day: number): number {
 export function likelyCups(g: Game): number {
   const r = g.report;
   const came = r ? (r.sold + (r.missed ?? 0)) / crowd(g, r.day) : 32;
-  return Math.max(15, Math.round((Math.max(came, 25) * crowd(g, g.day) * 1.08) / 5) * 5);
+  return Math.max(15, Math.round((Math.max(came, 25) * crowd(g, g.day) * feastPerks(g).people * 1.08) / 5) * 5);
 }
 
 /** Buys a pack, or takes back one bought this morning. */
@@ -219,7 +225,7 @@ export function buyThing(g: Game, id: ThingId): boolean {
 /** Gets ready the one thing this festival sells, once each day of it. */
 export function getReady(g: Game): boolean {
   const on = festivalOn(g.day);
-  if (g.phase !== 'before' || !on || g.ready === g.day || g.cash < on.festival.prep.cost) return false;
+  if (g.phase !== 'before' || !on?.festival.prep || g.ready === g.day || g.cash < on.festival.prep.cost) return false;
   g.cash -= on.festival.prep.cost;
   g.ready = g.day;
   return true;
@@ -227,9 +233,9 @@ export function getReady(g: Game): boolean {
 
 /** What the things do today, with the good word of friends added. */
 function todaysPerks(g: Game) {
-  const perks = perksOf(g.things), event = eventOf(g);
-  const more = perks.more * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1);
-  return { ...perks, more, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) };
+  const perks = perksOf(g.things), event = eventOf(g), feast = feastPerks(g);
+  const more = perks.more * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
+  return { ...perks, more, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow };
 }
 
 /** What a thing costs this player. */
@@ -289,6 +295,7 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, since: g.since ?? [], served: g.served ?? 0, people: g.people };
   Object.assign(g, { city: spot, arrived: g.day, cash: along, stars: NAME.start, things: [], since: [], served: 0, people: blankMemories(), heard: [], shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, report: null, morning: null, away: null });
   delete g.ready;
+  delete g.feasts;
   return true;
 }
 
@@ -331,12 +338,13 @@ export const cashNow = (g: Game): number => (g.morning && g.phase === 'open' ? g
 function close(g: Game): void {
   const m = g.morning!, t = m.tally;
   const gas = t.sold * m.perks.gas, rusks = (t.rusks ?? 0) * (RUSK.price - RUSK.cost), bought = basketCost(g), lent = g.lent, spice = t.spice ?? 0;
-  const lassi = (t.lassis ?? 0) * (LASSI.price - LASSI.cost), extra = m.festival ? (t.extras ?? 0) * festivalById(m.festival).prep.gain : 0;
+  const lassi = (t.lassis ?? 0) * (LASSI.price - LASSI.cost), extra = m.festival ? (t.extras ?? 0) * (festivalById(m.festival).prep?.gain ?? 0) : 0;
+  const flags = m.festival === 'azadi' ? flagsSold(g, t.sold, m.weather) * JHANDI.sell : 0;
   const pakora = (t.pakoras ?? 0) * (PAKORA.price - PAKORA.cost), wage = (m.perks.pakora ? PAKORA.wage : 0) + (m.perks.wage ?? 0);
   const pink = (t.pinks ?? 0) * KASHMIRI.gain, naan = (t.naans ?? 0) * NAAN.gain;
   // the shopkeeper is paid first, out of what came in; the box never goes below nothing
   const due = g.owed + lent;
-  const box = g.cash + t.took + t.tips + rusks + pakora + lassi + pink + naan + extra + (g.home?.sends ?? 0) - gas - spice - wage;
+  const box = g.cash + t.took + t.tips + rusks + pakora + lassi + pink + naan + extra + flags + (g.home?.sends ?? 0) - gas - spice - wage;
   const paid = Math.min(due, Math.max(0, box));
   const before = g.cash + bought - lent;
   g.cash = Math.max(0, box - paid);
@@ -347,7 +355,7 @@ function close(g: Game): void {
   const soured = Math.floor(g.shelf.milk * m.perks.sours);
   g.shelf.milk -= soured;
   const guests = t.guests ?? [];
-  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, rusks, pakora, lassi, pink, naan, extra, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
   g.stars = m.stars;
   g.served = (g.served ?? 0) + t.sold;
   g.heard = m.heard;
@@ -392,6 +400,7 @@ export function nextDay(g: Game): boolean {
   g.day++;
   g.morning = null;
   g.phase = 'before';
+  newRamzan(g);
   return true;
 }
 

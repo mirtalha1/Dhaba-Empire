@@ -148,3 +148,55 @@ export function paintFineGoat(c: Ctx, l: Layout, d: number): void {
     for (let i = 0; i < 6; i++) p.oval(x + 9 + i * 0.7, b - 9.8 + Math.sin((i / 5) * Math.PI) * 1.8, 0.7, 0.7, i % 2 ? '#ff9a1f' : '#ffc928');
   });
 }
+
+/** A flag on a bamboo beside the stall, or the biggest on the road. */
+export function paintFineFlag(c: Ctx, l: Layout, d: number, big: boolean): void {
+  const x = l.stall.x + l.stall.width + 24, b = l.stall.base + 3, tall = big ? 62 : 40, w = big ? 22 : 12, h = big ? 14 : 8;
+  edged(c, d, (p) => {
+    p.rect(x, b - tall, 1.2, tall, '#b9822a').oval(x + 0.6, b - tall, 1.2, 1.2, C.gold);
+    const y = b - tall + 1.4;
+    p.rect(x + 1.2, y, w / 4, h, '#ffffff').rect(x + 1.2 + w / 4, y, (w * 3) / 4, h, '#0f7a3c');
+    const cx = x + 1.2 + w * 0.6, cy = y + h / 2;
+    p.oval(cx, cy, h * 0.3, h * 0.3, '#ffffff').oval(cx + h * 0.12, cy - h * 0.08, h * 0.26, h * 0.26, '#0f7a3c').rect(cx + h * 0.14, cy - h * 0.3, h * 0.14, h * 0.14, '#ffffff');
+  });
+}
+
+/** The free table laid on the ground, a cloth with dates and jugs on it. */
+export function paintFineTable(c: Ctx, l: Layout, d: number): void {
+  const x = l.stall.x - 44, b = l.stall.base + 16;
+  edged(c, d, (p) => {
+    p.poly([[x, b], [x + 4, b - 6], [x + 38, b - 6], [x + 34, b]], '#f3e7cc').poly([[x + 1.4, b - 1], [x + 4.6, b - 5], [x + 36.6, b - 5], [x + 33.4, b - 1]], '#d92f4a');
+    for (let i = 0; i < 5; i++) { const px = x + 7 + i * 6; p.oval(px, b - 3, 2.4, 0.9, '#c3d0d6').oval(px - 0.7, b - 3.6, 0.7, 0.5, '#6b3416').oval(px + 0.7, b - 3.6, 0.7, 0.5, '#6b3416'); }
+    for (const px of [x + 10, x + 28]) p.rect(px, b - 9, 2.6, 4, '#9fd8b8').rect(px + 0.4, b - 8.6, 0.6, 3, '#e4fff0').rect(px - 0.6, b - 9.6, 3.6, 0.8, '#59a0b0');
+  });
+}
+
+/** The man with the balloons, on the days of Eid. */
+export function paintFineBalloons(c: Ctx, l: Layout, d: number): void {
+  const x = l.stall.x + l.stall.width + 34, b = l.stall.base + 12;
+  edged(c, d, (p) => {
+    p.rect(x - 2, b - 6, 1.6, 6, '#3a3048').rect(x + 1, b - 6, 1.6, 6, '#3a3048');
+    p.poly([[x - 3, b - 5], [x - 2.4, b - 15], [x + 3, b - 15], [x + 3.6, b - 5]], '#2fa39a');
+    p.oval(x + 0.3, b - 18, 2.4, 2.8, '#c98a5b').oval(x + 0.3, b - 20.2, 2.6, 1.3, '#2a1a22');
+    p.rect(x + 3, b - 34, 0.7, 24, '#7a4a2a');
+    const cols = ['#ff4f8b', '#ffd21a', '#2f6fc4', '#e2352f', '#8e5bd0', '#3fae5c', '#ff8a1c'];
+    [[0, -40], [-4.6, -36], [4.6, -36.5], [-2.6, -45], [3, -44.5], [-6.4, -42], [6.6, -42]].forEach(([dx, dy], i) => {
+      p.line([[x + 3.3, b - 33], [x + 3.3 + dx, b + dy + 3]], 0.2, '#5a3a2a').oval(x + 3.3 + dx, b + dy, 2.6, 3.1, cols[i]).rect(x + 2.4 + dx, b + dy - 1.8, 0.7, 1, '#ffffff');
+    });
+  });
+}
+
+/** The mandi: animals tied to pegs across the yard, waiting to be looked over. */
+export function paintFineMandi(c: Ctx, l: Layout, d: number): void {
+  const b = l.stall.base + 10;
+  [[l.stall.x + l.stall.width + 14, b - 8], [l.stall.x + l.stall.width + 34, b + 1], [l.stall.x - 46, b + 2]].forEach(([x, y], i) => edged(c, d, (p) => {
+    const coat = ['#f1e7d4', '#8a5229', '#4a3a40'][i], patch = ['#8a5229', '#f1e7d4', '#cbb89a'][i], size = [0.8, 1, 1.15][i];
+    const at = (dx: number, dy: number): [number, number] => [x + dx * size, y + dy * size];
+    p.line([at(1, -1), at(0, 0)], 0.4, '#5a3a2a').line([at(0.4, -1), at(8, -9)], 0.3, '#c99a4a');
+    for (const lx of [8.4, 10.4, 15, 17]) { const [a, t] = at(lx, -4.6); p.rect(a, t, 1.2 * size, 4.6 * size, coat).rect(a, y - 0.9, 1.2 * size, 0.9, '#3a2a22'); }
+    p.oval(...at(13, -7), 5.6 * size, 3.6 * size, coat).oval(...at(15.4, -7.8), 2.6 * size, 2 * size, patch);
+    p.poly([at(8, -7), at(9.6, -12), at(12, -11), at(11, -6)], coat);
+    p.oval(...at(9, -12.2), 2.2 * size, 2 * size, coat).oval(...at(7.2, -11.4), 1.3 * size, 1.1 * size, patch);
+    p.poly([at(10, -13), at(12.4, -10.4), at(10, -10.8)], patch).line([at(9.2, -14), at(10.4, -15.8)], 0.6, '#5a4440').rect(...at(8, -12.8), 0.6, 0.6, '#1a1020');
+  }));
+}

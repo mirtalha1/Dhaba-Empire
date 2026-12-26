@@ -6,6 +6,7 @@ import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/pe
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
 import { eventHelp } from '../rules/events.ts';
+import { cards as feastCards } from '../rules/feasts.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
@@ -156,6 +157,14 @@ function townDay(g: Game): string {
   return `<div class="note town"><h3>${event.name}</h3><p>${event.hint}</p>${help ? `<p class="soft">${help}</p>` : ''}</div>`;
 }
 
+/** What there is to decide this morning because of the time of year. */
+function choices(g: Game): string {
+  return feastCards(g).map((c) => {
+    const buttons = c.chosen ? '' : c.options.map((o) => `<button class="pack" data-feast="${c.id}:${o.id}"${o.off ? ' disabled' : ''}>${o.label}${o.cost ? `<small>${rupees(o.cost)}</small>` : o.gain ? `<small>+ ${rupees(o.gain)}</small>` : ''}</button>`).join('');
+    return `<div class="note fest"><h3>${c.title}</h3><p>${c.chosen ?? c.text}</p>${buttons ? `<div class="picks">${buttons}</div>` : ''}</div>`;
+  }).join('');
+}
+
 /** The festival that is on, with what can be got ready for it, or the one that is near. */
 function festive(g: Game): string {
   const on = festivalOn(g.day);
@@ -164,7 +173,8 @@ function festive(g: Game): string {
     return soon.in <= 4 ? `<p class="soft intro">${soon.festival.name} ${soon.in === 1 ? 'starts tomorrow' : `is ${soon.in} mornings away`}.</p>` : '';
   }
   const { festival: f, n } = on, p = f.prep;
-  const buy = g.ready === g.day
+  const buy = !p ? ''
+    : g.ready === g.day
     ? `<p class="soft">${p.row} ready for today: Rs ${p.gain} made on each one sold.</p>`
     : `<div class="shelf thing"><span>${p.name}<small>For today only. Some buyers of chai take one, and you make Rs ${p.gain} on each.</small></span><button class="pack" data-do="ready" aria-label="${p.name} for Rs ${p.cost}"${g.cash >= p.cost ? '' : ' disabled'}>Buy<small>${rupees(p.cost)}</small></button></div>`;
   return `<div class="note fest"><h3>${f.name}${f.days > 1 ? ` · day ${n} of ${f.days}` : ''}</h3><p>${f.intro}</p>${buy}</div>`;
@@ -223,6 +233,7 @@ export function panelHtml(v: View): string {
       <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p>
       ${townDay(g)}
       ${festive(g)}
+      ${choices(g)}
       ${known(g)}
       ${first ? thingRow(g, first) : ''}
       ${controls(g)}
@@ -237,7 +248,7 @@ export function panelHtml(v: View): string {
     const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p>`;
     return v.changing
       ? `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
-      : `${head}<button class="quiet" data-do="change">Cup and price</button>`;
+      : `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}<button class="quiet" data-do="change">Cup and price</button>`;
   }
   const r = g.report!;
   const soon = comingTomorrow(g);
@@ -252,7 +263,8 @@ export function panelHtml(v: View): string {
       ${r.spice ? row('For the pot', `− ${rupees(r.spice)}`) : ''}
       ${r.pakora ? row('Pakoray, after besan and oil', `+ ${rupees(r.pakora)}`) : ''}
       ${r.lassi ? row('Lassi, after dahi and sugar', `+ ${rupees(r.lassi)}`) : ''}
-      ${r.festival && r.extra ? row(`${festivalById(r.festival).prep.row} sold`, `+ ${rupees(r.extra)}`) : ''}
+      ${r.festival && r.extra ? row(`${festivalById(r.festival).prep?.row ?? ''} sold`, `+ ${rupees(r.extra)}`) : ''}
+      ${r.flags ? row('Paper flags sold', `+ ${rupees(r.flags)}`) : ''}
       ${r.home ? row('Sent from Lalamusa', `+ ${rupees(r.home)}`) : ''}
       ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
       ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}

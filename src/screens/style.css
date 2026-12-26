@@ -121,6 +121,19 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 
 /* a festival is marked off from an ordinary day */
 .note.town { border-color: #3fbcae; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.picks .pack { flex: 1 1 40%; min-height: 44px; }
+.picks .pack:disabled { opacity: 0.45; }
+.picks small { display: block; }
+#pecha { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: #0c1418cc; }
+.rise[data-do='pecha'] { background: var(--gold); color: #241a26; font-weight: 700; min-height: 44px; }
+#pecha .card { display: grid; gap: 10px; width: min(360px, 100%); background: var(--card); padding: 14px; border: 2px solid var(--gold); }
+#pecha h3, #pecha p { margin: 0; }
+#pecha .line { position: relative; height: 40px; background: var(--well); overflow: hidden; }
+#pecha .good { position: absolute; top: 0; bottom: 0; background: #3fbcae66; }
+#pecha .mine { position: absolute; top: 4px; bottom: 4px; width: 6px; margin-left: -3px; background: var(--gold); }
+#pecha meter, #pecha progress { width: 100%; height: 12px; }
+#pecha .pull { min-height: 72px; font-weight: 700; background: var(--gold); color: #241a26; touch-action: none; user-select: none; -webkit-user-select: none; }
 .note.town h3, .note.town p { margin: 0; }
 .note.fest { border-color: #d98a0b; }
 .note.fest h3 { margin: 0 0 2px; }

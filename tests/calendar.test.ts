@@ -35,16 +35,16 @@ test('festivals never fall on top of one another, and Choti Eid follows Ramzan a
 
 test('what a festival sells is paid for once a day, and counted in the box', () => {
   const g = newGame(5, 0);
-  g.day = 45;
+  g.day = 18;
   g.cash = 3000;
   assert.equal(getReady(g), true);
   assert.equal(getReady(g), false);
-  assert.equal(g.cash, 2600);
+  assert.equal(g.cash, 2400);
   topUp(g, likelyCups(g));
   assert.ok(open(g));
   finish(g);
   const r = g.report!;
-  assert.equal(r.festival, 'azadi');
+  assert.equal(r.festival, 'basant');
   assert.ok(r.extra! > 0);
   assert.equal(r.before - r.bought + r.took + r.tips + r.extra! - r.gas - r.lent, r.after);
 });

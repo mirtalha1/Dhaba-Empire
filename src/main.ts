@@ -5,6 +5,7 @@ import { PARTS } from './rules/cup.ts';
 import { borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
+import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
 import type { Spice, ThingId } from './rules/things.ts';
 import { cardOf, lessonOn } from './rules/people.ts';
@@ -92,7 +93,14 @@ function hud(): void {
 function show(): void {
   street.morning = g.morning;
   const on = festivalOn(g.day);
-  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null);
+  const feasts = feastsOf(g), props = [
+    ownGoat(g) || feasts.pet ? 'goat' : '',
+    mandiOn(g.day) && !ownGoat(g) ? 'mandi' : '',
+    feasts.done.table ? 'table' : '',
+    on?.festival.id === 'eid' ? 'balloons' : '',
+    feasts.done.flag ? `flag-${feasts.done.flag}` : '',
+  ].filter(Boolean);
+  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props);
   street.setThings(g.things);
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
@@ -171,7 +179,7 @@ function clearOver(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, pcup, thing, masala, spot, manager, take, do: what } = button.dataset;
+  const { cup, price, buy: pack, pcup, thing, masala, spot, manager, take, feast, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (pcup && person) {
@@ -192,6 +200,12 @@ panel.addEventListener('click', (e) => {
     moving = { spot: (spot as Spot) ?? moving.spot, manager: (manager as Manager) ?? moving.manager, take: take ? Number(take) : moving.take };
   } else if (masala !== undefined) {
     change(g, { ...g.settings, masala: (masala || null) as Spice | null });
+  } else if (feast) {
+    // a second tap must not choose whatever has just appeared in its place
+    if (performance.now() - changedAt < 500) return;
+    const [card, option] = feast.split(':');
+    choose(g, card, option);
+    changedAt = performance.now();
   } else if (thing) {
     // a second tap must not buy whatever has just moved up into its place
     if (performance.now() - changedAt < 500) return;
@@ -215,6 +229,7 @@ panel.addEventListener('click', (e) => {
     else if (act === 'stall') market = false;
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);
+    else if (act === 'pecha') flyPecha();
     else if (act === 'advance') advanceChapter(g);
     else if (act === 'part') payPart(g);
     else if (act === 'moving') moving = { spot: 'anarkali', manager: managers(g)[0], take: TAKE[1] };
@@ -326,6 +341,48 @@ function speak(): void {
     }
     place(el, at.x, at.y);
   }
+}
+
+// ---- a kite fight, over the top of everything while the stall trades
+function flyPecha(): void {
+  if (document.getElementById('pecha')) return;
+  const rival = rivalFor(g), fight = duel(rival, Math.random() * 6);
+  const box = document.createElement('div');
+  box.id = 'pecha';
+  box.innerHTML = `<div class="card"><h3>${rival.name}, ${rival.job}</h3><p class="say">“${rival.start}”</p>
+    <p class="soft">Hold to pull, let go to give line. Keep your string (gold) in the green stretch.</p>
+    <div class="line"><div class="good"></div><div class="mine"></div></div>
+    <label>You are cutting<progress class="you" max="1" value="0"></progress></label><label>They are cutting<progress class="him" max="1" value="0"></progress></label>
+    <button class="pull">Hold to pull</button><button class="link away">Let it go</button></div>`;
+  document.body.append(box);
+  const q = (s: string) => box.querySelector<HTMLElement>(s)!;
+  const pull = q('.pull');
+  let hold = false, last = performance.now(), live = true;
+  const down = (e: Event) => { e.preventDefault(); hold = true; }, up = () => { hold = false; };
+  pull.addEventListener('pointerdown', down);
+  pull.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') down(e); });
+  pull.addEventListener('keyup', up);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+  const shut = () => { live = false; removeEventListener('pointerup', up); removeEventListener('pointercancel', up); box.remove(); render(); };
+  q('.away').addEventListener('click', shut);
+  const step = (now: number) => {
+    if (!live) return;
+    fight.step(Math.min(0.05, (now - last) / 1000), hold);
+    last = now;
+    q('.good').style.left = `${(fight.middle - fight.wide / 2) * 100}%`;
+    q('.good').style.width = `${fight.wide * 100}%`;
+    q('.mine').style.left = `${fight.at * 100}%`;
+    (q('.you') as HTMLProgressElement).value = fight.mine;
+    (q('.him') as HTMLProgressElement).value = fight.his;
+    if (!fight.over) { requestAnimationFrame(step); return; }
+    if (fight.over > 0) { beat(g, rival.id); save(); }
+    q('.say').textContent = `“${fight.over > 0 ? rival.lost : rival.won}”`;
+    q('.soft').textContent = fight.over > 0 ? 'Bo kata! You cut their string.' : 'Your kite sails off over the fields.';
+    pull.remove();
+    q('.away').textContent = 'Back to the chai';
+  };
+  requestAnimationFrame(step);
 }
 
 // ---- time. It runs by the clock, so a morning goes on while the page is out of sight

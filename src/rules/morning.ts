@@ -306,7 +306,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   if (m.perks.lassi && throwDie(m) < LASSI.odds[m.weather]) m.tally.lassis = (m.tally.lassis ?? 0) + 1;
   if (m.perks.kashmiri && throwDie(m) < KASHMIRI.odds[m.weather]) m.tally.pinks = (m.tally.pinks ?? 0) + 1;
   if (m.perks.naan && throwDie(m) < NAAN.odds[m.weather]) m.tally.naans = (m.tally.naans ?? 0) + 1;
-  if (m.festival && m.ready && throwDie(m) < festivalById(m.festival).prep.odds) m.tally.extras = (m.tally.extras ?? 0) + 1;
+  if (m.festival && m.ready && throwDie(m) < (festivalById(m.festival).prep?.odds ?? 0)) m.tally.extras = (m.tally.extras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
     let part = 0;
