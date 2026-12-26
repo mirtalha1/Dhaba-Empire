@@ -31,6 +31,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | Before the meter, a borrowed wire that costs Rs 50 a thing each day and carries two: the fridge, and the TV or the bulbs | tests/power.test.ts, filmed by hand |
 | A fridge that holds 10 litres and a deep freezer that holds 30 and makes the matka's ice; a neighbour's meat at Bari Eid | tests/power.test.ts, filmed by hand |
 | The register: each helper's story in four parts, days off they ask for, a relative standing in, and two steps of training each | tests/crew.test.ts, filmed by hand |
+| Chai for the bazaar: five shops send word, their tray is made on your stove, what they think of it decides the order, and they pay every seventh day | tests/bazaar.test.ts, filmed by hand |
 | Strips of snack packets to sell | tests/game.test.ts, filmed by hand |
 | The tarpaulin over the charpais | tests/rain.test.ts, filmed by hand |
 | The recipe notebook, "use it" for a day like this, and famous blends | tests/notebook.test.ts, filmed by hand |
@@ -42,7 +43,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Recipes for the festival food (iftari, sewaiyan, tikka); chai for the bazaar shops and the regulars' credit book; kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba.
+Recipes for the festival food (iftari, sewaiyan, tikka); kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba.
 
 Compared again on 27 December 2026 by running both games, going through the first one's rules and the requests made while playing it. The first comparison went by files and feature names, so a single control (brewing time) or a behaviour (putting things away in rain) was never listed.
 

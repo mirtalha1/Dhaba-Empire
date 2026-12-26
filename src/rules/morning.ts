@@ -20,6 +20,7 @@ import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe 
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
 import type { Guest, GuestCup } from './people.ts';
 import { makeRng, roll } from './rng.ts';
+import type { Sent, Tray } from './bazaar.ts';
 import { costOfGoods, cupsFrom, shortest, stepPrices, packPrices, useCup, type Good, type Stock, type Sweet } from './stock.ts';
 import type { Weather } from './weather.ts';
 
@@ -126,6 +127,10 @@ export interface Tally {
 }
 
 export interface Morning {
+  /** Trays still to go to the bazaar, those that have gone, and how long the stove is still on one. */
+  trays?: Tray[];
+  sent?: Sent[];
+  brewing?: number;
   heir?: Settings;
   /** Which town the stall stands in; none for Lalamusa. */
   town?: CityId;
@@ -252,6 +257,8 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
 }
 
 export interface Stall {
+  /** Trays to be made for the shops of the bazaar. */
+  trays?: readonly Tray[];
   stars: number;
   weather: Weather;
   shelf: Stock;
@@ -286,6 +293,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
   return {
     seed,
     ...(stall.heir && { heir: structuredClone({ ...stall.heir }) }),
+    ...(stall.trays?.length && { trays: stall.trays.map((t) => ({ ...t, at: t.at * (stall.seconds ?? MORNING.seconds) })), sent: [], brewing: 0 }),
     time: 0,
     stars: stall.stars,
     weather: stall.weather,
@@ -407,6 +415,21 @@ function take(m: Morning, id: Extra): boolean {
 const potOf = (m: Morning): Spice[] => (m.settings.masala ?? []).filter((id) => (m.larder?.[id] ?? 1) > 0);
 /** Seconds to pour a cup: the hands at the kettle, and how long it is left to brew. */
 export const pourOf = (m: Morning): number => m.perks.pour / BREWS[m.settings.brew ?? 'normal'].speed;
+
+/** As much of a tray as the shelf will make goes out, and is written down. What they think of it goes with it. */
+function sendTray(m: Morning, t: Tray): void {
+  const { price, sweet, brew } = m.settings, recipe = m.settings.recipe, pot = potOf(m), lift = cupLift({ masala: pot, sweet, brew }, m.weather), day = todays(m);
+  let n = 0;
+  for (; n < t.n && cupsFrom(m.shelf, recipe, sweet) >= 1; n++) {
+    useCup(m.shelf, recipe, sweet);
+    for (const id of pot) take(m, id);
+    m.tally.cost += Math.round(costOfGoods(recipe, m.step, sweet) + m.perks.gas) + spiceCost(pot);
+    m.tally.spice = (m.tally.spice ?? 0) + spiceCost(pot);
+  }
+  const taste = Math.min(1, tasteOf(recipe, day.likes) + lift), fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair;
+  (m.sent ??= []).push({ id: t.id, n, of: t.n, worth: Math.round(n * price * t.pay), mood: 0.6 * taste + 0.4 * value(price * t.pay, fair), taste });
+  m.brewing = n * pourOf(m);
+}
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
@@ -597,8 +620,11 @@ function stepOne(m: Morning, out: Happening[]): void {
     }
     else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');
   }
+  // a tray for a shop is made on the same stove, so while it brews the line waits
+  if (m.brewing) m.brewing = Math.max(0, m.brewing - STEP);
+  if (m.pouringId === null && !m.brewing && m.trays?.length && m.trays[0].at <= m.time) sendTray(m, m.trays.shift()!);
   // the kettle takes whoever has waited longest of those who can be served: one drinking here needs somewhere to stand
-  if (m.pouringId === null && !m.soldOut) {
+  if (m.pouringId === null && !m.soldOut && !m.brewing) {
     const waiting = m.customers.filter((c) => c.stage === 'waiting').sort((a, b) => b.queued - a.queued);
     for (const next of waiting) {
       const room = next.takeaway ? (proper(m, next, ENDS[endFor(spotOf(next.place!))]) ? next.place : null) : freePlace(m, next, 'stand');

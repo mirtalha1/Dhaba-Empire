@@ -14,6 +14,8 @@ import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '.
 import { SEASON_DAYS } from '../content/calendar.ts';
 import { SPICE_IDS, blendOf, perksOf, type BrewId, type Thing } from '../rules/things.ts';
 import { CREW_NAMES, STORIES, type Crew as CrewId } from '../content/crew.ts';
+import { SHOPS, SHOP_IDS } from '../content/bazaar.ts';
+import { owedByBazaar, PAYDAY, served, traysMost, verdict } from '../rules/bazaar.ts';
 import { handOf, hiredCrew, isOff, partOf } from '../rules/crew.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
@@ -153,6 +155,22 @@ function register(g: Game): string {
       <p class="soft">${wish.today ? `${STORIES[wish.id].by.who} stands in, and the wage is paid all the same.` : `Any day up to day ${wish.till}. Given, they work better for a week. Missed, they are slower for three days.`}</p></div>`;
   })() : '';
   return `${asked}<h3>Your people</h3><div class="hands">${rows}</div>`;
+}
+
+/** The shops of the bazaar: who has a tray, what they said of the last, and what they owe. */
+function bazaar(g: Game): string {
+  const ids = SHOP_IDS.filter((id) => g.bazaar?.[id]);
+  if (!ids.length || !traysMost(g)) return '';
+  const on = served(g), most = traysMost(g), owed = owedByBazaar(g), left = PAYDAY - (g.day % PAYDAY || PAYDAY);
+  const rows = ids.map((id) => {
+    const s = SHOPS[id], k = g.bazaar![id]!, said = verdict(id, k), n = s.cups + k.more, waiting = !k.on && k.back > g.day, full = !k.on && on.length >= most;
+    const about = k.fresh && !k.on && !k.cups ? s.ask : `${n} cups ${s.when}, at ${Math.round(s.pay * 100)}% of your price.`;
+    const last = said ? `<small>${said[0]}. <span class="quote">“${said[1]}”</span></small>` : '';
+    return `<div class="shop"><div><b>${s.name}</b><small>${s.job}.</small><small>${about}</small>${last}${k.owed ? `<small>Owes ${rupees(k.owed)}.</small>` : ''}</div>
+      <button class="pack" data-do="tray.${id}.${k.on ? 0 : 1}" aria-pressed="${k.on}"${waiting || full ? ' disabled' : ''}>${k.on ? 'Stop' : 'Send chai'}<small>${waiting ? 'later' : k.on ? 'every day' : full ? 'hands full' : `${n} cups`}</small></button></div>`;
+  }).join('');
+  const half = on.length && isOff(g, 'guddu') ? ' Guddu is off today, so his cousin gets to only half of them.' : '';
+  return `<h3>The bazaar</h3><p class="soft">Guddu carries to ${on.length} of ${most} shops. The tray is made on your stove, so the line waits for it. ${owed ? `<b>${rupees(owed)}</b> is written down, ${left ? `paid in ${left} ${left === 1 ? 'day' : 'days'}` : 'paid tonight'}.` : 'They pay every seventh day.'}${half}</p><div class="shops">${rows}</div>`;
 }
 
 /** A button for each one who has been met, leading to their page. */
@@ -596,6 +614,7 @@ function plan(v: View): string {
     ${iceRow(g)}${wireRow(g)}
     ${stockRow(g, ready)}
     ${register(g)}
+    ${bazaar(g)}
     ${known(g)}
     ${bus(g)}`;
 }
@@ -642,6 +661,7 @@ function result(v: View): string {
       ${r.ice ? row('Ice for the matka', `− ${rupees(r.ice)}`) : ''}
       ${r.reward ? row('Goal met', `+ ${rupees(r.reward)}`) : ''}
       ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
+      ${r.trays?.paid ? row('The bazaar paid its account', `+ ${rupees(r.trays.paid)}`) : ''}
       ${r.advance ? row('Paid back from the advance', `+ ${rupees(r.advance)}`) : ''}
       ${r.other ? row('Today’s choices', `${r.other > 0 ? '+' : '−'} ${rupees(Math.abs(r.other))}`) : ''}
       ${r.power ? row('Electricity', `− ${rupees(r.power)}`) : ''}
@@ -651,6 +671,7 @@ function result(v: View): string {
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
+    ${r.trays?.cups ? `<p class="soft">${cups(r.trays.cups)} went to the bazaar, ${rupees(r.trays.worth)} written down.</p>` : ''}
     ${earnedCard(v)}
     ${savingRow(g, 'next-shop')}
     ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}

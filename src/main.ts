@@ -42,6 +42,8 @@ import { keeps, type Extra } from './rules/larder.ts';
 import { paintPlace } from './views/paint/place.js';
 import { CREW_LINES } from './content/lines.ts';
 import { CREW_IDS, SAY, STANDS, STORIES, type Crew } from './content/crew.ts';
+import type { ShopId } from './content/bazaar.ts';
+import { setTray } from './rules/bazaar.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
@@ -576,6 +578,8 @@ function press(e: Event): void {
     } else if (act === 'heard') said = null;
     else if (act === 'wire') {
       if (g.phase === 'before') g.wire = (about as string) === 'tv' ? 'tv' : 'bulbs';
+    } else if (act === 'tray') {
+      if (setTray(g, about as string as ShopId, (reply as string) === '1')) sound.play('tap');
     } else if (act === 'leave') {
       if (giveDay(g)) sound.play('tap');
     } else if (act === 'crew') {
