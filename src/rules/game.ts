@@ -59,6 +59,8 @@ export interface Home {
 }
 
 export interface Report {
+  /** Families who came to the hall, and those who were served up in it. */
+  fams?: { came: number; up: number; line?: number };
   day: number;
   sold: number;
   /** How many came after the pot had run dry. */
@@ -738,7 +740,7 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...(t.fams?.came && { fams: { ...t.fams } }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;

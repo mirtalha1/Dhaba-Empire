@@ -72,6 +72,30 @@ export function paintFineRoom(c: Ctx, l: Layout, d: number, has: (id: string) =>
   });
 }
 
+/** Where the three windows of the hall are, and the ground they are drawn from. */
+const hallWindows = (l: Layout): { y: number; xs: number[] } => {
+  const left = l.stall.x - 13, right = l.stall.x + l.stall.width + 12;
+  return { y: l.stall.base - 66, xs: [0, 1, 2].map((i) => left + 6 + i * ((right - left - 22) / 2)) };
+};
+
+/** Who is sitting upstairs, seen through the windows: up to three heads to each, one family to a window. */
+export function paintFineFamilies(c: Ctx, l: Layout, d: number, families: readonly (readonly { skin: string; top: string; woman: boolean }[])[]): void {
+  const { y, xs } = hallWindows(l);
+  edged(c, d, (p) => {
+    // the middle window first
+    families.slice(0, 3).forEach((family, i) => {
+      const x = xs[[1, 0, 2][i]];
+      family.slice(0, 3).forEach((who, k) => {
+        const cx = x + 5 + [0, -2.7, 2.7][k], cy = y + (k ? 8.6 : 7.4);
+        p.rect(cx - 1.7, cy + 1.3, 3.4, y + 13 - cy - 1.3, who.top);
+        if (who.woman) p.oval(cx, cy + 0.2, 1.8, 2, who.top);
+        p.oval(cx, cy, 1.25, 1.4, who.skin);
+        if (!who.woman) p.rect(cx - 1.1, cy - 1.5, 2.2, 0.8, '#241a26');
+      });
+    });
+  });
+}
+
 /** What goes on the front of the room and over the roof: a meter and lamps, the hall upstairs, the signboard. */
 export function paintFineUpper(c: Ctx, l: Layout, d: number, has: (id: string) => boolean): void {
   const { x: x0, width: w, base: b } = l.stall;
@@ -82,13 +106,11 @@ export function paintFineUpper(c: Ctx, l: Layout, d: number, has: (id: string) =
       p.rect(left - 1.5, b - 74.4, right - left + 3, 2.6, C.red);
       for (let x = left; x < right - 1; x += 4) p.rect(x, b - 75.6, 2, 1.4, C.dred);
       // three arched windows with their curtains drawn back
-      for (let i = 0; i < 3; i++) {
-        const x = left + 6 + i * ((right - left - 22) / 2);
+      for (const [i, x] of hallWindows(l).xs.entries()) {
         p.rect(x, b - 66, 10, 13, '#3a2c4a').oval(x + 5, b - 66, 5, 3.4, '#3a2c4a');
         const cloth = i === 1 ? C.teal : C.red;
         p.poly([[x, b - 68], [x + 3.6, b - 68], [x + 1.4, b - 60], [x + 2.6, b - 53], [x, b - 53]], cloth);
         p.poly([[x + 10, b - 68], [x + 6.4, b - 68], [x + 8.6, b - 60], [x + 7.4, b - 53], [x + 10, b - 53]], cloth);
-        p.oval(x + 5, b - 59.4, 1.4, 1.5, '#a96c42').rect(x + 3.4, b - 58, 3.2, 5, i % 2 ? C.pink : C.gold);
       }
       p.rect(left - 1, b - 53, right - left + 2, 1, C.dwood);
       for (let x = left; x < right; x += 3) p.rect(x, b - 53, 0.7, 4, C.dwood);

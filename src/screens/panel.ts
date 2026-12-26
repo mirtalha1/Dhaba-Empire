@@ -9,6 +9,8 @@ import { DISHES, KINDS } from '../content/dishes.ts';
 import { kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
 import { serves } from '../rules/sides.ts';
 import { goalSoFar, goalText } from '../rules/goals.ts';
+import { drawOf, lifeOf, pieceById } from '../rules/decor.ts';
+import { LIFE_FULL } from '../content/decor.ts';
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SEASON_DAYS } from '../content/calendar.ts';
@@ -151,6 +153,14 @@ function crewCard(g: Game): string {
   return `<div class="note story">${face(`crew.${id}`)}<h3>${CREW_NAMES[id]}</h3><p>${part.text}</p>${part.quote ? `<p class="quote">${part.quote}</p>` : ''}${buttons}</div>`;
 }
 
+/** How the hall upstairs did today. */
+function familyWords({ came, up, line = 0 }: { came: number; up: number; line?: number }): string {
+  const many = came === 1 ? '1 family stopped by' : `${came} families stopped by`;
+  if (up === came) return `${many}, and ${came === 1 ? 'went' : 'all of them went'} up to the hall.`;
+  const rest = came - up - line;
+  return `${many}, and ${up || 'none'} went up to the hall.${line ? ` ${line} saw the line and went on.` : ''}${rest > 0 ? ` ${rest} did not stay at that price or for that cup.` : ''}`;
+}
+
 /** Who works here: the days they have, how they are today, and a day off that is asked for. */
 function register(g: Game): string {
   const has = hiredCrew(g);
@@ -258,6 +268,12 @@ function savingRow(g: Game, to = 'shop'): string {
 }
 
 const ORDER = { buy: 0, later: 1, yours: 2 } as const;
+/** The score of the stall's looks, the life its decorations bring, and what that is worth. */
+function raunaq(g: Game): string {
+  const n = lifeOf(g), more = Math.round((drawOf(g) - 1) * 1000) / 10;
+  return `<div class="note"><h3>Raunaq · ${n < LIFE_FULL ? `${n} of ${LIFE_FULL}` : `${n}, full`}</h3><div class="bar"><i style="width:${Math.min(100, (n / LIFE_FULL) * 100)}%"></i></div><p class="soft">${n ? `The look of your stall brings ${more}% more people.` : 'The life your decorations bring. At its best, one in ten more people stop.'}</p></div>`;
+}
+
 /** One thing for sale: its picture, what it does, what it costs, and what can be done about it now. */
 function wareRow(g: Game, w: Ware, tried: boolean): string {
   const chosen = g.saving === w.id;
@@ -273,7 +289,7 @@ function wareRow(g: Game, w: Ware, tried: boolean): string {
   const note = w.state === 'later' ? w.lock : w.state === 'buy' && !can ? `${rupees(w.price! - g.cash)} more needed` : '';
   // nothing can be shown on a stall that has nowhere to put it
   const shows = morning && w.state !== 'yours' && !w.lock?.startsWith('Needs');
-  return `<div class="ware ${w.state}${tried ? ' tried' : ''}"><canvas data-ware="${w.id}" aria-hidden="true"></canvas><span class="what"><b>${w.name}</b><small>${w.does}</small>${note ? `<small class="lock">${note}</small>` : ''}</span><span class="act">${main}${shows ? `<button class="see" data-try="${tried ? '' : w.id}" aria-pressed="${tried}">${tried ? 'Take it off' : 'See it'}</button>` : ''}</span></div>`;
+  return `<div class="ware ${w.state}${tried ? ' tried' : ''}"><canvas data-ware="${w.id}" aria-hidden="true"></canvas><span class="what"><b>${w.name}</b><small>${w.does}</small>${w.group === 'decor' && pieceById(w.id) ? `<small>+${pieceById(w.id)!.life} raunaq</small>` : ''}${note ? `<small class="lock">${note}</small>` : ''}</span><span class="act">${main}${shows ? `<button class="see" data-try="${tried ? '' : w.id}" aria-pressed="${tried}">${tried ? 'Take it off' : 'See it'}</button>` : ''}</span></div>`;
 }
 
 /** Everything the stall can have, a group at a time. */
@@ -283,7 +299,7 @@ function shop(g: Game, group: Group, trying: string | null): string {
     const can = all.some((w) => w.group === x.id && w.state === 'buy' && w.price! <= g.cash);
     return `<button data-group="${x.id}" aria-pressed="${x.id === group}"${can ? ' class="can"' : ''}>${x.name}</button>`;
   }).join('');
-  const intro = group === 'decor' ? '<p class="soft">A good-looking stall stops more people, up to one in ten more. One of each kind is up at a time, and what you buy stays yours.</p>' : '';
+  const intro = group === 'decor' ? `${raunaq(g)}<p class="soft">One of each kind is up at a time, and what you buy stays yours.</p>` : '';
   // bought only in the morning; the rest of the day is for looking and choosing what to save for
   const when = g.phase === 'open' ? '<p class="soft">Buying waits until the stall is closed.</p>' : g.phase === 'done' ? '<p class="soft">Start the next day to buy.</p>' : '';
   return `<div class="groups" role="group" aria-label="Kinds of thing">${tabs}</div>
@@ -614,6 +630,7 @@ function goalTab(g: Game, leaf = 0): string {
     <div><h2>${n === 3 && !g.city ? 'The road to Lahore' : `Chapter ${n} · ${c.name}`}</h2><p class="soft">${text}</p></div>
     ${climb(g)}
     ${savingRow(g)}
+    ${raunaq(g)}
     ${town(g)}
     ${copyRow(g)}
     ${notebookRow(g)}
@@ -782,6 +799,7 @@ function result(v: View): string {
       ${r.potted ? row('Put by in the gullak', `− ${rupees(r.potted)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
+    ${r.fams ? `<p class="soft">${familyWords(r.fams)}</p>` : ''}
     ${r.trays?.cups ? `<p class="soft">${cups(r.trays.cups)} went to the bazaar, ${rupees(r.trays.worth)} written down.</p>` : ''}
     ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
     ${earnedCard(v)}

@@ -22,6 +22,7 @@ import { PEOPLE } from '../content/characters.ts';
 import { STORIES, type Crew } from '../content/crew.ts';
 import { paintFineCup, paintFineIce, paintFineMilkCan, paintFineSlate, paintFineTub } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
+import { paintFineFamilies } from './paint/fine/grow.ts';
 import { paintFineBricks, paintFineWork, townSpot } from './paint/fine/town.ts';
 import type { WorkId } from '../content/town.ts';
 import type { DecorKind } from '../content/decor.ts';
@@ -130,6 +131,7 @@ export class Street extends Phaser.Scene {
   /** The block of ice by the matka, while there is any. */
   private ice = false;
   private iceBlock: Phaser.GameObjects.Image | null = null;
+  private upstairs: Phaser.GameObjects.Image | null = null;
   /** The small things that have been bought for the stall. */
   private things: readonly string[] = [];
   /** The pieces chosen for its look. */
@@ -565,6 +567,8 @@ export class Street extends Phaser.Scene {
     this.iceBlock?.destroy();
     this.iceBlock = null;
     this.layIce();
+    this.upstairs?.destroy();
+    this.upstairs = null;
     this.seatClass();
     this.hireCook();
     this.hireHands();
@@ -982,6 +986,7 @@ export class Street extends Phaser.Scene {
     if (a.was === 'pouring' && c.stage !== 'pouring' && c.served && !c.takeaway) a.glass = true;
     const end = c.place ? endFor(spotOf(c.place)) : c.side < 0 ? 'left' : 'right';
     a.was = c.stage;
+    if (c.family) { this.stepFamily(c, a, dt, step); return; }
     if (c.stage === 'coming') {
       // walks from the edge to the front of the stall in exactly the time the rules allow
       const k = Math.min(1, c.t / MORNING.walkIn), stop = (a.stop ??= this.stopFor(c));
@@ -1094,6 +1099,58 @@ export class Street extends Phaser.Scene {
     });
   }
 
+  /** Where a family turns in for the stairs, at their own side of the room. */
+  private door(c: Customer): Spot {
+    const { x, width, base } = this.place.stall, out = c.member * 6, y = base + 4 + (c.member % 2) * 3;
+    return { x: c.side < 0 ? x - 10 - out : x + width + 9 + out, y };
+  }
+
+  /** A family walks to the side of the room and goes up, is seen at the windows, and comes down again. */
+  private stepFamily(c: Customer, a: Actor, dt: number, step: Pose): void {
+    const edge = c.side < 0 ? this.place.edge.left : this.place.edge.right, door = this.door(c);
+    let pose: Pose = 'stand', inside = false;
+    if (c.stage === 'coming') {
+      const k = Math.min(1, c.t / MORNING.walkIn), stop = (a.stop ??= door);
+      a.dir = c.side < 0 ? 1 : -1;
+      a.x = edge.x + (stop.x - edge.x) * k;
+      a.y = edge.y + (stop.y - edge.y) * k;
+      if (k < 1) pose = step;
+    } else if (c.stage === 'thinking') {
+      a.stop = door;
+      if (!this.go(a, door, null, dt)) pose = step;
+    } else if (c.stage === 'leaving') {
+      const need = Math.abs(edge.x - a.x) / Math.max(0.5, MORNING.walkOut - c.t);
+      if (!this.go(a, edge, null, dt, Math.max(WALK_SPEED, need))) pose = step;
+    } else {
+      inside = this.go(a, door, null, dt, WALK_SPEED * 1.3);
+      if (!inside) pose = step;
+    }
+    this.show(a, pose);
+    a.sprite.setVisible(!inside).setDepth(Math.round(a.y));
+    a.shadow.setVisible(!inside).setDepth(Math.round(a.y) - 0.5);
+  }
+
+  /** The families at the windows of the hall, drawn again only when who is there changes. */
+  private seatUpstairs(): void {
+    const up = new Map<number, Customer[]>();
+    for (const c of this.morning?.customers ?? []) {
+      if (!c.family || (c.stage !== 'waiting' && c.stage !== 'drinking') || this.actors.get(c.id)?.sprite.visible !== false) continue;
+      (up.get(c.party) ?? up.set(c.party, []).get(c.party)!).push(c);
+    }
+    const d = this.fine, l = this.place, families = this.things.includes('hall') ? [...up.values()] : [];
+    const who = families.map((f) => f.map((c) => `${c.look}${c.woman ? 'w' : 'm'}`).join('.')).join('_');
+    if (!who) { this.upstairs?.setVisible(false); return; }
+    const x = l.stall.x - 14, y = l.stall.base - 70, w = l.stall.width + 28, h = 20;
+    const key = this.texture(`upstairs-${who}-${l.w}x${l.h}-${l.stall.x}-${d}`, () => {
+      const canvas = sheet(w * d, h * d), ctx = canvas.getContext('2d')!;
+      ctx.translate(-Math.round(x * d), -Math.round(y * d));
+      paintFineFamilies(ctx, l, d, families.map((f) => f.map((c) => { const look = lookFor(c.look, c.woman); return { skin: look.skin, top: look.top, woman: c.woman }; })));
+      return canvas;
+    });
+    this.upstairs ??= this.add.image(0, 0, key).setOrigin(0);
+    this.upstairs.setTexture(key).setPosition(x, y).setScale(1 / d).setDepth(l.stall.base + 5.65).setVisible(true);
+  }
+
   override update(_time: number, delta: number): void {
     const dt = Math.min(0.1, delta / 1000) * this.pace;
     this.clock += dt;
@@ -1111,13 +1168,13 @@ export class Street extends Phaser.Scene {
     for (const c of people) {
       let a = this.actors.get(c.id);
       if (!a) {
-        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? l.ends[endFor(spotOf(c.place!))] : spotFor(l, c.place!);
+        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.family ? this.door(c) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? l.ends[endFor(spotOf(c.place!))] : spotFor(l, c.place!);
         const wet = this.weather === 'rain';
         const eid = !c.who && (this.festival === 'eid' || this.festival === 'azha');
         const name = c.who ?? `c${c.look}${c.woman ? 'w' : 'm'}${eid ? '+eid' : ''}`, plain = c.who ? PEOPLE[c.who].look : lookFor(c.look, c.woman);
         const dry = eid ? { ...plain, top: EID_TOPS[c.look % EID_TOPS.length] } : plain;
         a = this.actor(wet ? `${name}+rain` : name, wet ? inRain(c.who ? { ...dry, ...PEOPLE[c.who].rain } : dry, c.look) : dry, at);
-        a.glass = c.stage === 'drinking';
+        a.glass = c.stage === 'drinking' && !c.family;
         if (c.stage === 'thinking') a.stop = at;
         a.was = c.stage;
         if (c.stage === 'drinking') a.cot = this.cotFor(c);
@@ -1130,6 +1187,7 @@ export class Street extends Phaser.Scene {
       this.remove(a);
       this.actors.delete(id);
     }
+    this.seatUpstairs();
     this.tend(dt);
     // steam off the kettle
     this.steam.clear();

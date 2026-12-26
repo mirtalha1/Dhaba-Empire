@@ -5,7 +5,7 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { ICE, MOOD, MORNING, BREWS, SNACK } from '../content/economy.ts';
+import { ICE, MOOD, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
@@ -57,6 +57,8 @@ export interface Customer {
   cold?: boolean;
   /** Has already left something when you had a word. */
   tipped?: boolean;
+  /** One of a family that sits upstairs. They take no place at the stall. */
+  family?: boolean;
   /** Set on the people with names. */
   who?: Who;
   friend?: boolean;
@@ -97,6 +99,8 @@ export interface Tally {
   /** What buyers complained of: [too little, too much] for milk, patti and sugar. */
   grumbles: number[][];
   happiness: number;
+  /** Families who came to the hall, and those who were served up in it. */
+  fams?: { came: number; up: number; line?: number };
   /** How the cups of the people with names went. */
   guests?: GuestCup[];
   /** Buyers who added a rusk. */
@@ -158,6 +162,8 @@ export interface Morning {
   /** Lines already said, oldest first. Carried from one morning to the next. */
   heard: string[];
   pouringId: number | null;
+  /** Families who saw the line and went on, by their number. */
+  turned?: number[];
   /** The state of the dice, a plain number so that a morning can be saved half way. */
   dice: number;
   /** The people with names who are coming this morning. */
@@ -209,6 +215,7 @@ export interface Arrival {
   who?: Who;
   /** Stopped for the cold water. */
   cold?: boolean;
+  family?: boolean;
 }
 
 export type Happening =
@@ -264,6 +271,34 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
   return { due: out, thirsty: thirsty.sort((a, b) => a.at - b.at) };
 }
 
+/**
+ * With a hall upstairs some of those coming are one family. The same number of people come either way: a group on the
+ * road is made up to three or more from those just behind it, thrown from who they are so the running die is left alone.
+ */
+function families(due: readonly Arrival[], seed: number, span: number, weather: Weather): Arrival[] {
+  const groups = new Map<number, Arrival[]>();
+  for (const a of due) (groups.get(a.party) ?? groups.set(a.party, []).get(a.party)!).push(a);
+  const line = [...groups.values()].flat(), out: Arrival[] = [];
+  for (let i = 0; i < line.length;) {
+    const head = line[i];
+    const [chance, next] = roll((seed + head.party * 7919 + 31) | 0);
+    const often = FAMILY.share[weather] * FAMILY.hours[Math.min(FAMILY.hours.length - 1, Math.floor((head.at / span) * FAMILY.hours.length))];
+    // whoever is first on the road comes as they were, so the shutters never go up on an empty hall
+    const want = i > 0 && chance < often ? Math.min(line.length - i, 3 + Math.floor(roll(next)[0] * 4)) : 0;
+    if (want < 3) {
+      out.push(head);
+      i++;
+      continue;
+    }
+    for (let k = 0; k < want; k++) out.push({ ...line[i + k], party: head.party, member: k, at: head.at + k * 0.3, side: head.side, mind: head.mind, takeaway: false, family: true, woman: k === 0 ? false : k === 1 ? true : line[i + k].woman });
+    // any left of a group that was split go on together under a number of their own
+    const rest = line[i + want];
+    for (let k = i + want; rest && k < line.length && line[k].party === rest.party; k++) line[k] = { ...line[k], party: 2000 + rest.party };
+    i += want;
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 export interface Stall {
   /** Trays to be made for the shops of the bazaar. */
   trays?: readonly Tray[];
@@ -295,7 +330,8 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const { due, thirsty } = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined, stall.seconds ? { seconds: stall.seconds, crowd: stall.crowd ?? 1, until: stall.until ?? 12 } : undefined);
+  const road = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined, stall.seconds ? { seconds: stall.seconds, crowd: stall.crowd ?? 1, until: stall.until ?? 12 } : undefined);
+  const thirsty = road.thirsty, due = stall.perks.families ? families(road.due, seed, stall.seconds ?? MORNING.seconds, stall.weather) : road.due;
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at * ((stall.seconds ?? MORNING.seconds) / MORNING.seconds), party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -474,7 +510,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // by more, and one made badly is grumbled about
   const eats = (id: DishId, odds: number, good: Extra): boolean => {
     const what = 10 + SIDE_IDS.indexOf(id) * 2;
-    if (!(theirDie(m, c, what) < odds && take(m, good))) return false;
+    if (!(theirDie(m, c, what) < odds * (c.family ? FAMILY.hungry : 1) && take(m, good))) return false;
     const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
     if (grumble && theirDie(m, c, what + 1) < DISH_PULL.grumble) aside = [grumble];
     return true;
@@ -570,6 +606,10 @@ function stepOne(m: Morning, out: Happening[]): void {
     const side = m.customers.find((o) => o.party === a.party)?.side ?? (a.woman || m.due.some((d) => d.party === a.party && d.woman) ? 1 : a.side);
     const c: Customer = { id: m.nextId++, party: a.party, member: a.member, woman: a.woman, takeaway: a.takeaway, mind: a.mind, side, look: Math.floor(throwDie(m) * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null };
     if (a.cold) c.cold = true;
+    if (a.family) {
+      c.family = true;
+      if (a.member === 0) (m.tally.fams ??= { came: 0, up: 0 }).came++;
+    }
     if (a.who) { c.who = a.who; c.friend = !!guestOf(m, c)?.friend; }
     m.customers.push(c);
   }
@@ -600,6 +640,21 @@ function stepOne(m: Morning, out: Happening[]): void {
         leave(c);
         continue;
       }
+      // a family waits upstairs for its tray, and will not climb up to a long line: then they all go on
+      if (c.family) {
+        const theirs = m.customers.some((o) => o !== c && o.party === c.party && o.stage === 'waiting');
+        if (m.turned?.includes(c.party) || (!theirs && m.customers.filter((o) => o.stage === 'waiting' && !o.family).length >= FAMILY.line)) {
+          if (!m.turned?.includes(c.party) && throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
+          if (!m.turned?.includes(c.party)) {
+            (m.turned ??= []).push(c.party);
+            const f = (m.tally.fams ??= { came: 1, up: 0 });
+            f.line = (f.line ?? 0) + 1;
+          }
+          m.tally.gaveUp++;
+          leave(c);
+        } else move(c, 'waiting');
+        continue;
+      }
       const spot = freePlace(m, c, 'wait');
       // and wait for room rather than walk on
       if (!spot && c.who) continue;
@@ -616,7 +671,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       if (c.who && c.friend) say(m, c, PEOPLE[c.who].hello, out);
     } else if (c.stage === 'waiting') {
       c.queued += STEP;
-      if (c.queued > m.perks.patience && !c.who) {
+      if (c.queued > m.perks.patience * (c.family ? FAMILY.waits : 1) && !c.who) {
         m.tally.gaveUp++;
         if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
         leave(c);
@@ -633,7 +688,7 @@ function stepOne(m: Morning, out: Happening[]): void {
         const cup = m.tally.guests?.find((g) => g.who === c.who);
         if (cup && c.says) cup.line = c.says.text;
       }
-      if (c.t >= MORNING.drink) leave(c);
+      if (c.t >= MORNING.drink * (c.family ? FAMILY.sits : 1)) leave(c);
     }
     else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');
   }
@@ -644,6 +699,22 @@ function stepOne(m: Morning, out: Happening[]): void {
   if (m.pouringId === null && !m.soldOut && !m.brewing) {
     const waiting = m.customers.filter((c) => c.stage === 'waiting').sort((a, b) => b.queued - a.queued);
     for (const next of waiting) {
+      if (next.family) {
+        // the tray goes up once, when all of them are in, and holds the kettle for as long as that many cups take
+        if ([...m.due, ...m.customers.filter((o) => o.stage === 'coming' || o.stage === 'thinking')].some((o) => o.party === next.party)) continue;
+        const all = waiting.filter((o) => o.party === next.party).sort((a, b) => a.member - b.member);
+        let up = 0;
+        for (const o of all) {
+          if (cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet) < 1) { shut(m, out); break; }
+          serve(m, o, out);
+          o.verdict = null;
+          move(o, 'drinking');
+          up++;
+        }
+        if (up) (m.tally.fams ??= { came: 1, up: 0 }).up++;
+        m.brewing = up * pourOf(m);
+        break;
+      }
       const room = next.takeaway ? (proper(m, next, ENDS[endFor(spotOf(next.place!))]) ? next.place : null) : freePlace(m, next, 'stand');
       if (!room) continue;
       if (cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet) < 1) { shut(m, out); break; }

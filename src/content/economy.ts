@@ -96,7 +96,7 @@ export const THINGS = [
   { id: 'kabab', ch: 2, after: 8, rupees: 5000, name: 'A flat pan for chapli kabab', does: 'Peshawar style, big as a plate, and the priciest thing on the road. Meat does not keep without a fridge.', serves: 'kabab', needs: 'nasreen' },
   { id: 'kulfi', ch: 2, after: 11, rupees: 4500, name: 'A matka of kulfi', does: 'Milk cooked down and frozen on a stick, for hot days. It melts overnight without a fridge.', serves: 'kulfi' },
   // and the third
-  { id: 'hall', ch: 3, after: 0, rupees: 40000, name: 'A family hall upstairs', does: 'Curtains, a view of the road, and whole families stopping for the evening.', more: 1.1, tip: 0.03, patience: 6, needs: 'pakka' },
+  { id: 'hall', ch: 3, after: 0, rupees: 40000, name: 'A family hall upstairs', does: 'Families of three to six go up to sit, mostly later in the day, and order more food. A second stove pours quicker.', more: 1.1, tip: 0.03, patience: 6, families: true, needs: 'pakka' },
   { id: 'zafran', ch: 3, after: 2, rupees: 12000, name: 'A tin of zafran', does: 'Saffron for the pot. Costly, and welcome on any day.' },
   { id: 'nasreen3', ch: 3, after: 4, rupees: 15000, name: 'A kitchen of her own for Nasreen Apa', does: 'The bazaar comes for her cooking, for Rs 200 more a day.', more: 1.05, wage: 200, needs: 'nasreen2' },
   { id: 'bashir3', ch: 3, after: 7, rupees: 14000, name: 'The big samovar kettle for Bashir Chacha', does: 'The fastest hands on the GT Road, for Rs 200 more a day.', pour: 0.75, more: 1.04, wage: 200, needs: 'bashir2' },
@@ -250,6 +250,22 @@ export const MORNING = {
   party: [0.76, 0.19, 0.05],
   /** How often a cup is taken away in a flask instead of drunk at the stall. */
   takeaway: 0.22,
+} as const;
+
+/**
+ * The hall upstairs. Some of those coming are one family of three to six: `share` is how often a group on the road turns
+ * into one in each weather, and `hours` leans that towards the end of the day. They eat more, a second stove pours them
+ * and everyone else quicker, and with this many already waiting they all go on.
+ */
+export const FAMILY = {
+  share: { clear: 0.09, rain: 0.06, fog: 0.045, heat: 0.07, dust: 0.025 },
+  hours: [0.4, 1, 1.6],
+  hungry: 1.6,
+  stove: 1.25,
+  line: 4,
+  /** How much longer than others they wait, and how much longer they sit. */
+  waits: 2,
+  sits: 2,
 } as const;
 
 /** How many of the usual passers-by come in each weather. Cold brings people to the kettle, rain keeps them moving. */
