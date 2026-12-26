@@ -173,6 +173,9 @@ export function paintKeepsake(c: Ctx, l: Layout, d: number, id: string): void {
       p.line([[x - 5.4, y + 2], [x + 5.4, y + 2]], 0.3, '#7a4a28');
       p.oval(x, y + 2, 1.6, 1.6, '#fff8ec').oval(x, y + 2, 0.8, 0.8, '#c4142d');
       p.poly([[x - 2.2, y + 10.4], [x, y + 7.6], [x + 2.2, y + 10.4]], '#ff4f8b');
+    } else if (id === 'sehra') {
+      p.rect(x - 5, y + 2, 10, 2.4, '#c4142d').rect(x - 5, y + 2, 10, 0.8, C.gold).oval(x, y + 1, 2, 1.4, C.gold);
+      for (let i = 0; i < 6; i++) { const a = x - 4.6 + i * 1.84; for (let j = 0; j < 5 - (i % 2); j++) p.oval(a, y + 5.4 + j * 1.8, 0.8, 0.8, j % 3 === 2 ? '#c4142d' : j % 2 ? C.gold : '#fff8ec'); }
     } else if (id === 'ketli') {
       p.rect(x - 5, y + 9, 10, 1.2, C.dwood);
       p.poly([[x - 4, y + 9], [x - 4.6, y + 5], [x - 2.6, y + 2], [x + 2.6, y + 2], [x + 4.6, y + 5], [x + 4, y + 9]], '#d9962a');

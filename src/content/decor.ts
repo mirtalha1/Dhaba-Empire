@@ -57,6 +57,7 @@ export const PIECES: readonly Piece[] = [
   { id: 'guddi', kind: 'keep', name: 'The kite you won', life: 2, earn: 'Cut a kite at Basant' },
   { id: 'ketli', kind: 'keep', name: 'Dada’s kettle', life: 3, earn: 'Answer every page of Dada’s copy' },
   { id: 'haar', kind: 'keep', name: 'Bakray ka haar', life: 2, earn: 'Share or keep a bakra at Bari Eid' },
+  { id: 'sehra', kind: 'keep', name: 'The groom’s sehra', life: 3, earn: 'Serve all three days of one wedding' },
 ];
 
 /** A place with this much life in it draws as many as looks ever will. */

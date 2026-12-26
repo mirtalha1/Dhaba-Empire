@@ -3,6 +3,9 @@
 import { coldKept, roomOf, runningOf, wireOf, type Wired } from './power.ts';
 import { FREEZER_ICE, SOURS } from '../content/economy.ts';
 import { sideOdds, SIDES, takenFor } from './sides.ts';
+import { brought, workNight, type Town } from './town.ts';
+import { bookShadi, cardTomorrow, degTray, type Deg, type Shadi } from './shadi.ts';
+import { TOWN_LINES, type WorkId } from '../content/town.ts';
 import { babaDish, babaOpens, babaShare, babaStage, type BabaState } from './baba.ts';
 import { BABA } from '../content/baba.ts';
 import { FAME, note, type Notebook } from './notebook.ts';
@@ -24,7 +27,7 @@ import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
 import { CHAPTERS } from '../content/chapters.ts';
 import { PARTS_OF_LAHORE, SENT, TAKE, TOWNS, type CityId, type Spot } from '../content/cities.ts';
-import { dayShape, hourAt, spanOf } from './day.ts';
+import { dayShape, hoursOf, hourAt, spanOf } from './day.ts';
 import { goalFor, goalMet, goalText, watchGoal, type DayGoal } from './goals.ts';
 import { apply, offer, outcome, planVisits, waiting, type Debt, type Festive, type Offer, type VisitId } from './visits.ts';
 import { advance, closeEarly, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
@@ -85,6 +88,7 @@ export interface Report {
   best?: boolean;
   /** What went to the bazaar today, what that is worth, and what they paid. */
   trays?: { cups: number; worth: number; paid: number };
+  wedding?: { cups: number; of: number; paid: number };
   /** Taken for pakoray, and what the cook was paid. */
   pakora?: number;
   wage?: number;
@@ -177,6 +181,11 @@ export interface Game {
   pot?: Pot;
   /** Rafiq Darzi's kameti. */
   kam?: Kameti;
+  works?: Town;
+  /** The wedding in hand, today's deg, and the weddings served through. */
+  shadi?: Shadi;
+  deg?: Deg;
+  weds?: number;
   /** The daybook under the counter. */
   diary?: Daybook;
   /** The account of each shop of the bazaar. */
@@ -245,7 +254,7 @@ export const comingTomorrow = (g: Game) => comingNext(g.things, g.day - before(g
 export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
   const out = packPrices(day, g.seed);
   const off = (1 - perksOf(g.things).cheaper - copyCheaper(g)) * townOf(g).goods;
-  out.milk = Math.round(out.milk * milkFactor(g.people) * off * (1 - kinToday(g).milk));
+  out.milk = Math.round(out.milk * milkFactor(g.people) * off * (1 - kinToday(g).milk) * brought(g, 'clear', 0).milk);
   out.patti = Math.round(out.patti * pattiFactor(g.people) * off);
   const dry = 1 - (weekday(day).cheap ?? 0);
   out.patti = Math.round(out.patti * dry);
@@ -278,12 +287,17 @@ export function buyMore(g: Game, id: Extra, packs: 1 | -1): boolean {
   return true;
 }
 
+/** Cups that will go out this morning, in the bazaar's trays and a wedding's deg. */
+const awayCups = (g: Game): number => trayCups(g) + (degTray(g)?.n ?? 0);
+
 /** How many of each the day may ask for. */
 function wanted(g: Game): Larder {
   const cups = likelyCups(g), sky = weatherOf(g), pot = g.settings.masala ?? [];
   const perks = perksOf(g.things), odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null);
-  const sides = Object.fromEntries(perks.sides.map((id) => [SIDES[id].good, cups * odds[id]!]));
-  return { ...sides, packet: perks.snacks ? cups * SNACK.odds[sky] : 0, ...Object.fromEntries(pot.map((id) => [id, cups])) };
+  // what is sent out in a tray or a deg takes its spices, but buys nothing on the side
+  const here = cups - awayCups(g);
+  const sides = Object.fromEntries(perks.sides.map((id) => [SIDES[id].good, here * odds[id]!]));
+  return { ...sides, packet: perks.snacks ? here * SNACK.odds[sky] : 0, ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
 
 /** The packs that would see the jars through today, as far as this much money goes. */
@@ -299,11 +313,17 @@ export function moreToBuy(g: Game, money: number): { packs: Larder; cost: number
   return { packs, cost };
 }
 
+/** How much of the day's trading is after six in the evening. */
+function darkShare(g: Game, day: number = g.day): number {
+  const shape = dayShape(day, chapterOf(g), g.things.includes('meter'), eveningOf(g, day)), [from, until] = hoursOf(shape, eveningOf(g, day));
+  return Math.max(0, until - Math.max(18, from)) / (until - from);
+}
+
 /** How busy the road is on a morning, against a clear and ordinary one, with the stall as it stands. */
 function crowd(g: Game, day: number): number {
   const sky = weatherFor(day, g.seed), perks = perksOf(g.things), event = eventOf(g, day);
   const day0 = dayShape(day, chapterOf(g), g.things.includes('meter'), eveningOf(g, day));
-  return day0.crowd * weekday(day).people * babaDraws(g) * buzzOf(g, day) * (event ? eventPeople(event, g.things) : 1) * peopleIn(sky, perks) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
+  return day0.crowd * weekday(day).people * babaDraws(g) * buzzOf(g, day) * (event ? eventPeople(event, g.things) : 1) * peopleIn(sky, perks) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd * brought(g, sky, darkShare(g, day)).people;
 }
 
 /** Whether ice is any use this morning: hot, a matka to put it in, and no lassi to sell. */
@@ -356,7 +376,7 @@ export function likelyCups(g: Game): number {
   const before = g.report?.keen ?? keenness({ recipe: [3, 3, 3], price: PRICE.start }, g.stars);
   const change = Math.min(1.5, Math.max(0.5, keenness(g.settings, g.stars) / before));
   // and what the bazaar has ordered goes out of the same shelf
-  return Math.max(10, Math.round((footfall(g) * change) / 5) * 5) + trayCups(g);
+  return Math.max(10, Math.round((footfall(g) * change) / 5) * 5) + awayCups(g);
 }
 
 /** What will not stretch to the people still expected: each thing and how many it will do for. */
@@ -372,7 +392,7 @@ export function shortages(g: Game): { need: number; goods: { good: Good; for: nu
     waiting = unserved;
   }
   const unsent = (m?.trays ?? []).reduce((a, t) => a + t.n, 0);
-  const need = m ? Math.ceil((likelyCups(g) - trayCups(g)) * share) + Math.round(waiting * 0.8) + unsent : likelyCups(g);
+  const need = m ? Math.ceil((likelyCups(g) - awayCups(g)) * share) + Math.round(waiting * 0.8) + unsent : likelyCups(g);
   if (need <= 0) return null;
   const shelf = shelfNow(g), recipe = g.settings.recipe, jar = larderNow(g), want = wanted(g);
   const goods = cupGoods(g.settings.sweet).map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need);
@@ -510,8 +530,9 @@ const buzzOf = (g: Game, day: number): number => (g.buzz === day ? BUZZ : 1);
 function todaysPerks(g: Game) {
   const wire = wireOf(g.things, g.wire), on = runningOf(g.things, g.wire);
   const perks = perksOf(inUse(on, weatherOf(g))), event = eventOf(g), feast = feastPerks(g);
-  const more = perks.more * (1 + kinToday(g).foot) * weekday(g.day).people * babaDraws(g) * buzzOf(g, g.day) * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
-  return withCrew({ ...perks, more, wire: wire.fee, tip: perks.tip * weekday(g.day).tips + feast.tips + kinToday(g).tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow }, g);
+  const town = brought(g, weatherOf(g), darkShare(g));
+  const more = perks.more * town.people * (1 + kinToday(g).foot) * weekday(g.day).people * babaDraws(g) * buzzOf(g, g.day) * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
+  return withCrew({ ...perks, more, wire: wire.fee, tip: perks.tip * weekday(g.day).tips * town.tips + feast.tips + kinToday(g).tips, ...(town.stars && { name: town.stars }), pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow }, g);
 }
 
 /** What a thing costs this player. */
@@ -590,11 +611,19 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   return true;
 }
 
+/** The bazaar's trays, and a wedding's deg with them if one is to go. */
+function traysToday(g: Game) {
+  const deg = degTray(g);
+  return deg ? [...traysFor(g), deg].sort((a, b) => a.at - b.at) : traysFor(g);
+}
+
 /** The morning as it stands at the door: its crowd drawn from the seed, the stall as it is. */
 export function morningFor(g: Game, seed: number): Morning {
   const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
-  const m = openMorning(seed, { ...shape, stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: iceBlocks(g) }), larder: larderOf(g.things, g.larder), trays: traysFor(g) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  const m = openMorning(seed, { ...shape, stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: iceBlocks(g) }), larder: larderOf(g.things, g.larder), trays: traysToday(g) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
   if (babaStage(g) === 'here') m.baba = { odds: babaDish(g.day).odds[weatherOf(g)], share: babaShare(g) };
+  const stood = g.city ? [] : Object.keys(g.works?.done ?? {}) as WorkId[];
+  if (stood.length) m.townTalk = stood.flatMap((id) => TOWN_LINES[id]);
   return m;
 }
 
@@ -671,13 +700,22 @@ function close(g: Game): void {
   // the shopkeeper is paid first, out of what came in; the box never goes below nothing
   const due = g.owed + lent;
   const wire = m.perks.wire ?? 0;
+  // some of what happens at closing is said of the stall, and counts on top of what the counter made of its name
+  const was = g.stars;
   // the register is written up for the night, and an advance comes back a little
   const crew = bookCrew(g);
   choices.push(...crew.notes);
+  // a night's work on whatever the town is building
+  choices.push(...workNight(g));
   // what went to the bazaar is written down, and on payday it is paid
   const trays = bookTrays(g, m.sent ?? []), asks = newShop(g);
   choices.push(...trays.notes, ...(asks ? [asks] : []));
-  const box = g.cash + t.took + t.tips + rusks + snacks + pakora + lassi + pink + naan + plates + baba + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other + crew.advance + trays.paid - gas - spice - wage - power - wire;
+  // a wedding pays at once
+  const wed = bookShadi(g, m.sent ?? []), card = cardTomorrow(g);
+  choices.push(...(wed?.notes ?? []), ...(card ? [card] : []));
+  // what these did for the name, on top of what the counter made of it
+  const spoken = g.stars - was + (wed?.stars ?? 0);
+  const box = g.cash + t.took + t.tips + rusks + snacks + pakora + lassi + pink + naan + plates + baba + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other + crew.advance + trays.paid + (wed?.paid ?? 0) - gas - spice - wage - power - wire;
   const paid = Math.min(due, Math.max(0, box));
   const ice = (g.ice ?? 0) * ICE.rupees + (m.iceSent ?? 0);
   const before = g.cash + bought - lent + ice;
@@ -700,22 +738,23 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
   const famous = note((g.book ??= { pages: {}, famous: [] }), m);
   if (famous) (g.report.choices ??= []).push(`People are asking for your ${famous} by name. It is in your notebook.`);
-  g.stars = famous ? Math.min(5, m.stars + FAME) : m.stars;
+  g.stars = Math.min(5, Math.max(0, m.stars + (famous ? FAME : 0) + spoken));
   g.report.stars = g.stars;
-  g.served = (g.served ?? 0) + t.sold + trays.cups;
+  const away = trays.cups + (wed?.cups ?? 0);
+  g.served = (g.served ?? 0) + t.sold + away;
   // the last few days' earnings, to say how long saving for something will take
   g.takings = [...(g.takings ?? []), g.cash - before].slice(-3);
   g.heard = m.heard;
   settle(g.people, guests, g.day);
   const potted = putBy(g, g.cash - before);
   if (potted) Object.assign(g.report, { potted, after: g.cash });
-  if (writeDay((g.diary ??= { days: [] }), { d: g.day, cups: t.sold + trays.cups, made: g.cash + potted - before, sky: m.weather, notes: [...(g.report.choices ?? [])] })) g.report.best = true;
+  if (writeDay((g.diary ??= { days: [] }), { d: g.day, cups: t.sold + away, made: g.cash + potted - before, sky: m.weather, notes: [...(g.report.choices ?? [])] })) g.report.best = true;
   // the kameti comes last, so that its money is neither the day's takings nor anything to save from
   const kam = evening(g, g.cash);
   if (kam.paid || kam.got || kam.notes.length) {

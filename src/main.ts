@@ -47,6 +47,11 @@ import { setTray } from './rules/bazaar.ts';
 import { weekday } from './rules/week.ts';
 import { join, myTurn, swap } from './rules/kameti.ts';
 import { breakPot, setShare, takeOut } from './rules/gullak.ts';
+import { build, grown, openWork } from './rules/town.ts';
+import { canCarry, degToday, setDeg } from './rules/shadi.ts';
+import { feastWith } from './rules/feastfood.ts';
+import type { FeastFoodId } from './content/feastfood.ts';
+import type { PlateId, WorkId } from './content/town.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
@@ -115,12 +120,15 @@ function soundBox(): void {
   box.id = 'soundbox';
   const radio = g.things.includes('radio'), w = sound.wishes;
   const chip = (what: string, label: string, on: boolean, says = '') => `<button data-sound="${what}" class="${on ? 'on' : ''}" aria-pressed="${on}">${label}${says ? `<small>${says}</small>` : ''}</button>`;
-  const over = g.day < 2 ? '' : erasing
+  const trial = mine
+    ? '<h3>Practice dhaba</h3><p class="soft">You are in the copy. A day lasts one minute, and nothing here is kept.</p><button data-sound="practice">Back to my own dhaba</button>'
+    : g.day < 2 ? '' : '<h3>Practice dhaba</h3><button data-sound="practice">Try things in a copy<small>A day lasts one minute. Your own dhaba waits as it is.</small></button>';
+  const over = g.day < 2 || mine ? '' : erasing
     ? '<h3>Start over?</h3><p class="soft">Your stall is erased. There is no way back.</p><button data-do="keep">Keep my stall</button><button class="danger" data-do="erase-yes">Erase it and start again</button>'
     : '<button class="link" data-do="erase">Start over</button>';
   box.innerHTML = `<div class="card"><h3>Sound</h3>${chip('music', w.music ? 'Music is on' : 'Music is off', w.music)}${chip('effects', w.effects ? 'Stall noises are on' : 'Stall noises are off', w.effects)}
     ${radio ? `<h3>The radio</h3>${chip('tune:', 'Follow the day', !w.tune)}${TUNE_NAMES.map((t) => chip(`tune:${t.id}`, t.name, w.tune === t.id, t.says)).join('')}` : '<p class="soft">With a radio on the stall you can pick the tune yourself.</p>'}
-    <button class="quiet" data-sound="close">Back to the stall</button>${over}</div>`;
+    ${trial}<button class="quiet" data-sound="close">Back to the stall</button>${over}</div>`;
   box.addEventListener('click', (e) => {
     const what = (e.target as Element).closest<HTMLElement>('[data-sound]')?.dataset.sound;
     const deed = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
@@ -130,6 +138,7 @@ function soundBox(): void {
       return deed === 'erase-yes' && !erasing ? box.remove() : soundBox();
     }
     if (what === 'close' || e.target === box) { erasing = false; return box.remove(); }
+    if (what === 'practice') { box.remove(); erasing = false; return practise(!mine); }
     if (!what) return;
     sound.wake();
     if (what === 'music') sound.set({ music: !sound.wishes.music });
@@ -205,10 +214,10 @@ function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
   if ($('money').textContent !== text) $('money').textContent = text;
   // the sky and the day, on a chip over the picture
-  const sky = weatherOf(g), chip = `${g.day} ${sky}`;
+  const sky = weatherOf(g), chip = `${g.day} ${sky}${mine ? ' practice' : ''}`;
   if ($('today').dataset.v !== chip) {
     $('today').dataset.v = chip;
-    $('today').innerHTML = `<img src="${skyIcon(sky)}" alt=""><b>Day ${g.day}</b><span>${weekday(g.day).name} · ${TODAY[sky][0]}</span>`;
+    $('today').innerHTML = `<img src="${skyIcon(sky)}" alt=""><b>Day ${g.day}</b><span>${weekday(g.day).name} · ${TODAY[sky][0]}</span>${mine ? '<em>Practice</em>' : ''}`;
   }
   const stars = g.stars.toFixed(2);
   if ($('stars').dataset.v !== stars) {
@@ -230,12 +239,19 @@ function homeMorning(): Morning {
 /** Whether there is ice beside the matka just now. */
 const iced = (): boolean => (g.phase === 'open' ? !!g.morning?.ice : g.phase === 'before' && !!g.ice && iceDay(g));
 
+/** What the town's works have put by the road, as the picture is told of them. The trees are drawn as they grow. */
+const standing = (): string[] => [
+  ...Object.keys(g.works?.done ?? {}).map((id) => (id === 'shajar' ? `work:shajar:${Math.round(grown(g) * 5) * 2}` : `work:${id}`)),
+  ...(g.works?.on ? [`bricks:${g.works.on}`] : []),
+  ...(g.works?.ready ? [`bricks:${g.works.ready}`] : []),
+];
+
 /** The street as the old stall has it. */
 function showHome(): void {
   const home = g.home!, fest = festivalOn(g.day)?.festival.id ?? null;
   street.morning = visiting;
   street.plain = true;
-  street.setDay(weatherOf(g), seasonOf(g.day).crop, fest, false, 'lalamusa', fest === 'ramzan', null, home.pet ? ['goat'] : []);
+  street.setDay(weatherOf(g), seasonOf(g.day).crop, fest, false, 'lalamusa', fest === 'ramzan', null, [...(home.pet ? ['goat'] : []), ...standing()]);
   street.setThings(home.things, looks(home));
   if (headroom() !== tallest || carted() !== madeWay) fit();
   street.setSlate(home.things.includes('slate') ? g.settings.price : null);
@@ -260,6 +276,7 @@ function show(): void {
     feasts.done.table ? 'table' : '',
     on?.festival.id === 'eid' ? 'balloons' : '',
     feasts.done.flag ? `flag-${feasts.done.flag}` : '',
+    ...(g.city ? [] : standing()),
   ].filter(Boolean);
   street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props);
   // the colours are seen as they are while the stall is being chosen for, and a thing tried on stands there for now
@@ -363,21 +380,49 @@ function adopt(other: Game): void {
   clearOver();
   render();
 }
+// ---- the practice dhaba: a copy where a day lasts a minute. Your own waits as it was, and nothing in the copy is kept
+let mine: Game | null = null;
+const PRACTICE_DAY = 60;
+/** How much faster than the clock the morning runs. */
+const pace = (): number => (hurry ? DAY.hurry : 1) * (mine && g.morning ? Math.max(1, spanOf(g.morning) / PRACTICE_DAY) : 1);
+function practise(on: boolean): void {
+  if (on === !!mine) return;
+  let next: Game;
+  if (on) {
+    save();
+    mine = g;
+    next = structuredClone(g);
+  } else {
+    next = mine!;
+    mine = null;
+    // time spent in the copy is not time the stall was left
+    next.seen = Date.now();
+  }
+  adopt(next);
+  owed = 0;
+  hurry = false;
+  called = ',,';
+  delete $('today').dataset.v;
+  document.body.classList.toggle('practising', on);
+  render();
+  panel.scrollTop = 0;
+}
 /** One exchange with the private copy at a time. */
 function sync(): Promise<void> {
   queue = queue.then(async () => {
     if (!cloud || tooNew) return;
-    const got = await syncCloud(cloud, g, unmet);
+    const got = await syncCloud(cloud, mine ?? g, unmet);
     if (got === 'unsure') return;
     unmet = false;
-    if (got !== 'kept') { looking = false; adopt(got); save(); }
+    // a newer copy found while practising waits for you, and leaves the practice alone
+    if (got !== 'kept') { looking = false; if (mine) mine = got; else { adopt(got); save(); } }
   }).catch(() => {
     // no answer is not the same as nothing there: the next save tries again
   });
   return queue;
 }
 function save(): void {
-  if (tooNew || looking) return;
+  if (tooNew || looking || mine) return;
   const theirs = writeLocal(localStorage, g);
   if (theirs) { adopt(theirs); return; }
   clearTimeout(sending);
@@ -404,7 +449,7 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, feastfood, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
@@ -447,6 +492,10 @@ function press(e: Event): void {
     // "pakora.1.4" is the second part of the pakoray, set to four
     const [id, part, level] = dish.split('.');
     change(g, { ...g.settings, dishes: dishWith(id as DishId, g.settings, Number(part), Number(level)) });
+  } else if (feastfood) {
+    // "ramzan.0.3" is the first part of the iftari, set to three
+    const [id, part, level] = feastfood.split('.');
+    change(g, { ...g.settings, feast: feastWith(id as FeastFoodId, g.settings, Number(part), Number(level)) });
   } else if (chan !== undefined) {
     g.channel = chan || undefined;
     sound.play('tap');
@@ -602,6 +651,13 @@ function press(e: Event): void {
         const bought = breakPot(g);
         if (bought) { sound.play('buy'); toast(`${bought.name}: yours. Shabaash!`); got(bought.id); }
       }
+    } else if (act === 'deg') {
+      const now = degToday(g), ask = (about as string) === 'ask' ? Number(reply) : (now?.ask ?? 1);
+      const go = (about as string) === 'go' ? Number(reply) : (now?.go ?? (canCarry(g) ? 1 : 2));
+      if (setDeg(g, go as 0 | 1 | 2, ask as 0 | 1 | 2)) sound.play('tap');
+    } else if (act === 'town') {
+      if ((about as string) === 'build') { if (build(g, reply as string as WorkId)) sound.play('buy'); }
+      else if (openWork(g, reply as string as PlateId)) sound.play('buy');
     } else if (act === 'leaf') {
       leaf = Math.max(0, Math.min((g.diary?.days.length ?? 1) - 1, leaf + ((about as string) === 'older' ? 1 : -1)));
     } else if (act === 'leave') {
@@ -921,11 +977,11 @@ function mind(): void {
     render();
     if (atCounter(g)) panel.scrollTop = 0;
   }
-  street.pace = hurry ? DAY.hurry : 1;
+  street.pace = pace();
 }
 function tick(seconds: number): void {
   if (g.phase !== 'open') return;
-  owed += seconds * (hurry ? DAY.hurry : 1);
+  owed += seconds * pace();
   const steps = Math.floor(owed * 10);
   if (!steps) return;
   owed -= steps / 10;

@@ -23,8 +23,9 @@ export interface Account {
 }
 export type Accounts = Partial<Record<ShopId, Account>>;
 /** A tray to be made this morning, and one that went out. */
-export interface Tray { id: ShopId; n: number; at: number; pay: number }
-export interface Sent { id: ShopId; n: number; of: number; worth: number; mood: number; taste: number }
+/** `shadi` is a wedding's deg: on a fire of its own, to guests who may have a deeper pocket, and perhaps carried by Guddu. */
+export interface Tray { id: ShopId | 'shadi'; n: number; at: number; pay: number; own?: boolean; purse?: number; guddu?: boolean }
+export interface Sent { id: ShopId | 'shadi'; n: number; of: number; worth: number; mood: number; taste: number }
 
 /** A tray this good pleases; one this poor, or half empty, does not. Good ones in a row make the order grow. */
 export const PLEASED = 0.8, CROSS = 0.62;
@@ -59,6 +60,7 @@ export function bookTrays(g: Game, sent: readonly Sent[]): { cups: number; worth
   const out = { cups: 0, worth: 0, paid: 0, notes: [] as string[] };
   if (!g.bazaar) return out;
   for (const r of sent) {
+    if (r.id === 'shadi') continue;
     const k = g.bazaar[r.id];
     if (!k) continue;
     out.cups += r.n;

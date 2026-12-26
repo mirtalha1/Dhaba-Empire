@@ -20,6 +20,12 @@ import { AGAIN, INTRO as KAMETI, WHO as KAMETI_WHO } from '../content/kameti.ts'
 import { kametiOpen, needy, sizes, slips, TURNS } from '../rules/kameti.ts';
 import { canBreak, inPot, SHARES } from '../rules/gullak.ts';
 import { lineOf, weeks } from '../rules/daybook.ts';
+import { INTRO as TOWN, PLATES, WORKS, workById, type PlateId } from '../content/town.ts';
+import { canBuild, grown, townOpen } from '../rules/town.ts';
+import { FEAST_FOOD, type FeastFoodId } from '../content/feastfood.ts';
+import { feastLevels, hasRecipe } from '../rules/feastfood.ts';
+import { ASKS, ASK_NAMES, DAYS, MORE_SAY, SAY as WEDDING_SAY } from '../content/shadi.ts';
+import { asked as degAsked, boysFee, canCarry, degToday } from '../rules/shadi.ts';
 import { handOf, hiredCrew, isOff, partOf } from '../rules/crew.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
@@ -504,7 +510,14 @@ function festive(g: Game): string {
     : g.ready === g.day
     ? `<p class="soft">${p.row} ready for today: Rs ${p.gain} made on each one sold.</p>`
     : `<div class="shelf thing"><span>${p.name}<small>For today only. Some buyers of chai take one, and you make Rs ${p.gain} on each.</small></span><button class="pack" data-do="ready" aria-label="${p.name} for Rs ${p.cost}"${g.cash >= p.cost ? '' : ' disabled'}>Buy<small>${rupees(p.cost)}</small></button></div>`;
-  return `<div class="note fest"><h3>${f.name}${f.days > 1 ? ` · day ${n} of ${f.days}` : ''}</h3><p>${f.intro}</p>${buy}</div>`;
+  return `<div class="note fest"><h3>${f.name}${f.days > 1 ? ` · day ${n} of ${f.days}` : ''}</h3><p>${f.intro}</p>${buy}${p && hasRecipe(f.id) ? feastRecipe(g, f.id) : ''}</div>`;
+}
+
+/** How the festival's food is made, a row of five steps for each part. */
+function feastRecipe(g: Game, id: FeastFoodId): string {
+  const food = FEAST_FOOD[id], levels = feastLevels(id, g.settings);
+  const rows = food.parts.map((part, i) => `<div class="rec"><span>${part.name}<small>${part.words[levels[i] - 1]}</small></span><div class="pips" role="group" aria-label="${part.name}">${[1, 2, 3, 4, 5].map((v) => `<button data-feastfood="${id}.${i}.${v}" class="${v <= levels[i] ? 'on' : ''}" aria-pressed="${v === levels[i]}" aria-label="${part.name} ${v} of 5"></button>`).join('')}</div></div>`).join('');
+  return `<h4>How you make the ${food.name.toLowerCase()}</h4><div class="steps">${rows}</div><p class="soft">${food.tip} The closer to what today wants, the more people take it.</p>`;
 }
 
 function away(g: Game): string {
@@ -601,10 +614,44 @@ function goalTab(g: Game, leaf = 0): string {
     <div><h2>${n === 3 && !g.city ? 'The road to Lahore' : `Chapter ${n} · ${c.name}`}</h2><p class="soft">${text}</p></div>
     ${climb(g)}
     ${savingRow(g)}
+    ${town(g)}
     ${copyRow(g)}
     ${notebookRow(g)}
     ${daybook(g, leaf)}
     ${jantri(g)}`;
+}
+
+/** A wedding in the mohalla: what they ask for, at what price, and who carries it. */
+function wedding(g: Game): string {
+  const a = degAsked(g);
+  if (!a) return '';
+  const d = degToday(g), ask = d?.ask ?? 1, go = d?.go ?? 0, f = a.family, liked = g.shadi?.at === a.at && g.shadi.mood > 0;
+  const prices = ASK_NAMES.map((name, i) => `<button data-do="deg.ask.${i}" aria-pressed="${i === ask}">${name}<small>${rupees(Math.round(g.settings.price * ASKS[i]))} a cup</small></button>`).join('');
+  const carry = (['No thanks', 'Guddu', 'Two boys'] as const).map((name, i) => `<button data-do="deg.go.${i}" aria-pressed="${i === go}"${i === 1 && !canCarry(g) ? ' disabled' : ''}>${name}<small>${i === 1 ? (canCarry(g) ? 'gone two hours' : (g.things as readonly string[]).includes('guddu') ? 'off today' : 'not hired yet') : i === 2 ? rupees(boysFee(g)) : 'not today'}</small></button>`).join('');
+  const what = go === 1 ? 'Guddu takes the deg over on a handcart and pours. For about two hours you serve a quarter fewer people.' : go === 2 ? `Two boys from the street carry it for ${rupees(boysFee(g))}, and Guddu stays with you.` : 'Say who carries it, and the deg goes on its own fire in the yard. It takes no place at your stove. What goes into it is today’s recipe.';
+  return `<div class="note story"><h3>${DAYS[a.n - 1]} at ${f.head}’s · ${cups(a.cups)}</h3><p class="quote">${liked ? MORE_SAY[a.n - 1] : ''}${WEDDING_SAY[a.n - 1](a.cups)}</p><p class="soft">${f.head}, ${f.job}. ${f.hint}</p>
+    <h4>What they pay</h4><div class="groups" role="group" aria-label="What they pay for a cup">${prices}</div>
+    <h4>Who carries the deg</h4><div class="groups" role="group" aria-label="Who carries the deg">${carry}</div>
+    <p>${what}${go ? ` They pay <b>${rupees(Math.round(a.cups * g.settings.price * ASKS[ask]))}</b> when it arrives. Make sure the shelf has enough.` : ''}</p></div>`;
+}
+
+/** The committee's register: what this road needs, what stands already, and what each one brings. */
+function town(g: Game): string {
+  if (!townOpen(g)) return '';
+  const t = g.works, shut = g.phase !== 'before';
+  const intro = t ? '' : `<p>${TOWN.text}</p><p class="quote">${TOWN.quote}</p><p class="soft">${TOWN.by}. ${TOWN.how}</p>`;
+  const ready = t?.ready ? `<p><b>${workById(t.ready).name} is ready.</b> ${workById(t.ready).open}</p><p>There is a marble stone with nothing on it yet. What should it say?</p>${(Object.keys(PLATES) as PlateId[]).map((by) => `<button class="quiet wide" data-do="town.by.${by}"><b>${PLATES[by].name}</b> · ${PLATES[by].brings} for good</button>`).join('')}` : '';
+  const on = t?.on ? `<p><b>${workById(t.on).name}: ${t.left === 1 ? 'one more night' : `${t.left} more nights`}.</b> ${workById(t.on).busy}</p>` : '';
+  const next = WORKS.find((w) => !t?.done[w.id] && t?.on !== w.id && t?.ready !== w.id);
+  const rows = WORKS.map((w) => {
+    const done = t?.done[w.id];
+    if (done) return `<li><b>${w.name}</b> <span class="soft">built. ${w.brings}${w.id === 'shajar' && grown(g) < 1 ? ` The trees are ${Math.round(grown(g) * 100)}% grown.` : ''}</span></li>`;
+    if (t?.on === w.id || t?.ready === w.id) return '';
+    const why = w === next ? `<br>${w.ask}<br><i>“${w.say}”</i> <span class="soft">${w.by}</span>` : '';
+    const short = w.cost - g.cash, busy = !!(t?.on || t?.ready);
+    return `<li><b>${w.name}</b>: ${w.is.toLowerCase()}.${why}<br><span class="soft">${w.brings} It takes ${w.days === 1 ? 'one night' : `${w.days} nights`}.</span><br><button data-do="town.build.${w.id}"${canBuild(g, w.id) ? '' : ' disabled'}>Pay ${rupees(w.cost)}</button>${short > 0 ? ` <span class="soft">${rupees(short)} more to go</span>` : busy ? ' <span class="soft">One work at a time</span>' : shut ? ' <span class="soft">Before you open</span>' : ''}</li>`;
+  }).join('');
+  return `<div class="note story"><h3>What this road needs</h3>${intro}${ready}${on}<ul class="week">${rows}</ul></div>`;
 }
 
 /** The calendar on the wall: what each day of the week is like, with today and tomorrow marked. */
@@ -656,7 +703,8 @@ function plan(v: View): string {
   const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
   const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
   const risen = ripe(g) ? `<button class="ripe-row" data-tab="goal">${canAdvance(g) || canMove(g) ? `Chapter ${chapterOf(g)} is done.` : 'The next step is within reach.'} <b>See Goal</b></button>` : '';
-  return `${away(g)}${news}${risen}${cards(v)}<div class="fore"><img src="${skyIcon(sky)}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
+  const townNews = !townOpen(g) ? '' : g.works?.ready ? `<button class="ripe-row" data-tab="goal">${workById(g.works.ready).name} is ready. <b>See Goal</b></button>` : !g.works ? '<button class="ripe-row" data-tab="goal">The committee has left a register on your counter. <b>See Goal</b></button>' : '';
+  return `${away(g)}${news}${risen}${townNews}${cards(v)}<div class="fore"><img src="${skyIcon(sky)}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
     <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p></div></div>
     <p class="soft jantri"><b>${weekday(g.day).name}</b> (${weekday(g.day).english}). ${weekday(g.day).today}</p>
     ${townDay(g)}
@@ -669,6 +717,7 @@ function plan(v: View): string {
     ${first && first.id !== g.saving ? thingRow(g, first) : ''}
     ${controls(g)}
     ${iceRow(g)}${wireRow(g)}
+    ${wedding(g)}
     ${stockRow(g, ready)}
     ${register(g)}
     ${bazaar(g)}
@@ -720,6 +769,7 @@ function result(v: View): string {
       ${r.reward ? row('Goal met', `+ ${rupees(r.reward)}`) : ''}
       ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
       ${r.trays?.paid ? row('The bazaar paid its account', `+ ${rupees(r.trays.paid)}`) : ''}
+      ${r.wedding ? row(`The wedding, ${r.wedding.cups} of ${r.wedding.of} cups`, `${r.wedding.paid < 0 ? '−' : '+'} ${rupees(Math.abs(r.wedding.paid))}`) : ''}
       ${r.advance ? row('Paid back from the advance', `+ ${rupees(r.advance)}`) : ''}
       ${r.other ? row('Today’s choices', `${r.other > 0 ? '+' : '−'} ${rupees(Math.abs(r.other))}`) : ''}
       ${r.power ? row('Electricity', `− ${rupees(r.power)}`) : ''}

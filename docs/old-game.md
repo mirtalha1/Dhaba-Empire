@@ -44,10 +44,14 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | One shop for everything, decorations and paintings, and trying a thing on before paying | tests/shop.test.ts, tools/look.mjs: every group, a picture for everything, try on |
 | Saving for something, with how much is left | tests/shop.test.ts, tools/look.mjs: the line on the morning screen |
 | The menus: Plan, Stock, Shop (Grow) and Goal tabs at the bottom, one fixed button to open, a chip for the day, a menu with Start over | tools/look.mjs: every tab, the picture keeps its size, the card folds on a computer |
+| Works for the town: the committee's register, the name on the stone, each one built by the road | tests/town.test.ts, filmed by hand |
+| Weddings: three days of degs, the price asked, who carries, and the groom's sehra. Chosen before opening, not during the day | tests/shadi.test.ts, filmed by hand |
+| The practice dhaba: a copy from the menu where a day lasts a minute and nothing is kept. Reloading the page ends it | filmed by hand |
+| How the iftari, sewaiyan and tikka are made, part by part | tests/feastfood.test.ts, filmed by hand |
 
 ## Larger parts not brought over yet
 
-Recipes for the festival food (iftari, sewaiyan, tikka); town works and the raunaq score; shadi catering and the practice dhaba.
+Nothing from the first list is left. That is not the same as every control and behaviour matching: only running both games side by side shows that.
 
 Compared again on 27 December 2026 by running both games, going through the first one's rules and the requests made while playing it. The first comparison went by files and feature names, so a single control (brewing time) or a behaviour (putting things away in rain) was never listed.
 

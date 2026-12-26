@@ -1,4 +1,6 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
+import { feastComplaint, feastPull, hasRecipe } from './feastfood.ts';
+import type { FeastFoodId } from '../content/feastfood.ts';
 import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
@@ -77,6 +79,8 @@ export interface Settings {
   lassi?: string | null;
   paratha?: string | null;
   naan?: string | null;
+  /** How the food of a festival is made. */
+  feast?: Partial<Record<FeastFoodId, readonly number[]>>;
 }
 
 export interface Tally {
@@ -179,6 +183,10 @@ export interface Morning {
   /** What the choices of the day have done to the stall's name, added when it shuts. */
   nudge?: number;
   /** The day's goal, the choices that come up, and the milk that will have turned by night. */
+  /** When Guddu is back from a wedding. */
+  gone?: number;
+  /** What people have to say of the works that stand in the town. */
+  townTalk?: string[];
   goal?: DayGoal;
   /** Baba Karam Din's cart, when it is beside the stall: the chance a buyer takes his plate, and what it brings you. */
   baba?: { odds: number; share: number };
@@ -377,7 +385,7 @@ export function greet(m: Morning, id: number): number {
   const c = m.customers.find((x) => x.id === id);
   if (!c || m.done || c.stage === 'gone') return 0;
   const drinking = c.stage === 'drinking' && c.t >= MORNING.sips[0] + MORNING.sip;
-  if (c.stage !== 'leaving') say(m, c, drinking ? TAP_LINES.drinking : TAP_LINES.waiting, []);
+  if (c.stage !== 'leaving') say(m, c, m.townTalk && throwDie(m) < 0.5 ? m.townTalk : drinking ? TAP_LINES.drinking : TAP_LINES.waiting, []);
   if (!drinking || c.tipped || worstPart(m.settings.recipe, todays(m).likes) || (m.tally.tapped ?? 0) + MOOD.smallTip > m.tally.took / 10) return 0;
   c.tipped = true;
   m.tally.tapped = (m.tally.tapped ?? 0) + MOOD.smallTip;
@@ -414,7 +422,9 @@ function take(m: Morning, id: Extra): boolean {
 /** What goes in the pot just now: whatever of it there is still some of. */
 const potOf = (m: Morning): Spice[] => (m.settings.masala ?? []).filter((id) => (m.larder?.[id] ?? 1) > 0);
 /** Seconds to pour a cup: the hands at the kettle, and how long it is left to brew. */
-export const pourOf = (m: Morning): number => m.perks.pour / BREWS[m.settings.brew ?? 'normal'].speed;
+export const pourOf = (m: Morning): number => (m.perks.pour / BREWS[m.settings.brew ?? 'normal'].speed) * (m.gone !== undefined && m.time < m.gone ? 1 / SHORT : 1);
+/** While Guddu is away with a deg, this share of the usual get served. */
+const SHORT = 0.75;
 
 /** As much of a tray as the shelf will make goes out, and is written down. What they think of it goes with it. */
 function sendTray(m: Morning, t: Tray): void {
@@ -426,9 +436,11 @@ function sendTray(m: Morning, t: Tray): void {
     m.tally.cost += Math.round(costOfGoods(recipe, m.step, sweet) + m.perks.gas) + spiceCost(pot);
     m.tally.spice = (m.tally.spice ?? 0) + spiceCost(pot);
   }
-  const taste = Math.min(1, tasteOf(recipe, day.likes) + lift), fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair;
+  const taste = Math.min(1, tasteOf(recipe, day.likes) + lift), fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair * (t.purse ?? 1);
   (m.sent ??= []).push({ id: t.id, n, of: t.n, worth: Math.round(n * price * t.pay), mood: 0.6 * taste + 0.4 * value(price * t.pay, fair), taste });
-  m.brewing = n * pourOf(m);
+  m.brewing = t.own ? 0 : n * pourOf(m);
+  // two hours of a twelve hour day
+  if (t.guddu) m.gone = m.time + spanOf(m) / 6;
 }
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
@@ -480,7 +492,12 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   }
   // Baba Karam Din's plate is taken in place of one of yours
   if (m.baba && !had.has('plate') && theirDie(m, c, 3) < m.baba.odds) m.tally.baba = (m.tally.baba ?? 0) + 1;
-  if (m.festival && m.ready && theirDie(m, c, 4) < (festivalById(m.festival).prep?.odds ?? 0)) m.tally.extras = (m.tally.extras ?? 0) + 1;
+  const food = m.festival && hasRecipe(m.festival) ? m.festival : null, sky = m.weather, event = m.event ?? null;
+  if (m.festival && m.ready && theirDie(m, c, 4) < (festivalById(m.festival).prep?.odds ?? 0) * (food ? feastPull(food, m.settings, sky, event) : 1)) {
+    m.tally.extras = (m.tally.extras ?? 0) + 1;
+    const said = food && feastComplaint(food, m.settings, sky, event);
+    if (said && throwDie(m) < DISH_PULL.grumble) aside = [said];
+  }
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
     let part = 0;
@@ -515,7 +532,7 @@ function shut(m: Morning, out: Happening[]): void {
 /** What the morning so far has made of the stall's name. */
 function verdictOf(m: Morning): number {
   const t = m.tally, judged = t.sold + t.tooDear + t.poorCup + t.gaveUp;
-  return judged ? starsAfter(m.stars, t.happiness / (t.sold + (t.gaveUp + t.tooDear + t.poorCup) * MOOD.turnedAway)) : m.stars;
+  return judged ? starsAfter(m.stars, t.happiness / (t.sold + (t.gaveUp + t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name) : m.stars;
 }
 
 /** The name at closing, with what the day's choices added. */

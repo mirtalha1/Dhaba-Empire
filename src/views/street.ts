@@ -22,6 +22,8 @@ import { PEOPLE } from '../content/characters.ts';
 import { STORIES, type Crew } from '../content/crew.ts';
 import { paintFineCup, paintFineIce, paintFineMilkCan, paintFineSlate, paintFineTub } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
+import { paintFineBricks, paintFineWork, townSpot } from './paint/fine/town.ts';
+import type { WorkId } from '../content/town.ts';
 import type { DecorKind } from '../content/decor.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
@@ -487,6 +489,12 @@ export class Street extends Phaser.Scene {
     const event = this.event;
     if (event === 'shaadi') list.push(piece('shamiana', l.stall.base - 14, (c) => paintFineShamiana(c, l, d)));
     else if (event && event !== 'convoy') list.push(piece('happening', l.stall.base + 6, (c) => paintFineHappening(c, l, d, event)));
+    // what the town has built, and the bricks for what it is building: "work:nal", "work:shajar:5", "bricks:van"
+    for (const prop of this.props) {
+      const [kind, id, stage] = prop.split(':') as [string, WorkId, string | undefined];
+      if (kind === 'work') list.push(piece(`work-${id}-${stage ?? ''}`, townSpot(l, id).depth, (c) => paintFineWork(c, l, d, id, Number(stage ?? 10) / 10, this.night)));
+      else if (kind === 'bricks') list.push(piece(`bricks-${id}`, id === 'pul' ? l.yard + 6 : townSpot(l, id).depth, (c) => paintFineBricks(c, l, d, id)));
+    }
     const out = (id: string) => this.props.includes(id);
     if (out('goat')) list.push(piece('goat', l.stall.base + 9, (c) => paintFineGoat(c, l, d)));
     if (out('mandi')) list.push(piece('mandi', l.stall.base + 12, (c) => paintFineMandi(c, l, d)));
@@ -1067,7 +1075,8 @@ export class Street extends Phaser.Scene {
       this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced * roadGap(this.passed, this.night, this.until);
       // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
-      const ride: Ride = lane === 'far' ? (Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);
+      // once the town has its school van, it goes by among the small ones
+      const ride: Ride = lane === 'far' ? (this.props.includes('work:van') && Math.random() < 0.25 ? 'van' : Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);
       const d = this.scaleFor('road').fine, key = this.texture(`${ride}-${d}`, () => paintFineRide(ride, d));
       const x = dir > 0 ? -RIDES[ride].w : l.w;
       const y = lane === 'far' ? l.farLane : l.nearLane;

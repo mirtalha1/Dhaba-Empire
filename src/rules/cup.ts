@@ -26,8 +26,8 @@ export function worstPart(r: Recipe, likes: Likes = ROAD_LIKES): { part: 0 | 1 |
   return off ? { part, way: off > 0 ? 1 : -1 } : null;
 }
 
-export const starsAfter = (stars: number, happiness: number): number => {
-  const target = Math.min(5, Math.max(0, happiness * 5.6 - 0.3));
+export const starsAfter = (stars: number, happiness: number, name = 0): number => {
+  const target = Math.min(5, Math.max(0, happiness * 5.6 - 0.3 + name));
   const move = Math.min(NAME.mostPerMorning, Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
   return Math.min(5, Math.max(0, stars + move));
 };

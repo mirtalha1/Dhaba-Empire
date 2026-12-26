@@ -39,6 +39,8 @@ export interface Perks {
   cheaper: number;
   /** A tarpaulin is stretched over the charpais. */
   tarp: boolean;
+  /** Stars the name stands above what the cup earns, for what has been done for the town. */
+  name?: number;
 }
 
 /**

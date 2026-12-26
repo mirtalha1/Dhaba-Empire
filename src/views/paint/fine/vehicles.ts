@@ -1,4 +1,5 @@
 // Road traffic, drawn finely: painted trucks, a rickshaw and a motorbike. Each faces right and fills its box in ../vehicles.ts.
+import { paintFineVan } from './town.ts';
 import { C, mix, sheet, type Ctx } from '../draw.ts';
 import { RIDES, type Ride } from '../vehicles.ts';
 import { edged, type Pen } from './pen.ts';
@@ -265,7 +266,8 @@ function bike(c: Ctx, d: number): void {
 export function paintFineRide(ride: Ride, d: number): HTMLCanvasElement {
   const { w, h } = RIDES[ride];
   const out = sheet(w * d, h * d), c = out.getContext('2d')!;
-  if (ride === 'rickshaw') rickshaw(c, d);
+  if (ride === 'van') paintFineVan(c, d);
+  else if (ride === 'rickshaw') rickshaw(c, d);
   else if (ride === 'bike') bike(c, d);
   else truck(c, d, Number(ride.slice(5)));
   return out;
