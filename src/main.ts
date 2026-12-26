@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { MORNING, PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -166,6 +166,9 @@ function homeMorning(): Morning {
   return m;
 }
 
+/** Whether there is ice beside the matka just now. */
+const iced = (): boolean => (g.phase === 'open' ? !!g.morning?.ice : g.phase === 'before' && !!g.ice && iceDay(g));
+
 /** The street as the old stall has it. */
 function showHome(): void {
   const home = g.home!, fest = festivalOn(g.day)?.festival.id ?? null;
@@ -175,6 +178,7 @@ function showHome(): void {
   street.setThings(home.things, looks(home));
   if (headroom() !== tallest) fit();
   street.setSlate(home.things.includes('slate') ? g.settings.price : null);
+  street.setIce(false);
   street.setLesson(lessonOn(home.people) && !['rain', 'dust'].includes(weatherOf(g)) && fest !== 'ramzan', home.people.amma.met > 0);
 }
 
@@ -195,6 +199,7 @@ function show(): void {
   street.setThings(g.things, looks(g));
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
+  street.setIce(iced());
   // nobody holds a class out in the rain or a dust storm, or at iftar
   street.setLesson(lessonOn(g.people) && !['rain', 'dust'].includes(weatherOf(g)) && on?.festival.id !== 'ramzan', g.people.amma.met > 0);
 }
@@ -335,7 +340,7 @@ panel.addEventListener('click', (e) => {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -346,6 +351,8 @@ panel.addEventListener('click', (e) => {
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
     else if (act === 'fetch') { if (fetchMore(g)) sound.play('buy'); }
+    else if (act === 'ice' || act === 'ice-less') { if (buyIce(g, act === 'ice' ? 1 : -1)) sound.play('buy'); }
+    else if (act === 'ice-more') { if (fetchIce(g)) sound.play('buy'); }
     else if (act === 'shut') closing = true;
     else if (act === 'stay-open') closing = false;
     else if (act === 'shut-yes') {

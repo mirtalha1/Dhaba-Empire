@@ -1,6 +1,6 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
-import { AWAY, FIRST_SHELF, GOODS, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
+import { AWAY, FIRST_SHELF, GOODS, ICE, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
@@ -76,6 +76,10 @@ export interface Report {
   guests?: GuestCup[];
   /** What became of the page of Dada's copy that was loose. */
   copy?: string;
+  /** Rupees of ice, how many stopped for the cold water and how many walked on without it. */
+  ice?: number;
+  drank?: number;
+  parched?: number;
 }
 
 export interface AwayReport { times: number; cups: number; share: number }
@@ -99,6 +103,8 @@ export interface Game {
   lent: number;
   /** Rupees still owed to the shopkeeper. */
   owed: number;
+  /** Blocks of ice bought for the matka this morning. */
+  ice?: number;
   /** The small things bought for the stall. */
   things: ThingId[];
   /** What has been chosen for its look. */
@@ -175,14 +181,43 @@ function crowd(g: Game, day: number): number {
   return (event ? eventPeople(event, g.things) : 1) * (sky === 'rain' ? perks.rain : sky === 'heat' ? perks.heat : WEATHER_PEOPLE[sky]) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
 }
 
+/** Whether ice is any use this morning: hot, a matka to put it in, and no lassi to sell. */
+export const iceDay = (g: Game): boolean => g.things.includes('matka') && !g.things.includes('lassi') && weatherOf(g) === 'heat';
+export const icePrice = (g: Game): number => (g.phase === 'open' ? ICE.rupees * ICE.later : ICE.rupees);
+
+/** Buys a block of ice for the matka, or takes one back before opening. */
+export function buyIce(g: Game, blocks: 1 | -1): boolean {
+  const have = g.ice ?? 0;
+  if (g.phase !== 'before' || !iceDay(g) || (blocks > 0 ? have >= ICE.most || g.cash < ICE.rupees : have < 1)) return false;
+  g.cash -= blocks * ICE.rupees;
+  g.ice = have + blocks;
+  return true;
+}
+
+/** Whether more ice can be sent for: the matka has gone warm and there is still road left in the day. */
+export const iceOffer = (g: Game): boolean => g.phase === 'open' && !!g.morning && g.morning.thirsty !== undefined && !g.morning.ice && g.morning.time < MORNING.seconds - 20;
+
+export function fetchIce(g: Game): boolean {
+  if (!iceOffer(g)) return false;
+  const m = g.morning!, cost = icePrice(g);
+  if (cashNow(g) - m.tally.sold * m.perks.gas < cost) return false;
+  g.cash -= cost;
+  m.ice = ICE.cups;
+  m.iceSent = (m.iceSent ?? 0) + cost;
+  return true;
+}
+
 /**
  * How many may want a cup today: as many as came the last time, with those who found the pot empty, allowing for
  * what sort of day that was and what sort this is.
  */
 export function likelyCups(g: Game): number {
   const r = g.report;
-  const came = r ? (r.sold + (r.missed ?? 0)) / crowd(g, r.day) : 32;
-  return Math.max(15, Math.round((Math.max(came, 25) * crowd(g, g.day) * feastPerks(g).people * 1.08) / 5) * 5);
+  const came = r ? (r.sold + (r.missed ?? 0) - (r.drank ?? 0)) / crowd(g, r.day) : 32;
+  const usual = Math.max(came, 25) * crowd(g, g.day) * feastPerks(g).people;
+  // and those the ice will keep from walking on
+  const cold = iceDay(g) ? Math.min((g.ice ?? 0) * ICE.cups, usual * (1 / WEATHER_PEOPLE.heat - 1)) : 0;
+  return Math.max(15, Math.round(((usual + cold) * 1.08) / 5) * 5);
 }
 
 /** Buys a pack, or takes back one bought this morning. */
@@ -321,13 +356,14 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, decor: g.decor, since: g.since ?? [], served: g.served ?? 0, people: g.people, pet: !!g.feasts?.pet };
   Object.assign(g, { city: spot, arrived: g.day, cash: along, stars: NAME.start, things: [], decor: undefined, since: [], served: 0, people: blankMemories(), heard: [], shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, report: null, morning: null, away: null });
   delete g.ready;
+  delete g.ice;
   delete g.feasts;
   return true;
 }
 
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: g.ice ?? 0 }) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
   g.phase = 'open';
   g.away = null;
   return true;
@@ -351,6 +387,7 @@ export function advice(m: Morning, soured: number): string {
   let most = 0, part = 0, way = 0;
   t.grumbles.forEach((pair, p) => pair.forEach((n, w) => { if (n > most) { most = n; part = p; way = w; } }));
   if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere for a better cup. Change the cup, one bar at a time.`;
+  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on in the heat for want of cold water. On the next hot morning, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
   if (most >= 3) return `${most} said it wanted ${way === 0 ? 'more' : 'less'} ${names[part]}. ${way === 0 ? 'Add' : 'Take away'} one bar.`;
   // some always walk on; it is worth a word only when they are many
   if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} walked away at your price. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
@@ -373,7 +410,8 @@ function close(g: Game): void {
   const due = g.owed + lent;
   const box = g.cash + t.took + t.tips + rusks + pakora + lassi + pink + naan + extra + flags + (g.home?.sends ?? 0) - gas - spice - wage;
   const paid = Math.min(due, Math.max(0, box));
-  const before = g.cash + bought - lent;
+  const ice = (g.ice ?? 0) * ICE.rupees + (m.iceSent ?? 0);
+  const before = g.cash + bought - lent + ice;
   g.cash = Math.max(0, box - paid);
   g.owed = due - paid;
   g.lent = 0;
@@ -382,7 +420,8 @@ function close(g: Game): void {
   const soured = Math.floor(g.shelf.milk * m.perks.sours);
   g.shelf.milk -= soured;
   const guests = t.guests ?? [];
-  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured) };
+  g.report = { guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
   g.stars = m.stars;

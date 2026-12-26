@@ -331,6 +331,20 @@ const KETTLE = 5, TIN = 5, JAR = 3.5;
 // each figure as three across and five down, chalked a pixel at a time
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
 
+/** A block of ice on a scrap of sacking, 8 by 6, sitting on the ground. */
+export function paintFineIce(d: number): HTMLCanvasElement {
+  const out = sheet(8 * d, 6 * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    p.poly([[0.5, 5.4], [1.4, 4.2], [6.6, 4.2], [7.5, 5.4]], '#9a7a4c');
+    p.poly([[1.6, 4.8], [1.6, 2.2], [5.4, 2.2], [5.4, 4.8]], '#cfeaf6');
+    p.poly([[1.6, 2.2], [2.8, 0.9], [6.6, 0.9], [5.4, 2.2]], '#eefaff');
+    p.poly([[5.4, 2.2], [6.6, 0.9], [6.6, 3.5], [5.4, 4.8]], '#9fcbe0');
+    p.line([[2.4, 2.8], [2.4, 4]], 0.4, '#ffffff');
+    p.line([[3.2, 1.7], [4.6, 1.7]], 0.35, '#ffffff');
+  });
+  return out;
+}
+
 /** A black slate, 10 by 8, with the price of a cup chalked on it. */
 /** A steel milk can standing on the ground. */
 export function paintFineMilkCan(d: number): HTMLCanvasElement {
@@ -351,7 +365,7 @@ export function paintFineSlate(d: number, price: number): HTMLCanvasElement {
     p.rect(1.2, 1.2, 7.6, 5.6, '#1d2226');
   });
   // chalk, in whole drawn pixels and as big as fits
-  const text = String(price), k = Math.max(1, Math.floor((7.6 * d) / (text.length * 4 - 1)));
+  const text = String(price), k = Math.max(1, Math.floor((5.6 * d) / (text.length * 4 - 1)));
   const w = (text.length * 4 - 1) * k, x0 = Math.round((out.width - w) / 2), y0 = Math.round((out.height - 5 * k) / 2);
   c.fillStyle = '#f4f4ee';
   [...text].forEach((ch, n) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AWAY, FIRST_SHELF, PRICE, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
-import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, type Game } from '../src/rules/game.ts';
+import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, type Game } from '../src/rules/game.ts';
 import { comingNext, liftOf, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
 import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
@@ -278,4 +278,78 @@ test('the stall can be closed early: the takings are kept and the name moves les
   assert.equal(g.report!.took + g.report!.tips, took);
   assert.ok(g.stars <= all.stars);
   assert.equal(shutUp(g), false);
+});
+
+/** The first game and morning, from day 31 on, that come up hot. */
+function hot(): Game {
+  const g = newGame(7, 0);
+  for (g.day = 31; weatherOf(g) !== 'heat'; g.day++);
+  g.cash = 20000;
+  g.stars = 2;
+  g.things.push('matka');
+  topUp(g, 90);
+  return g;
+}
+
+test('ice in the matka keeps people who would walk on in the heat, and melts by night', () => {
+  const sold = (blocks: number) => {
+    const g = hot();
+    for (let i = 0; i < blocks; i++) assert.ok(buyIce(g, 1));
+    assert.ok(open(g));
+    run(g, 1000);
+    assert.equal(g.ice, undefined);
+    return g.report!;
+  };
+  const none = sold(0), two = sold(2);
+  assert.ok(none.parched! > 6, `${none.parched} walked on with no ice`);
+  assert.equal(none.drank, 0);
+  assert.equal(two.ice, 200);
+  assert.ok(two.drank! > 8 && two.drank! <= 16, `${two.drank} drank`);
+  assert.ok(two.sold > none.sold + 5, `${two.sold} against ${none.sold}`);
+  assert.equal(two.before - two.bought - two.ice! + two.took + two.tips + (two.rusks ?? 0) + (two.pakora ?? 0) - two.gas - (two.spice ?? 0) - (two.wage ?? 0), two.after);
+});
+
+test('more ice can be sent for once the matka goes warm, at half as much again', () => {
+  const g = hot();
+  buyIce(g, 1);
+  open(g);
+  assert.equal(fetchIce(g), false);
+  while (g.morning!.ice) run(g, 1);
+  const before = g.cash;
+  assert.ok(iceOffer(g));
+  assert.ok(fetchIce(g));
+  assert.equal(before - g.cash, 150);
+  run(g, 1000);
+  assert.equal(g.report!.ice, 250);
+});
+
+test('there is no ice to buy on a mild morning, with no matka, or with lassi to sell', () => {
+  const mild = newGame(7, 0);
+  mild.things.push('matka');
+  assert.equal(buyIce(mild, 1), false);
+  const dry = hot(), lassi = hot();
+  dry.things = [];
+  lassi.things.push('lassi');
+  assert.equal(buyIce(dry, 1), false);
+  assert.equal(buyIce(lassi, 1), false);
+});
+
+test('about two blocks of ice pay best on a hot morning', () => {
+  const earned = [0, 1, 2, 3, 4].map((blocks) => {
+    let sum = 0;
+    for (let seed = 1, days = 0; days < 60; seed++) {
+      const g = hot();
+      g.seed = seed;
+      if (weatherOf(g) !== 'heat') continue;
+      days++;
+      for (let i = 0; i < blocks; i++) buyIce(g, 1);
+      topUp(g, 110);
+      open(g);
+      run(g, 1000);
+      // the money, with what is left on the shelf counted at about what it cost
+      sum += g.cash + g.shelf.milk * 8 + g.shelf.patti * 2 + g.shelf.sugar;
+    }
+    return sum / 60;
+  });
+  assert.equal(earned.indexOf(Math.max(...earned)), 2, earned.map(Math.round).join(', '));
 });

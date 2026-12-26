@@ -17,7 +17,7 @@ import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/p
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson, paintFineScholar } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
-import { paintFineCharpai, paintFineCup, paintFineDari, paintFineJhandi, paintFineMilkCan, paintFineRoof, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCharpai, paintFineCup, paintFineDari, paintFineIce, paintFineJhandi, paintFineMilkCan, paintFineRoof, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { paintFloor, paintKeepsake, paintRoofPiece } from './paint/fine/decor.ts';
 import type { DecorKind } from '../content/decor.ts';
@@ -119,6 +119,9 @@ export class Street extends Phaser.Scene {
   /** The price chalked on the slate, once there is one. */
   private slate: number | null = null;
   private slateSign: Phaser.GameObjects.Image | null = null;
+  /** The block of ice by the matka, while there is any. */
+  private ice = false;
+  private iceBlock: Phaser.GameObjects.Image | null = null;
   /** The small things that have been bought for the stall. */
   private things: readonly string[] = [];
   /** The pieces chosen for its look. */
@@ -246,6 +249,18 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.hangSlate();
   }
 
+  setIce(ice: boolean): void {
+    if (ice === this.ice) return;
+    this.ice = ice;
+    if (this.ready) this.layIce();
+  }
+
+  private layIce(): void {
+    const { stall } = this.place, d = this.fine;
+    if (!this.ice) { this.iceBlock?.setVisible(false); return; }
+    this.iceBlock = this.put(this.iceBlock, this.texture(`ice-${d}`, () => paintFineIce(d)), stall.x - 8, stall.base + 1, stall.base + 2.5);
+  }
+
   private hangSlate(): void {
     const { stall } = this.place, d = this.fine;
     if (this.slate === null) { this.slateSign?.setVisible(false); return; }
@@ -260,6 +275,7 @@ export class Street extends Phaser.Scene {
     this.aim();
     this.paintScene();
     this.hangSlate();
+    this.layIce();
     this.seatClass();
   }
 
@@ -462,6 +478,9 @@ export class Street extends Phaser.Scene {
     this.slateSign?.destroy();
     this.slateSign = null;
     this.hangSlate();
+    this.iceBlock?.destroy();
+    this.iceBlock = null;
+    this.layIce();
     this.seatClass();
     this.hireCook();
     this.hireHands();
@@ -535,12 +554,13 @@ export class Street extends Phaser.Scene {
     const g = this.glow.clear(), l = this.place, on = light.lamps;
     if (on < 0.03) return;
     const halo = (x: number, y: number, r: number, strength: number, colour = 0xffa53a) => {
-      for (let i = 0; i < 6; i++) g.fillStyle(colour, strength * on * 0.05).fillCircle(x, y, r * (1 - i * 0.15));
+      for (let i = 0; i < 10; i++) g.fillStyle(colour, strength * on * 0.03).fillCircle(x, y, r * (1 - i * 0.09));
     };
     const { x, width, base } = l.stall;
     // the fire under the kettle never stands still
-    halo(x + 25, base - 8, 30 + Math.sin(this.clock * 9) * 1.2, 1.5);
-    halo(x + width / 2, base - 14, 66, 0.55);
+    // under the kettle and clear of the slate, which has to stay black for its chalk to be read
+    halo(x + 17, base - 14, 14 + Math.sin(this.clock * 9) * 0.8, 1.4);
+    halo(x + width / 2, base - 18, 66, 0.35);
     if (this.town === 'lalamusa') for (let i = 0; i < l.w / 17; i++) {
       const wx = this.snap((i * 47 + i * i * 3) % l.w), wy = this.snap(l.horizon - 13 - ((i * 13) % 5));
       g.fillStyle(0xffc25a, 0.85 * on).fillRect(wx, wy, 1.4, 1.6);

@@ -1,12 +1,12 @@
 // One morning at the stall. No drawing and no page code: the picture is told what happens and nothing else.
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
+import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
 import { MATCH_RUSH } from '../content/events.ts';
-import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { TOWNS, type CityId } from '../content/cities.ts';
 import { REMEMBERED } from '../content/dada.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
@@ -44,6 +44,7 @@ export interface Customer {
   says: { text: string; until: number } | null;
   /** What they will have to say once they have tasted it: the lines to choose from. */
   verdict?: readonly string[] | null;
+  cold?: boolean;
   /** Set on the people with names. */
   who?: Who;
   friend?: boolean;
@@ -83,6 +84,9 @@ export interface Tally {
   naans?: number;
   /** Rupees of elaichi, adrak or gur used. */
   spice?: number;
+  /** Who stopped for the cold water, and who walked on in the heat for want of it. */
+  drank?: number;
+  parched?: number;
 }
 
 export interface Morning {
@@ -120,6 +124,11 @@ export interface Morning {
   ready?: boolean;
   /** What makes this morning unlike the others, if anything. */
   event?: EventId | null;
+  /** On a hot morning with a matka: those who stop only for cold water, and how many more the ice will do for. */
+  thirsty?: Arrival[];
+  ice?: number;
+  /** Rupees of ice sent for while open. */
+  iceSent?: number;
 }
 
 export interface Arrival {
@@ -131,6 +140,8 @@ export interface Arrival {
   side: -1 | 1;
   mind: number;
   who?: Who;
+  /** Stopped for the cold water. */
+  cold?: boolean;
 }
 
 export type Happening =
@@ -147,20 +158,25 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null): Arrival[] {
+function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null, matka = false): { due: Arrival[]; thirsty: Arrival[] } {
   const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : TOWNS[town].rush;
-  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * (weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather]) * crowd);
+  const luck = 0.92 + random() * 0.16, sky = weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather];
+  const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * luck * sky * crowd);
   const total = rush.reduce((a, b) => a + b, 0);
   const slice = MORNING.seconds / rush.length;
   // nobody sets out so late that the stall has shut before they get there
   const last = MORNING.seconds - MORNING.walkIn - MORNING.think - MORNING.pour - 2;
-  const out: Arrival[] = [];
-  for (let party = 1; out.length < many; party++) {
-    const size = random() < MORNING.party[0] ? 1 : random() < MORNING.party[1] / (MORNING.party[1] + MORNING.party[2]) ? 2 : 3;
+  // some time in the busy hours, as often as the road is busy then
+  const when = () => {
     let pick = random() * total;
     let k = 0;
     while (pick > rush[k]) pick -= rush[k++];
-    const at = Math.min(last, (k + random()) * slice);
+    return Math.min(last, (k + random()) * slice);
+  };
+  const out: Arrival[] = [];
+  for (let party = 1; out.length < many; party++) {
+    const size = random() < MORNING.party[0] ? 1 : random() < MORNING.party[1] / (MORNING.party[1] + MORNING.party[2]) ? 2 : 3;
+    const at = when();
     // on their own mostly men; together they are friends, or a family with both in it
     const kind = random();
     const women = size === 1 ? [kind < MORNING.women] : kind < 0.45 ? Array(size).fill(false) : kind < 0.65 ? Array(size).fill(true) : [false, true, random() < 0.5].slice(0, size);
@@ -171,7 +187,11 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
   // somebody is already on the way as the shutters go up, and their friends with them
   const first = out[0].at;
   for (const a of out) if (a.party === out[0].party) a.at = 0.5 + (a.at - first);
-  return out.sort((a, b) => a.at - b.at);
+  out.sort((a, b) => a.at - b.at);
+  // those the heat would keep walking, unless there is something cold: drawn last, so the others come as they would have
+  const parched = matka && weather === 'heat' && sky < 1 ? Math.round(MORNING.people * (0.85 + stars * 0.1) * luck * crowd) - many : 0;
+  const thirsty = Array.from({ length: Math.max(0, parched) }, (_, i): Arrival => ({ at: when(), party: 500 + i, member: 0, woman: random() < MORNING.women, takeaway: false, side: random() < 0.55 ? -1 : 1, mind: random(), cold: true }));
+  return { due: out, thirsty: thirsty.sort((a, b) => a.at - b.at) };
 }
 
 export interface Stall {
@@ -185,6 +205,8 @@ export interface Stall {
   ready?: boolean;
   town?: CityId;
   event?: EventId | null;
+  /** Blocks of ice in the matka, on a hot morning when there is one to put them in. */
+  ice?: number;
   /** A cup that people here remember: Dada's, or one of your own that has a name. */
   heir?: Settings | null;
 }
@@ -195,7 +217,7 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const due = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null);
+  const { due, thirsty } = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined);
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -222,6 +244,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     town: stall.town,
     ready: !!stall.ready,
     event: stall.event ?? null,
+    ...(stall.ice !== undefined && { thirsty, ice: stall.ice * ICE.cups }),
   };
 }
 
@@ -353,6 +376,7 @@ export function closeEarly(m: Morning): void {
   m.stars += (verdictOf(m) - m.stars) * share;
   m.done = true;
   m.due = [];
+  m.thirsty = [];
   m.customers = [];
   m.pouringId = null;
 }
@@ -364,11 +388,18 @@ function stepOne(m: Morning, out: Happening[]): void {
     m.ranOut ??= m.soldOut;
     m.soldOut = null;
   }
+  // cold water brings them in, while it lasts
+  while (m.thirsty?.length && m.thirsty[0].at <= m.time) {
+    const a = m.thirsty.shift()!;
+    if (m.ice) { m.ice--; m.tally.drank = (m.tally.drank ?? 0) + 1; m.due.unshift(a); }
+    else m.tally.parched = (m.tally.parched ?? 0) + 1;
+  }
   while (m.due.length && m.due[0].at <= m.time) {
     const a = m.due.shift()!;
     // those with a woman among them all come by the side she waits on, so they arrive together
     const side = m.customers.find((o) => o.party === a.party)?.side ?? (a.woman || m.due.some((d) => d.party === a.party && d.woman) ? 1 : a.side);
     const c: Customer = { id: m.nextId++, party: a.party, member: a.member, woman: a.woman, takeaway: a.takeaway, mind: a.mind, side, look: Math.floor(throwDie(m) * 1e6), stage: 'coming', t: 0, place: null, queued: 0, served: false, says: null };
+    if (a.cold) c.cold = true;
     if (a.who) { c.who = a.who; c.friend = !!guestOf(m, c)?.friend; }
     m.customers.push(c);
   }
@@ -410,6 +441,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       }
       c.place = spot;
       move(c, 'waiting');
+      if (c.cold && throwDie(m) < MOOD.praise) say(m, c, ICE_LINES, out);
       // a greeting from someone you know
       if (c.who && c.friend) say(m, c, PEOPLE[c.who].hello, out);
     } else if (c.stage === 'waiting') {

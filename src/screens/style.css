@@ -148,7 +148,7 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .picks .pack:disabled { opacity: 0.45; }
 .picks small { display: block; }
 #pecha { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: #0c1418cc; }
-.rise[data-do='pecha'], .rise[data-do='fetch'] { background: var(--gold); color: #241a26; font-weight: 700; min-height: 44px; }
+.rise[data-do='pecha'], .rise[data-do='fetch'], .rise[data-do='ice-more'] { background: var(--gold); color: #241a26; font-weight: 700; min-height: 44px; }
 #pecha .card { display: grid; gap: 10px; width: min(360px, 100%); background: var(--card); padding: 14px; border: 2px solid var(--gold); }
 #pecha h3, #pecha p { margin: 0; }
 #pecha .line { position: relative; height: 40px; background: var(--well); overflow: hidden; }

@@ -29,7 +29,7 @@ export const THINGS = [
   { id: 'garland', day: 1, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.03 },
   { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai, and you keep the difference.', rusk: 0.25 },
   { id: 'slate', day: 3, rupees: 500, name: 'Price slate', does: 'People see the price as they come up, so more stop.', more: 1.05 },
-  { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line.', patience: 6 },
+  { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line. On hot mornings you can buy ice for it.', patience: 6 },
   { id: 'sacking', day: 5, rupees: 500, name: 'Wet sacking for the milk', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
   { id: 'radio', day: 6, rupees: 700, name: 'Radio', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
   { id: 'board', day: 7, rupees: 900, name: 'CHAI signboard', does: 'Read from far up the road, so more people stop.', more: 1.06 },
@@ -99,6 +99,12 @@ export const LASSI = { price: 90, cost: 40, odds: { clear: 0.1, fog: 0, rain: 0,
 /** Pink chai from the samovar and naan from the tandoor: what is made on each, and how many buyers of chai take one. */
 export const KASHMIRI = { gain: 80, odds: { clear: 0.14, fog: 0.35, rain: 0.25, heat: 0, dust: 0.05 } } as const;
 export const NAAN = { gain: 45, odds: { clear: 0.22, fog: 0.26, rain: 0.24, heat: 0.14, dust: 0.14 } } as const;
+
+/**
+ * Ice for the matka, on a hot morning with no lassi to sell. A block keeps water cold for `cups` of those who would
+ * have walked on in the heat. Sent for while the stall is open it costs `later` times as much. It all melts by night.
+ */
+export const ICE = { cups: 8, rupees: 100, later: 1.5, most: 8 } as const;
 
 /** A rusk is sold for this and costs this from the baker. */
 export const RUSK = { price: 15, cost: 8 } as const;

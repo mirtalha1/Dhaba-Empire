@@ -1,6 +1,7 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
-import { GOODS, MORNING, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
+import { GOODS, ICE, MORNING, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
+import { SEASON_DAYS } from '../content/calendar.ts';
 import { SPICE_IDS, perksOf, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
@@ -18,7 +19,7 @@ import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { piecesBefore, piecesNow } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
-import { affordable, basketCost, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
+import { affordable, basketCost, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import type { Morning } from '../rules/morning.ts';
 import type { Weather } from '../rules/weather.ts';
@@ -317,9 +318,21 @@ function market(v: View): string {
   return `<h2>Market · ${morningOf(g, g.day).toLowerCase()} ${g.day}</h2>
     <p class="soft">Enough to make <b>${cups(cupsReady(g))}</b> your way. About ${likely} may want one today.</p>
     ${rows}${top}${lend}
+    ${iceRow(g)}${iceLater(g)}
     <p class="soft">${basketCost(g) ? `Spent this morning: ${rupees(basketCost(g) - g.lent)}${g.lent ? `, and ${rupees(g.lent)} on udhaar` : ''}. ` : ''}${perksOf(g.things).sours === 0.5 ? 'Half' : 'Some'} of any milk left over turns overnight. Patti and sugar keep.</p>
     <button class="go" data-do="stall">Done</button>`;
 }
+
+/** Ice for the matka, on the mornings when it is worth anything. */
+function iceRow(g: Game): string {
+  if (!iceDay(g)) return '';
+  const n = g.ice ?? 0;
+  return `<div class="shelf ice"><span>Ice for the matka${n ? `: <b>${n} ${n === 1 ? 'block' : 'blocks'}</b>` : ''}<small>${n ? `Cold water for ${n * ICE.cups} who would walk on in this heat.` : `Many walk on in this heat. A block keeps water cold for ${ICE.cups} of them.`} What is not used melts.</small></span><span class="pair">${n ? '<button class="pack" data-do="ice-less" aria-label="One block of ice less">−</button>' : ''}<button class="pack" data-do="ice" aria-label="Buy a block of ice"${g.cash >= ICE.rupees && n < ICE.most ? '' : ' disabled'}>+ ice<small>${rupees(ICE.rupees)}</small></button></span></div>`;
+}
+
+/** Why there is no ice to buy, for someone who has a matka and looks for it in the market. */
+const iceLater = (g: Game): string => (!g.things.includes('matka') || g.things.includes('lassi') || iceDay(g) ? ''
+  : `<p class="soft">Ice for the matka is sold on hot mornings. ${g.day <= 3 * SEASON_DAYS ? `They start with summer, on day ${3 * SEASON_DAYS + 1}.` : 'Summer and the rains bring them.'}</p>`);
 
 /** What is on the shelf against what the morning may ask for, with the quick way to make up the difference. */
 function stockRow(g: Game, ready: number): string {
@@ -357,6 +370,7 @@ export function panelHtml(v: View): string {
       ${known(g)}
       ${first ? thingRow(g, first) : ''}
       ${controls(g)}
+      ${iceRow(g)}
       ${stockRow(g, ready)}
       ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
       ${lookRow(g)}
@@ -368,7 +382,7 @@ export function panelHtml(v: View): string {
   }
   if (g.phase === 'open') {
     const m = g.morning!;
-    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>`;
+    const head = `<div class="row"><span class="num" data-live="clock">${clock(m.time, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="soft" data-live="shelf"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>${m.thirsty === undefined ? '' : '<p class="soft" data-live="ice"></p><button class="rise" data-do="ice-more" data-live="ice-more" hidden></button>'}`;
     const shut = v.closing
       ? '<p class="soft">Close up now? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close up</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
       : '<button class="link" data-do="shut">Close up for today</button>';
@@ -394,12 +408,14 @@ export function panelHtml(v: View): string {
       ${r.home ? row('Sent from Lalamusa', `+ ${rupees(r.home)}`) : ''}
       ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
       ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}
+      ${r.ice ? row('Ice for the matka', `− ${rupees(r.ice)}`) : ''}
       ${r.wage ? row(g.things.includes('bashir') || g.things.includes('guddu') ? 'Wages' : 'Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
       ${row('Gas', `− ${rupees(r.gas)}`)}
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
+    ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} stopped for the cold water.` : ''}${r.parched ? ` ${r.parched} walked on in the heat.` : ''}</p>` : ''}
     ${cards(v)}
     ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
     <p><b>Tomorrow:</b> ${r.advice}</p>
@@ -423,6 +439,14 @@ export function updateLive(root: HTMLElement, g: Game): void {
   if (fetch) {
     fetch.hidden = !offer;
     if (offer) set('fetch', `Send the boy for more · ${rupees(offer.cost)}`);
+  }
+  if (m.thirsty !== undefined) {
+    set('ice', m.ice ? `Cold water in the matka for ${m.ice} more.` : m.tally.parched ? `No ice left. ${m.tally.parched} walked on in the heat.` : 'No ice in the matka.');
+    const more = root.querySelector<HTMLElement>('[data-live="ice-more"]');
+    if (more) {
+      more.hidden = !iceOffer(g) || cashNow(g) - m.tally.sold * m.perks.gas < icePrice(g);
+      if (!more.hidden) set('ice-more', `Send for ice · ${rupees(icePrice(g))}`);
+    }
   }
   const bar = root.querySelector<HTMLElement>('[data-live="bar"]');
   if (bar) bar.style.width = `${Math.min(100, (m.time / MORNING.seconds) * 100)}%`;

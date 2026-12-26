@@ -2,6 +2,9 @@
 // {man|woman} picks the word for who is speaking. {p} is the price asked.
 // Nobody repeats a line until the others in its list have had their turn, so no list may be short.
 
+/** Said by those who stopped for the matka on a hot morning. */
+export const ICE_LINES: readonly string[] = ['Thanda pani! Shukar hai.', 'Matke mein baraf? Wah.', 'Pehle pani, phir chai.', 'Is garmi mein yeh pani, ustaad!', 'Jaan mein jaan aayi.', 'Ek glass aur pani milega?'];
+
 /** For milk, patti and sugar: [when there is too little, when there is too much]. */
 export const CUP_LINES: readonly (readonly [readonly string[], readonly string[]])[] = [
   [
