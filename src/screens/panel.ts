@@ -7,6 +7,8 @@ import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/cal
 import { CHAPTERS } from '../content/chapters.ts';
 import { eventHelp } from '../rules/events.ts';
 import { cards as feastCards } from '../rules/feasts.ts';
+import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
+import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
@@ -28,6 +30,8 @@ export interface View {
   looking: boolean;
   /** The choices for the move to Lahore, while they are being made. */
   moving: Moving | null;
+  /** Looking in on the stall left behind. */
+  visiting: boolean;
 }
 export interface Moving { spot: Spot; manager: Manager; take: number }
 
@@ -106,6 +110,28 @@ function climb(g: Game): string {
 const ripe = (g: Game): boolean => canAdvance(g) || canMove(g) || (!!nextPart(g) && g.cash >= nextPart(g)!.cost && g.stars >= nextPart(g)!.stars - 1e-9);
 
 const MINDERS: Record<Manager, string> = { bashir: 'Bashir Chacha', nasreen: 'Nasreen Apa', cousin: 'Your cousin' };
+
+/** Back at the first stall for a while: what has been put by, who is about, and what it could use. */
+function homeVisit(g: Game): string {
+  const home = g.home!, glad = greetings(g), could = homeThings(g);
+  const chosen = home.chose === 'tin' ? 'The notes from the tin are in your pocket.' : home.chose === 'kettle' ? 'The old faces had their chai from your hand. They will keep coming.' : '';
+  return `<h2>Lalamusa</h2>
+    <p>${MANAGER_SAYS[home.manager]}</p>
+    <p class="soft">It sends you <b>${rupees(home.sends)}</b> every morning.</p>
+    ${chosen ? `<p class="note">${chosen}</p>` : `<div class="note fest"><h3>While you are here</h3><p>There is time for one of these.</p><div class="picks">
+      <button class="pack" data-athome="tin">Take what is in the tin<small>+ ${rupees(home.sends * VISIT.tin)}</small></button>
+      ${canKettle(g) ? `<button class="pack" data-athome="kettle">Stand at the kettle<small>${rupees(VISIT.kettle)} more every morning</small></button>` : ''}</div></div>`}
+    ${glad.length ? `<div class="note story"><h3>Who came to see you</h3>${glad.map((line) => `<p>${line}</p>`).join('')}</div>` : ''}
+    ${could.length ? `<h3>The old stall could use</h3>${could.map((t) => `<div class="shelf thing"><span>${t.name}<small>${rupees(raises(t.rupees))} more every morning.</small></span><button class="pack" data-homething="${t.id}"${g.cash >= t.rupees ? '' : ' disabled'}>Buy<small>${rupees(t.rupees)}</small></button></div>`).join('')}` : '<p class="soft">It has everything it can hold for now.</p>'}
+    <button class="go" data-do="back">Take the bus back</button>`;
+}
+
+/** The way to the bus, offered each morning in Lahore. */
+function bus(g: Game): string {
+  if (!g.home) return '';
+  const wait = nextVisit(g), there = visitingToday(g);
+  return `<div class="shelf"><span>Lalamusa<small>${there ? 'You went this morning.' : wait ? `The next visit can be in ${wait} ${wait === 1 ? 'morning' : 'mornings'}.` : 'Your old stall, your old customers, and the tin.'}</small></span><button class="pack" data-do="visit"${there || canVisit(g) ? '' : ' disabled'}>Visit<small>${there ? 'again' : rupees(VISIT.fare)}</small></button></div>`;
+}
 
 /** Where to open, who minds the old stall, and how much to take. */
 function moving(g: Game, m: Moving): string {
@@ -217,6 +243,7 @@ export function panelHtml(v: View): string {
   const g = v.g;
   if (g.phase === 'before') {
     if (v.moving) return moving(g, v.moving);
+    if (v.visiting && g.home) return homeVisit(g);
     if (v.market) return market(v);
     if (v.person) return page(g, v.person);
     const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
@@ -239,6 +266,7 @@ export function panelHtml(v: View): string {
       ${controls(g)}
       <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
       ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
+      ${bus(g)}
       ${g.day > 1 && !ripe(g) ? climb(g) : ''}
       <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>
       ${g.day > 1 ? (v.erasing ? '<div class="row"><button class="quiet" data-do="keep">Keep my stall</button><button class="link danger" data-do="erase-yes">Erase it and start again</button></div>' : '<button class="link" data-do="erase">Start over</button>') : ''}`;

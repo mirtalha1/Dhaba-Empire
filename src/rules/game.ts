@@ -28,6 +28,10 @@ export interface Home {
   since: number[];
   served: number;
   people: Memories;
+  /** Times you have stood at its kettle since, and what was done on this visit. */
+  kettles?: number;
+  chose?: 'tin' | 'kettle';
+  pet?: boolean;
 }
 
 export interface Report {
@@ -98,6 +102,8 @@ export interface Game {
   paid?: number;
   /** The stall left behind, as it was left, and what it sends each morning. */
   home?: Home;
+  /** The morning of the last visit back to it. */
+  visited?: number;
   /** The mornings on which chapters two and three began. */
   since?: number[];
   /** Cups sold since the stall began. */
@@ -292,7 +298,7 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   if (!canMove(g) || !managers(g).includes(manager) || !TAKE.includes(take as (typeof TAKE)[number])) return false;
   const along = Math.min(take, g.cash);
   const sends = Math.max(500, Math.round(((g.report?.took ?? 4000) * SENT) / 50) * 50);
-  g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, since: g.since ?? [], served: g.served ?? 0, people: g.people };
+  g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, since: g.since ?? [], served: g.served ?? 0, people: g.people, pet: !!g.feasts?.pet };
   Object.assign(g, { city: spot, arrived: g.day, cash: along, stars: NAME.start, things: [], since: [], served: 0, people: blankMemories(), heard: [], shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, report: null, morning: null, away: null });
   delete g.ready;
   delete g.feasts;

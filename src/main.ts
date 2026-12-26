@@ -12,7 +12,11 @@ import { cardOf, lessonOn } from './rules/people.ts';
 import type { Recipe } from './rules/cup.ts';
 import { paintFinePerson } from './views/paint/fine/people.ts';
 import { SPRITE } from './views/paint/people.ts';
-import type { Happening } from './rules/morning.ts';
+import { advance, fullShelf, openMorning, type Happening, type Morning } from './rules/morning.ts';
+import { atHome, buyForHome, visit } from './rules/home.ts';
+import { guestsFor } from './rules/people.ts';
+import { perksOf } from './rules/things.ts';
+import { packPrices, stepPrices } from './rules/stock.ts';
 import type { Good } from './rules/stock.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
@@ -32,6 +36,8 @@ const tooNew = saved === 'newer';
 let market = false, changing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
+/** While looking in on the first stall: its morning, watched and not counted. */
+let visiting: Morning | null = null;
 let said: View['said'] = null;
 /** With nothing kept in this browser, the other copy is waited for before a new stall is begun. */
 let looking = !saved;
@@ -57,7 +63,7 @@ const game = new Phaser.Game({
 let zoom = 1;
 /** How much of the street's height must fit: a hall upstairs needs more, so it is seen from a little further off. */
 let tallest: number = SMALLEST.h;
-const headroom = (): number => (g.things.includes('hall') ? 156 : SMALLEST.h);
+const headroom = (): number => ((visiting ? g.home!.things : g.things).includes('hall') ? 156 : SMALLEST.h);
 function fit(): void {
   tallest = headroom();
   const { clientWidth: cw, clientHeight: ch } = scene;
@@ -76,7 +82,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, changing, erasing, looking, person, said, moving });
+const view = (): View => ({ g, market, changing, erasing, looking, person, said, moving, visiting: !!visiting });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -90,7 +96,27 @@ function hud(): void {
 }
 
 /** Brings the picture into step with the game. */
+/** A morning at the old stall as it goes on without you: the same road and weather, its own things and friends. */
+function homeMorning(): Morning {
+  const home = g.home!;
+  const m = openMorning(g.seed + g.day * 7 + 1, { stars: home.stars, weather: weatherOf(g), shelf: fullShelf(), step: stepPrices(packPrices(g.day, g.seed)), perks: perksOf(home.things) }, g.settings, [], guestsFor(home.people, g.day, g.seed, home.since));
+  advance(m, 45);
+  return m;
+}
+
+/** The street as the old stall has it. */
+function showHome(): void {
+  const home = g.home!, fest = festivalOn(g.day)?.festival.id ?? null;
+  street.morning = visiting;
+  street.setDay(weatherOf(g), seasonOf(g.day).crop, fest, false, 'lalamusa', fest === 'ramzan', null, home.pet ? ['goat'] : []);
+  street.setThings(home.things);
+  if (headroom() !== tallest) fit();
+  street.setSlate(home.things.includes('slate') ? g.settings.price : null);
+  street.setLesson(lessonOn(home.people) && !['rain', 'dust'].includes(weatherOf(g)) && fest !== 'ramzan', home.people.amma.met > 0);
+}
+
 function show(): void {
+  if (visiting) return showHome();
   street.morning = g.morning;
   const on = festivalOn(g.day);
   const feasts = feastsOf(g), props = [
@@ -134,6 +160,7 @@ function adopt(other: Game): void {
   person = null;
   said = null;
   moving = null;
+  visiting = null;
   comeBack(g, Date.now());
   clearOver();
   render();
@@ -179,7 +206,7 @@ function clearOver(): void {
 panel.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, pcup, thing, masala, spot, manager, take, feast, do: what } = button.dataset;
+  const { cup, price, buy: pack, pcup, thing, masala, spot, manager, take, feast, athome, homething, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (pcup && person) {
@@ -200,6 +227,14 @@ panel.addEventListener('click', (e) => {
     moving = { spot: (spot as Spot) ?? moving.spot, manager: (manager as Manager) ?? moving.manager, take: take ? Number(take) : moving.take };
   } else if (masala !== undefined) {
     change(g, { ...g.settings, masala: (masala || null) as Spice | null });
+  } else if (athome) {
+    if (performance.now() - changedAt < 500) return;
+    atHome(g, athome as 'tin' | 'kettle');
+    changedAt = performance.now();
+  } else if (homething) {
+    if (performance.now() - changedAt < 500) return;
+    buyForHome(g, homething as ThingId);
+    changedAt = performance.now();
   } else if (feast) {
     // a second tap must not choose whatever has just appeared in its place
     if (performance.now() - changedAt < 500) return;
@@ -216,7 +251,7 @@ panel.addEventListener('click', (e) => {
     buy(g, good as Good, n === '1' ? 1 : -1);
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'stall', 'market', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         changing = false;
@@ -230,6 +265,15 @@ panel.addEventListener('click', (e) => {
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);
     else if (act === 'pecha') flyPecha();
+    else if (act === 'visit') {
+      if (visit(g)) {
+        clearOver();
+        visiting = homeMorning();
+      }
+    } else if (act === 'back') {
+      visiting = null;
+      clearOver();
+    }
     else if (act === 'advance') advanceChapter(g);
     else if (act === 'part') payPart(g);
     else if (act === 'moving') moving = { spot: 'anarkali', manager: managers(g)[0], take: TAKE[1] };
@@ -256,6 +300,7 @@ panel.addEventListener('click', (e) => {
       g = { ...fresh(), saves: g.saves };
       erasing = false;
       moving = null;
+      visiting = null;
       clearOver();
     } else if (act === 'next') {
       nextDay(g);
@@ -265,7 +310,7 @@ panel.addEventListener('click', (e) => {
       clearOver();
     }
     changedAt = performance.now();
-    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay'].includes(act)) panel.scrollTop = 0;
+    if (['open', 'next', 'market', 'stall', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -323,7 +368,7 @@ function coin(h: Extract<Happening, { type: 'paid' }>): void {
 
 function speak(): void {
   // only the two newest remarks, so the picture is never buried in words
-  const talking = (g.morning?.customers ?? []).filter((c) => c.says).sort((a, b) => b.says!.until - a.says!.until).slice(0, 2);
+  const talking = ((visiting ?? g.morning)?.customers ?? []).filter((c) => c.says).sort((a, b) => b.says!.until - a.says!.until).slice(0, 2);
   for (const [id, el] of bubbles) if (!talking.some((c) => c.id === id)) { el.remove(); bubbles.delete(id); }
   for (const c of talking) {
     const at = street.headOf(c.id);
@@ -331,7 +376,8 @@ function speak(): void {
     let el = bubbles.get(c.id);
     if (!el) { el = document.createElement('div'); el.className = 'bub'; over.append(el); bubbles.set(c.id, el); }
     // until a morning is over with them in it, they are only who they look like
-    const name = !c.who ? '' : g.people[c.who].met ? PEOPLE[c.who].name : PEOPLE[c.who].stranger;
+    const page = c.who && (visiting ? g.home!.people : g.people)[c.who];
+    const name = !c.who ? '' : page && page.met ? PEOPLE[c.who].name : PEOPLE[c.who].stranger;
     const words = `${name}|${c.says!.text}`;
     if (el.dataset.words !== words) {
       el.dataset.words = words;
@@ -386,7 +432,7 @@ function flyPecha(): void {
 }
 
 // ---- time. It runs by the clock, so a morning goes on while the page is out of sight
-let owed = 0, kept = Date.now();
+let owed = 0, owedHome = 0, kept = Date.now();
 function tick(seconds: number): void {
   if (g.phase !== 'open') return;
   owed += seconds;
@@ -419,6 +465,15 @@ function frame(): void {
     const seconds = (now - g.seen) / 1000;
     g.seen = now;
     tick(seconds);
+    if (visiting) {
+      // the morning moves in tenths of a second, so frames are added up until there is one
+      owedHome += seconds;
+      const steps = Math.floor(owedHome * 10);
+      owedHome -= steps / 10;
+      advance(visiting, steps / 10);
+      // another morning follows, for as long as you stay to watch
+      if (visiting.done) street.morning = visiting = homeMorning();
+    }
   }
   speak();
   if (g.phase === 'open') {

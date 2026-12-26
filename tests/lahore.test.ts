@@ -6,6 +6,8 @@ import { THINGS } from '../src/content/economy.ts';
 import { advanceChapter, canMove, goals, likelyCups, managers, move, newGame, nextPart, offeredNow, open, payPart, pricesOf, run, topUp, type Game } from '../src/rules/game.ts';
 import { guestsFor } from '../src/rules/people.ts';
 import { parse } from '../src/save.ts';
+import { VISIT } from '../src/content/home.ts';
+import { atHome, buyForHome, canVisit, greetings, homeThings, nextVisit, raises, visit } from '../src/rules/home.ts';
 
 const famous = (): Game => {
   const g = newGame(4, 0);
@@ -101,4 +103,39 @@ test('whoever minds home cannot be hired in Lahore, and the chapter does not ask
   assert.ok(!offeredNow(g).some((t) => t.id === 'bashir'));
   assert.ok(offeredNow(g).some((t) => t.id === 'guddu'));
   assert.ok(!goals(g).some((x) => x.name.includes('Bashir')));
+});
+
+test('from Lahore you can go back now and then, take the tin or stand at the kettle, and buy for the old stall', () => {
+  const g = famous();
+  g.paid = 4;
+  g.people.amma.met = 2;
+  g.people.amma.answers.vet = 'yes';
+  assert.equal(canVisit(g), false);
+  assert.ok(move(g, 'anarkali', 'bashir', 50000));
+  g.home!.things = g.home!.things.filter((id) => id !== 'generator');
+  assert.equal(atHome(g, 'tin'), false);
+  const sends = g.home!.sends;
+  assert.ok(visit(g));
+  assert.equal(g.cash, 50000 - VISIT.fare);
+  assert.ok(visit(g));
+  assert.equal(g.cash, 50000 - VISIT.fare);
+  assert.equal(greetings(g).length, 2);
+  assert.match(greetings(g)[1], /calf/);
+  assert.ok(atHome(g, 'kettle'));
+  assert.equal(atHome(g, 'tin'), false);
+  assert.equal(g.home!.sends, sends + VISIT.kettle);
+  const generator = homeThings(g).find((t) => t.id === 'generator')!;
+  assert.ok(buyForHome(g, 'generator'));
+  assert.equal(g.home!.sends, sends + VISIT.kettle + raises(generator.rupees));
+  assert.equal(buyForHome(g, 'generator'), false);
+  g.day += 1;
+  assert.equal(nextVisit(g), VISIT.every - 1);
+  assert.equal(visit(g), false);
+  g.day += VISIT.every - 1;
+  assert.ok(visit(g));
+  const had = g.cash;
+  assert.ok(atHome(g, 'tin'));
+  assert.equal(g.cash, had + g.home!.sends * VISIT.tin);
+  const back = parse(JSON.stringify(g));
+  assert.ok(back && back !== 'newer' && back.visited === g.day);
 });
