@@ -27,12 +27,12 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   const shot = (s) => page.screenshot({ path: `shots/${name}-${s}.png` });
   const fits = async (s) => {
     const bad = await page.evaluate(() => {
-      const panel = document.getElementById('panel');
+      const panel = document.getElementById('panel'), dock = document.getElementById('dock');
       const scene = document.getElementById('scene').getBoundingClientRect(), canvas = document.querySelector('#game canvas').getBoundingClientRect();
       const short = canvas.width < scene.width - 0.5 || canvas.height < scene.height - 0.5 ? [`the picture is ${canvas.width}x${canvas.height} in a ${scene.width}x${scene.height} space`] : [];
       // the main button must be on screen; the others may be a scroll away, but never off to the side
       const scrolls = panel.scrollHeight > panel.clientHeight && getComputedStyle(panel).overflowY === 'auto';
-      return short.concat([...panel.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || (r.bottom > innerHeight + 1 && (b.classList.contains('go') || !scrolls)); }).map((b) => `off screen: ${b.getAttribute('aria-label') || b.textContent}`));
+      return short.concat([...dock.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 1 || (r.bottom > innerHeight + 1 && (b.classList.contains('go') || !panel.contains(b) || !scrolls)); }).map((b) => `off screen: ${b.getAttribute('aria-label') || b.textContent}`));
     });
     if (bad.length) problems.push(`${name} ${s}: ${bad.join(', ')}`);
   };
@@ -72,8 +72,28 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-do="topup"]');
   await page.waitForTimeout(600);
   await shot('1c-stocked');
-  await page.click('[data-do="stall"]');
+  await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
+  // the four tabs: the menus keep one height, so the picture does not jump from one to the next
+  const tall = () => page.evaluate(() => document.getElementById('scene').getBoundingClientRect().height);
+  const before = await tall();
+  for (const tab of ['stock', 'grow', 'goal', 'today']) {
+    await page.click(`[data-tab="${tab}"]`);
+    await page.waitForTimeout(700);
+    await shot(`1e-tab-${tab}`);
+    await fits(`tab ${tab}`);
+    if (name !== 'wide' && Math.abs((await tall()) - before) > 1) problems.push(`${name}: the picture changes size on the ${tab} tab`);
+    if ((await page.getAttribute(`[data-tab="${tab}"]`, 'aria-current')) !== 'true') problems.push(`${name}: the ${tab} tab is not marked`);
+  }
+  // on a computer the card folds away to its tabs, and opens again
+  if (name === 'wide') {
+    for (const shown of [false, true]) {
+      await page.click('[data-tab="today"]');
+      await page.waitForTimeout(700);
+      if ((await page.locator('#panel').isVisible()) !== shown) problems.push(`${name}: the card did not ${shown ? 'open' : 'fold'}`);
+      if (!shown) await shot('1f-folded');
+    }
+  }
   await page.click('[data-do="shelf"]');
   await page.waitForTimeout(700);
   await shot('1d-shelf');
@@ -145,7 +165,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   }
   // the market can be reached while the stall is open, and what is bought goes on the shelf
   const milk = () => page.evaluate(() => window.chaiCheck.state().morning.shelf.milk);
-  await page.click('[data-do="market"]');
+  await page.click('[data-tab="stock"]');
   await page.waitForTimeout(700);
   const had = await milk();
   await page.click('[data-buy="milk.1"]');
@@ -153,7 +173,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('3-busy-market');
   await fits('open market');
   if ((await milk()) <= had) problems.push(`${name}: milk bought while open did not reach the shelf`);
-  await page.click('[data-do="stall"]');
+  await page.click('[data-tab="today"]');
   await page.waitForTimeout(700);
   // the sky is not the stall, the table is; a second tap on the picture steps back
   const near = () => page.getAttribute('#closer', 'aria-pressed');
@@ -252,10 +272,10 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('8-things-for-sale');
   await fits('things for sale');
   // the shop: every group fits, everything has a picture, and what is picked to save for is kept on the morning screen
-  await page.click('.shelf [data-do="shop"]');
+  await page.click('[data-tab="grow"]');
   await page.click('[data-group="helpers"]');
   await page.click('[data-save="bashir"]');
-  await page.click('button.go[data-do="stall"]');
+  await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   if (!(await page.locator('.saving').count())) problems.push(`${name}: what is being saved for is not on the morning screen`);
   await shot('8a-saving');
@@ -287,7 +307,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
       await page.waitForTimeout(650);
     }
   }
-  await page.click('button.go[data-do="stall"]');
+  await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
   if (has.length !== 31) problems.push(`${name}: not everything could be bought: ${has.join()}`);
@@ -306,7 +326,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(600);
   await page.click('[data-do="topup"]');
   await page.waitForTimeout(600);
-  await page.click('[data-do="stall"]');
+  await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   await page.click('[data-do="open"]');
   await page.evaluate(() => window.chaiCheck.skip(30));
@@ -335,9 +355,15 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(900);
   await shot('9g-ready-to-climb');
   await fits('ready to climb');
+  await page.click('[data-tab="goal"]');
+  await page.waitForTimeout(700);
+  await shot('9g-goal');
+  await fits('goal');
   await page.click('[data-do="advance"]');
   await page.waitForTimeout(700);
   await shot('9h-second-chapter');
+  await page.click('[data-tab="today"]');
+  await page.waitForTimeout(700);
   await page.click('[data-thing="bashir"]');
   await page.waitForTimeout(700);
   const up = await page.evaluate(() => window.chaiCheck.state().game);
@@ -458,7 +484,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   }
   await page.click('#closer');
   await page.waitForTimeout(700);
-  // starting over asks twice
+  // starting over is in the menu, and asks twice
+  await page.click('#soundbtn');
+  await page.waitForTimeout(600);
   await page.click('[data-do="erase"]');
   await page.waitForTimeout(600);
   await page.click('[data-do="erase-yes"]');

@@ -10,16 +10,21 @@
 <body>
 <div id="app" data-phase="before">
   <header id="hud">
-    <div id="cash"></div>
+    <div id="cash"><img id="coin" alt=""><span id="money"></span></div>
     <div id="stars" role="img"></div>
-    <button id="soundbtn" aria-label="Sound">♪</button>
+    <button id="soundbtn" aria-label="Menu"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 2h10v2H1zM1 5h10v2H1zM1 8h10v2H1z"/></svg></button>
   </header>
   <div id="scene">
     <div id="game"></div>
     <div id="over" aria-hidden="true"></div>
+    <div id="today"></div>
     <button id="closer" aria-pressed="false">Look closer</button>
   </div>
-  <main id="panel"></main>
+  <div id="dock">
+    <main id="panel"></main>
+    <div id="act"></div>
+    <nav id="tabs" aria-label="Sections"></nav>
+  </div>
 </div>
 <script type="module" src="./src/main.ts"></script>
 </body>

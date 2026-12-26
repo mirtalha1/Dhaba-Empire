@@ -10,9 +10,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 button:focus-visible { outline: 3px solid #ff8fb4; outline-offset: 2px; }
 button:disabled { opacity: .35; cursor: default; }
 
-#app { height: 100%; display: grid; grid-template-rows: auto minmax(190px, 1fr) minmax(0, auto); grid-template-columns: minmax(0, 1fr); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+/* the menus have one height for each part of the day, whatever tab is up, so the picture does not jump */
+#app { --dock: 58%; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) var(--dock); grid-template-columns: minmax(0, 1fr); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 #hud { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 14px; background: var(--red); }
-#cash { font-size: 29px; white-space: nowrap; }
+#app[data-phase="open"] { --dock: 43%; }
+#cash { display: flex; align-items: center; gap: 8px; font-size: 29px; white-space: nowrap; }
+#cash img { width: 24px; height: 24px; image-rendering: pixelated; }
+h3 { font-family: "Jersey 15", Mukta, system-ui, sans-serif; font-weight: 400; font-size: 22px; line-height: 1.1; }
 #stars { display: flex; gap: 2px; }
 #stars i { width: 18px; height: 18px; background: linear-gradient(90deg, var(--gold) var(--f), #7d0c1f var(--f)); clip-path: polygon(50% 0, 64% 34%, 100% 38%, 73% 62%, 82% 100%, 50% 79%, 18% 100%, 27% 62%, 0 38%, 36% 34%); }
 
@@ -25,8 +29,24 @@ button:disabled { opacity: .35; cursor: default; }
 @keyframes rise { to { transform: translate(-50%, -260%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .coin { animation-duration: 1s; animation-name: fade; } @keyframes fade { to { opacity: 0; } } }
 
-#closer { position: absolute; top: 8px; right: 8px; min-height: 40px; padding: 0 12px; background: var(--card); font-weight: 600; font-size: 15px; box-shadow: 0 3px 0 #1c122655; }
-#panel { padding: 10px 12px 12px; display: grid; gap: 8px; overflow-y: auto; }
+#closer { position: absolute; right: 8px; bottom: 10px; min-height: 40px; padding: 0 12px; background: #053a3de0; color: var(--gold); font: 400 21px/1 "Jersey 15", system-ui, sans-serif; }
+#today { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; gap: 6px; background: #053a3de0; padding: 3px 10px 3px 7px; font-size: 15px; pointer-events: none; }
+#today img { width: 20px; height: 20px; image-rendering: pixelated; }
+#today b { font: 400 20px/1.2 "Jersey 15", system-ui, sans-serif; }
+#dock { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-height: 0; }
+#panel { padding: 10px 12px 12px; display: grid; gap: 8px; align-content: start; overflow-y: auto; overscroll-behavior: contain; }
+#act { display: grid; gap: 6px; padding: 8px 12px; background: var(--well); }
+#act:empty { display: none; }
+#act .go { box-shadow: inset 0 -5px 0 #d98a0b; padding: 2px 8px 6px; line-height: 1; }
+#act .go:active { box-shadow: none; }
+#act .go small { display: block; font: 600 14px/1.3 Mukta, system-ui, sans-serif; }
+#act .go:disabled { opacity: 1; background: #8d7a3a; box-shadow: none; }
+#act .short-note { background: var(--card); }
+#tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--well); }
+#tabs:empty { display: none; }
+#tabs button { position: relative; height: 46px; font: 400 22px/1 "Jersey 15", Mukta, system-ui, sans-serif; color: var(--soft); border-top: 3px solid transparent; }
+#tabs button[aria-current="true"] { color: #fff; border-color: var(--gold); background: var(--ground); }
+#tabs button.new::after { content: ""; position: absolute; width: 8px; height: 8px; background: #ff5f8d; margin: -4px 0 0 4px; }
 .soft { color: var(--soft); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .step { display: grid; grid-template-columns: 1fr 48px 72px 48px; align-items: center; background: var(--card); padding: 2px 2px 2px 10px; font-weight: 600; }
@@ -68,18 +88,21 @@ button.look:focus-visible { outline: 3px solid var(--gold); }
   .step output { font-size: 19px; }
   .go { min-height: 42px; font-size: 23px; }
   .quiet { min-height: 38px; }
+  #act { padding: 5px 8px; }
+  #act .go small { font-size: 12px; }
+  #tabs button { height: 38px; font-size: 20px; }
+  .groups { position: static; }
+  .groups button { min-height: 30px; font-size: 17px; }
 }
 
-/* On a wide screen the picture has the left side and the controls stand beside it. */
+/* On a wide screen the picture has the whole window, and the menus are a card on it that can be folded to its tabs. */
 @media (min-width: 820px) {
-  #app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); }
-  #hud { grid-column: 1 / -1; }
-  #panel { max-height: none; align-content: start; }
-  /* While a morning runs, the street has the whole window and what little there is to do sits on it as a card. */
-  #app[data-phase="open"] { --card: min(320px, 40vw); grid-template-columns: minmax(0, 1fr); }
-  #app[data-phase="open"] #scene { grid-area: 2 / 1; }
-  #app[data-phase="open"] #panel { grid-area: 2 / 1; justify-self: end; align-self: start; width: var(--card); max-height: calc(100% - 16px); margin: 8px; background: var(--ground); box-shadow: 0 3px 0 #1c122655; z-index: 2; }
-  #app[data-phase="open"] #closer { right: calc(var(--card) + 16px); }
+  #app { --card: min(360px, 42vw); grid-template-rows: auto minmax(0, 1fr); }
+  #scene { grid-area: 2 / 1; }
+  #dock { grid-area: 2 / 1; justify-self: end; align-self: start; width: var(--card); max-height: calc(100% - 96px); margin: 8px; background: var(--ground); box-shadow: 0 3px 0 #1c122655; z-index: 2; }
+  #app[data-folded="true"] #panel { display: none; }
+  #closer { right: calc(var(--card) + 16px); }
+  #toast { left: calc(50% - var(--card) / 2); }
 }
 
 /* The shelf, the market and notes. */
@@ -133,8 +156,8 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 @media (max-height: 660px) and (max-width: 819px) { .pot button { min-height: 34px; min-width: 52px; } }
 
 /* a festival is marked off from an ordinary day */
-#soundbtn { flex: none; width: 36px; height: 36px; font-size: 20px; background: transparent; color: inherit; border: 2px solid currentColor; cursor: pointer; }
-#soundbtn.off { opacity: 0.45; text-decoration: line-through; }
+#soundbtn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; }
+#soundbtn svg { width: 24px; height: 24px; fill: currentColor; }
 #soundbox { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: #0c1418cc; }
 #soundbox .card { display: grid; gap: 8px; width: min(360px, 100%); max-height: 100%; overflow: auto; background: var(--card); padding: 14px; border: 2px solid var(--gold); }
 #soundbox h3, #soundbox p { margin: 0; }
@@ -192,7 +215,7 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .lost h3 { grid-column: 1 / -1; margin: 0; font-size: 16px; }
 .lost i { display: block; height: 10px; width: var(--w); background: var(--gold); }
 .lost i.bad { background: #e8677a; }
-#toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 14px; background: var(--card); border: 2px solid var(--gold); font-weight: 600; text-align: center; pointer-events: none; z-index: 3; }
+#toast { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 14px; background: var(--card); border: 2px solid var(--gold); font-weight: 600; text-align: center; pointer-events: none; z-index: 3; }
 
 .goal { margin: 0; }
 .choices { margin: 0; padding-left: 18px; color: var(--soft); }
@@ -214,10 +237,8 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .note.short-note p, .short-line { margin: 0; color: var(--gold); }
 .short-line:empty { display: none; }
 /* the shop: a group at a time, each thing with its picture */
-.shop-head { display: flex; align-items: baseline; justify-content: space-between; }
-.shop-head b { font-size: 24px; color: var(--gold); }
-.groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.groups button { min-height: 38px; background: var(--well); font-weight: 600; font-size: 15px; position: relative; }
+.groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--well); padding: 4px; position: sticky; top: -10px; z-index: 1; }
+.groups button { min-height: 38px; font: 400 19px/1 "Jersey 15", Mukta, system-ui, sans-serif; color: var(--soft); position: relative; }
 .groups button[aria-pressed="true"] { background: var(--gold); color: var(--dink); }
 /* a dot where something is within the money */
 .groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
@@ -238,3 +259,19 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .saving small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; }
 .saving.ready small { color: var(--gold); }
 .saving i { display: block; height: 6px; background: linear-gradient(90deg, var(--gold) var(--w), var(--well) var(--w)); }
+/* the sky at the head of the morning's plan */
+.fore { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: start; }
+.fore img { width: 40px; height: 40px; image-rendering: pixelated; }
+.ripe-row { background: var(--gold); color: var(--dink); padding: 9px 12px; text-align: left; font-weight: 600; }
+/* the road from a khokha to Lahore, and a bar for each thing still asked for */
+.road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; text-align: center; font-size: 13px; line-height: 1.2; color: var(--soft); }
+.road li { position: relative; padding-top: 24px; }
+.road li::before { content: ""; position: absolute; top: 4px; left: calc(50% - 7px); width: 14px; height: 14px; background: var(--well); border: 2px solid var(--soft); z-index: 1; }
+.road li + li::after { content: ""; position: absolute; top: 10px; right: calc(50% + 7px); width: calc(100% - 14px); height: 2px; background: var(--well); }
+.road li.done::before { background: var(--gold); border-color: var(--gold); }
+.road li.here { color: #fff; font-weight: 700; }
+.road li.here::before { background: #c4142d; border-color: #fff; }
+.note.climb li { flex-wrap: wrap; }
+.note.climb li i { display: block; width: 100%; height: 8px; margin-bottom: 4px; background: linear-gradient(90deg, var(--gold) var(--w), var(--well) var(--w)); }
+#soundbox .danger { color: #ff9aa8; }
+#soundbox .quiet { background: var(--well); }

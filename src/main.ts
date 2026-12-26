@@ -4,6 +4,7 @@ import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
 import { portrait } from './views/portrait.ts';
 import { saveFor, saving, wares, type Group } from './rules/shop.ts';
+import { coinIcon, skyIcon } from './screens/icons.ts';
 import { answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
@@ -34,13 +35,13 @@ import { paintPlace } from './views/paint/place.js';
 import { CREW_LINES } from './content/lines.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
-import { panelHtml, updateLive, type View } from './screens/panel.ts';
+import { TODAY, actHtml, panelHtml, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
 import { SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
 import { zoomHtml, type Thing, type OnStreet } from './screens/zoom.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over');
+const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over'), act = $('act'), tabs = $('tabs');
 
 // What the player has, as it was left.
 const fresh = () => newGame(Math.floor(Math.random() * 1e9), Date.now());
@@ -48,7 +49,7 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
-let market = false, shop: Group | null = null, trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
+let tab: Tab = 'today', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
@@ -92,28 +93,40 @@ function soundBox(): void {
   box.id = 'soundbox';
   const radio = g.things.includes('radio'), w = sound.wishes;
   const chip = (what: string, label: string, on: boolean, says = '') => `<button data-sound="${what}" class="${on ? 'on' : ''}" aria-pressed="${on}">${label}${says ? `<small>${says}</small>` : ''}</button>`;
+  const over = g.day < 2 ? '' : erasing
+    ? '<h3>Start over?</h3><p class="soft">Your stall is erased. There is no way back.</p><button data-do="keep">Keep my stall</button><button class="danger" data-do="erase-yes">Erase it and start again</button>'
+    : '<button class="link" data-do="erase">Start over</button>';
   box.innerHTML = `<div class="card"><h3>Sound</h3>${chip('music', w.music ? 'Music is on' : 'Music is off', w.music)}${chip('effects', w.effects ? 'Stall noises are on' : 'Stall noises are off', w.effects)}
     ${radio ? `<h3>The radio</h3>${chip('tune:', 'Follow the day', !w.tune)}${TUNE_NAMES.map((t) => chip(`tune:${t.id}`, t.name, w.tune === t.id, t.says)).join('')}` : '<p class="soft">With a radio on the stall you can pick the tune yourself.</p>'}
-    <button class="link" data-sound="close">Back to the stall</button></div>`;
+    <button class="quiet" data-sound="close">Back to the stall</button>${over}</div>`;
   box.addEventListener('click', (e) => {
     const what = (e.target as Element).closest<HTMLElement>('[data-sound]')?.dataset.sound;
-    if (what === 'close' || e.target === box) return box.remove();
+    const deed = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
+    if (deed) {
+      press(e);
+      // a tap too soon after the last is let go by, and the question stays
+      return deed === 'erase-yes' && !erasing ? box.remove() : soundBox();
+    }
+    if (what === 'close' || e.target === box) { erasing = false; return box.remove(); }
     if (!what) return;
     sound.wake();
     if (what === 'music') sound.set({ music: !sound.wishes.music });
     else if (what === 'effects') sound.set({ effects: !sound.wishes.effects });
     else sound.set({ tune: (what.slice(5) || null) as Mood | null });
     soundBox();
-    showSound();
   });
   document.body.append(box);
 }
-const showSound = () => $('soundbtn').classList.toggle('off', !sound.wishes.music && !sound.wishes.effects);
-$('soundbtn').addEventListener('click', () => { sound.wake(); soundBox(); });
-showSound();
+$('soundbtn').addEventListener('click', () => { sound.wake(); erasing = false; soundBox(); });
 for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => sound.wake(), { capture: true });
 addEventListener('visibilitychange', () => sound.tend());
 
+/** On a wide screen the menus are a card on the picture, which can be folded down to its tabs. */
+const wide = matchMedia('(min-width: 820px)');
+let folded = false;
+wide.addEventListener('change', () => { folded = false; render(); });
+
+($('coin') as HTMLImageElement).src = coinIcon();
 const street = new Street();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -158,11 +171,17 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, shop, trying, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry });
+const view = (): View => ({ g, tab, shop, trying, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
-  if ($('cash').textContent !== text) $('cash').textContent = text;
+  if ($('money').textContent !== text) $('money').textContent = text;
+  // the sky and the day, on a chip over the picture
+  const sky = weatherOf(g), chip = `${g.day} ${sky}`;
+  if ($('today').dataset.v !== chip) {
+    $('today').dataset.v = chip;
+    $('today').innerHTML = `<img src="${skyIcon(sky)}" alt=""><b>Day ${g.day}</b><span>${TODAY[sky][0]}</span>`;
+  }
   const stars = g.stars.toFixed(2);
   if ($('stars').dataset.v !== stars) {
     $('stars').dataset.v = stars;
@@ -210,8 +229,9 @@ function show(): void {
   ].filter(Boolean);
   street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props);
   // the colours are seen as they are while the stall is being chosen for, and a thing tried on stands there for now
-  street.plain = !!shop;
-  const tried = shop && trying ? wares(g).find((w) => w.id === trying) : undefined;
+  const choosing = tab === 'grow' && g.phase === 'before';
+  street.plain = choosing;
+  const tried = choosing && trying ? wares(g).find((w) => w.id === trying) : undefined;
   street.setThings(tried?.of === 'thing' ? [...g.things, tried.id] : g.things, tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
@@ -271,7 +291,11 @@ function paintWares(): void {
 
 function render(): void {
   app.dataset.phase = g.phase;
-  panel.innerHTML = panelHtml(view());
+  app.dataset.folded = String(folded);
+  const now = view();
+  panel.innerHTML = panelHtml(now);
+  act.innerHTML = actHtml(now);
+  tabs.innerHTML = tabsHtml(now);
   // the faces are cut from the same pictures the street uses
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
@@ -294,8 +318,9 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 /** Carry on from another copy that has been saved more often than this one. */
 function adopt(other: Game): void {
   g = other;
-  market = reading = changing = closing = erasing = false;
-  shop = trying = null;
+  tab = 'today';
+  reading = changing = closing = erasing = folded = false;
+  trying = null;
   person = null;
   said = null;
   moving = null;
@@ -345,17 +370,22 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
-  if (group) {
+  if (to) {
+    // on a computer, the tab that is up folds the card away, and opens it again
+    folded = wide.matches && to === tab && !folded;
+    goTo(to as Tab);
+    sound.play('tap');
+  } else if (group) {
     shop = group as Group;
     tryOn(null);
     panel.scrollTop = 0;
   } else if (want !== undefined) {
     saveFor(g, want || null);
     sound.play('tap');
-    if (want) toast('You will see how far you are on the morning screen.');
+    if (want) toast('You will see how far you are on the Plan tab.');
   } else if (tryId !== undefined) {
     tryOn(tryId || null);
     sound.play('tap');
@@ -420,7 +450,7 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'next-shop', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'next-shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -447,11 +477,12 @@ function press(e: Event): void {
         clearOver();
       }
     }
-    else if (act === 'market') { market = true; closing = changing = false; }
+    else if (act === 'market') { zoomed = null; goTo('stock'); }
     else if (act === 'shelf') zoomIn('shelf');
-    else if (act === 'stall') { market = reading = false; shop = null; tryOn(null); }
-    else if (act === 'shop') { shop ??= 'stall'; shop = saving(g)?.ware.group ?? shop; }
+    else if (act === 'stall') goTo('today');
+    else if (act === 'shop') goTo('grow');
     else if (act === 'copy') reading = true;
+    else if (act === 'closecopy') reading = false;
     else if (act === 'parcel') { if (openParcel(g)) sound.play('buy'); }
     else if (act === 'letter') { if (readLetter(g, about === undefined ? undefined : (about as string) === 'tell')) sound.play((g.dada?.n ?? 0) >= LETTER.length ? 'win' : 'tap'); }
     else if (act === 'his' || act === 'mine') {
@@ -497,31 +528,36 @@ function press(e: Event): void {
       // the count of saves carries on, so that the old stall cannot come back from another copy
       g = { ...fresh(), saves: g.saves };
       erasing = false;
+      goTo('today');
       moving = null;
       visiting = null;
       clearOver();
-    } else if (act === 'next') {
+    } else if (act === 'next' || act === 'next-shop') {
       nextDay(g);
-      market = false;
-      person = null;
       said = null;
-      clearOver();
-    } else if (act === 'next-shop') {
-      nextDay(g);
-      market = false;
-      person = null;
-      said = null;
-      shop = saving(g)?.ware.group ?? 'stall';
+      goTo(act === 'next' ? 'today' : 'grow');
       clearOver();
     }
     changedAt = performance.now();
-    if (['shut-yes', 'open', 'next', 'next-shop', 'market', 'stall', 'shop', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (act === 'open') goTo('today');
+    if (['shut-yes', 'open', 'next', 'next-shop', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
   save();
 }
-panel.addEventListener('click', press);
+for (const el of [panel, act, tabs]) el.addEventListener('click', press);
+
+/** Turns to a tab. Whatever was open over it is put away. */
+function goTo(next: Tab): void {
+  if (next !== 'grow') tryOn(null);
+  // the shop opens at whatever is being saved for
+  else if (tab !== 'grow') shop = saving(g)?.ware.group ?? shop;
+  tab = next;
+  person = null;
+  reading = closing = changing = false;
+  panel.scrollTop = 0;
+}
 
 // ---- a short word at the foot of the picture, which goes away by itself
 let toasted = 0;
@@ -604,19 +640,19 @@ card.addEventListener('click', (e) => {
   else press(e);
 });
 const onSomeone = (e: MouseEvent): boolean => g.phase === 'open' && street.personAt(...onPicture(e)) !== null;
-const thingUnder = (e: MouseEvent): Thing | null => (visiting || shop ? null : street.thingAt(...onPicture(e)));
+const thingUnder = (e: MouseEvent): Thing | null => (visiting || tab === 'grow' ? null : street.thingAt(...onPicture(e)));
 $('game').addEventListener('click', (e) => {
   const what = thingUnder(e);
   if (what) return zoomIn(what);
   // a word with whoever was tapped
-  const who = !visiting && !shop && g.phase === 'open' && g.morning ? street.personAt(...onPicture(e)) : null;
+  const who = !visiting && tab !== 'grow' && g.phase === 'open' && g.morning ? street.personAt(...onPicture(e)) : null;
   if (who !== null) {
     const rupees = greet(g.morning!, who);
     sound.play(rupees ? 'coin' : 'tap');
     if (rupees) coin({ type: 'paid', id: who, rupees: 0, tip: rupees });
     return;
   }
-  const crew = !visiting && !shop ? street.crewAt(...onPicture(e)) : null;
+  const crew = !visiting && tab !== 'grow' ? street.crewAt(...onPicture(e)) : null;
   if (crew && crew in CREW_LINES) {
     const { name, lines } = CREW_LINES[crew as keyof typeof CREW_LINES];
     sound.play('tap');
@@ -754,6 +790,7 @@ function mind(): void {
     }
     called = now;
     changedAt = performance.now();
+    if (atCounter(g)) folded = false;
     render();
     if (atCounter(g)) panel.scrollTop = 0;
   }

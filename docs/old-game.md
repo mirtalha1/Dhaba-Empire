@@ -23,6 +23,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | A notice when something is bought | By hand |
 | One shop for everything, decorations and paintings, and trying a thing on before paying | tests/shop.test.ts, tools/look.mjs: every group, a picture for everything, try on |
 | Saving for something, with how much is left | tests/shop.test.ts, tools/look.mjs: the line on the morning screen |
+| The menus: Plan, Stock, Shop (Grow) and Goal tabs at the bottom, one fixed button to open, a chip for the day, a menu with Start over | tools/look.mjs: every tab, the picture keeps its size, the card folds on a computer |
 
 ## Larger parts not brought over yet
 
