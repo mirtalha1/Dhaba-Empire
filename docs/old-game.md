@@ -26,6 +26,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | The TV: the news, a drama with an episode a day, three old films, live cricket and the 1992 final | filmed by hand |
 | Parathas (sada, aloo, anda), samosay, chapli kababs (and qeema naan), nimbu pani, qehwa and kulfi, each with its recipe, stock and drawing | tests/sides.test.ts, filmed by hand |
 | Baba Karam Din's cart and the dish of each season, with a word of him first, a welcome, and going halves on his sacks | tests/baba.test.ts, filmed by hand |
+| Daytime callers: the food inspector, a stranded family, a wallet left behind, the food vlogger (a video that comes out fills the next day), the stall down the road, the qawwals, and those of 14 August, Basant and the mandi | tests/day.test.ts, filmed by hand |
 | Strips of snack packets to sell | tests/game.test.ts, filmed by hand |
 | The tarpaulin over the charpais | tests/rain.test.ts, filmed by hand |
 | The recipe notebook, "use it" for a day like this, and famous blends | tests/notebook.test.ts, filmed by hand |
@@ -37,7 +38,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Recipes for the festival food (iftari, sewaiyan, tikka); staff levels and the hazri register; chai for the bazaar shops and the regulars' credit book; kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba; some daytime visitors (the vlogger, the qawwals, the dhaba down the road and others); the fuller day report ("what earned it"); fridge sizes and the freezer; the borrowed wire before the meter.
+Recipes for the festival food (iftari, sewaiyan, tikka); staff levels and the hazri register; chai for the bazaar shops and the regulars' credit book; kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba; the neighbour who asks for room in your fridge at Bari Eid; the fuller day report ("what earned it"); fridge sizes and the freezer; the borrowed wire before the meter.
 
 Compared again on 27 December 2026 by running both games, going through the first one's rules and the requests made while playing it. The first comparison went by files and feature names, so a single control (brewing time) or a behaviour (putting things away in rain) was never listed.
 

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { DAY, PRICE } from '../src/content/economy.ts';
 import { dayShape, hourAt, spanOf } from '../src/rules/day.ts';
-import { answerVisit, asked, cashNow, change, fetchOffer, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
+import { answerVisit, asked, cashNow, change, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
 import { STAND, WAIT } from '../src/rules/places.ts';
 import { goalFor, goalMet } from '../src/rules/goals.ts';
 import { planVisits, type VisitId } from '../src/rules/visits.ts';
@@ -46,14 +46,14 @@ test('a night’s trading is charged for, and the box still adds up', () => {
 
 test('every day has two choices and a goal, the same before opening as after', () => {
   const seen: VisitId[] = [];
-  for (let day = 1; day <= 12; day++) {
+  for (let day = 1; day <= 14; day++) {
     const two = planVisits(7, day, 240, ['master']);
     assert.equal(two.length, 2, `day ${day}`);
     assert.notEqual(two[0].id, two[1].id);
     assert.ok(two[0].at > 0 && two[0].until <= two[1].at && two[1].until <= 240);
     seen.push(...two.map((v) => v.id));
   }
-  assert.equal(new Set(seen).size, 7, 'all of them come round');
+  assert.equal(new Set(seen).size, 13, 'all of them come round');
   const g = stall(3);
   topUp(g, likelyCups(g));
   const said = goalToday(g);
@@ -79,6 +79,46 @@ test('an answer moves money, cups or the name, and says which', () => {
   assert.equal(g.report!.choices!.length, 2);
   assert.ok(g.report!.other! < 0);
   sums(g);
+});
+
+test('every caller can be answered either way, and the box never goes below nothing', () => {
+  const ids: VisitId[] = ['family', 'inspector', 'wallet', 'vlogger', 'rival', 'qawwal', 'bikers', 'dor', 'salis'];
+  for (const id of ids) for (const yes of [true, false]) for (let seed = 1; seed <= 6; seed++) {
+    const g = stall(seed);
+    start(g);
+    g.morning!.visits = [{ id, at: 0, until: 100 }];
+    run(g, 1);
+    const offered = asked(g)!;
+    assert.ok(offered.ask && offered.yes && offered.no, id);
+    assert.ok(answerVisit(g, yes) !== null || offered.cant, `${id} ${yes}`);
+    assert.ok(cashNow(g) >= 0, `${id} left ${cashNow(g)}`);
+    finish(g);
+    sums(g);
+  }
+});
+
+test('a video that comes out brings more people the next day', () => {
+  let hit = false;
+  for (let seed = 1; seed <= 8 && !hit; seed++) {
+    const g = stall(seed);
+    start(g);
+    g.morning!.visits = [{ id: 'vlogger', at: 0, until: 100 }];
+    run(g, 1);
+    if (!answerVisit(g, true) || g.buzz === undefined) continue;
+    hit = true;
+    assert.equal(g.buzz, g.day + 1);
+    finish(g);
+    nextDay(g);
+    const busy = footfall(g);
+    g.buzz = undefined;
+    assert.ok(busy > footfall(g));
+  }
+  assert.ok(hit);
+});
+
+test('a festival brings its own caller first', () => {
+  assert.equal(planVisits(7, 45, 240, [], 'bikers')[0].id, 'bikers');
+  assert.equal(planVisits(7, 45, 240, [], 'bikers').length, 2);
 });
 
 test('a choice left alone costs nothing', () => {

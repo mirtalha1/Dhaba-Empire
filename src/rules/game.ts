@@ -14,7 +14,7 @@ import { PAGES } from '../content/dada.ts';
 import { festivalById, festivalOn, type FestivalId } from './calendar.ts';
 import { eventOn, eventPeople, eventSlow } from './events.ts';
 import { JHANDI } from '../content/feasts.ts';
-import { feastPerks, flagsSold, newRamzan, type Feasts } from './feasts.ts';
+import { feastPerks, flagsSold, mandiOn, newRamzan, type Feasts } from './feasts.ts';
 import { fairPrice, willing, type Recipe } from './cup.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
@@ -22,7 +22,7 @@ import { CHAPTERS } from '../content/chapters.ts';
 import { PARTS_OF_LAHORE, SENT, TAKE, TOWNS, type CityId, type Spot } from '../content/cities.ts';
 import { dayShape, hourAt, spanOf } from './day.ts';
 import { goalFor, goalMet, goalText, watchGoal, type DayGoal } from './goals.ts';
-import { apply, offer, outcome, planVisits, waiting, type Debt, type Offer, type VisitId } from './visits.ts';
+import { apply, offer, outcome, planVisits, waiting, type Debt, type Festive, type Offer, type VisitId } from './visits.ts';
 import { advance, closeEarly, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
 import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupGoods, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
@@ -128,6 +128,8 @@ export interface Game {
   heard: string[];
   /** Cups drunk on trust, to be paid for later. */
   debts?: Debt[];
+  /** The day a vlogger's video is going round. */
+  buzz?: number;
   settings: Settings;
   shelf: Stock;
   /** Packs bought since the last morning, which may still be taken back. */
@@ -263,7 +265,7 @@ export function moreToBuy(g: Game, money: number): { packs: Larder; cost: number
 function crowd(g: Game, day: number): number {
   const sky = weatherFor(day, g.seed), perks = perksOf(g.things), event = eventOf(g, day);
   const day0 = dayShape(day, chapterOf(g), g.things.includes('meter'), eveningOf(g, day));
-  return day0.crowd * babaDraws(g) * (event ? eventPeople(event, g.things) : 1) * peopleIn(sky, perks) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
+  return day0.crowd * babaDraws(g) * buzzOf(g, day) * (event ? eventPeople(event, g.things) : 1) * peopleIn(sky, perks) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
 }
 
 /** Whether ice is any use this morning: hot, a matka to put it in, and no lassi to sell. */
@@ -410,7 +412,14 @@ export const goalToday = (g: Game): DayGoal => (g.phase === 'open' && g.morning?
 /** The people with names who have been by. */
 const met = (g: Game): Who[] => (Object.keys(g.people) as Who[]).filter((w) => g.people[w].met);
 
-const visitCtx = (g: Game) => ({ money: Math.max(0, spare(g)), seed: g.seed, day: g.day, milk: pricesOf(g).milk });
+const visitCtx = (g: Game) => ({ money: Math.max(0, spare(g)), seed: g.seed, day: g.day, milk: pricesOf(g).milk, likely: goalToday(g).kind === 'cups' ? goalToday(g).target : footfall(g) });
+/** Who the day of the year brings to the counter, if anybody. */
+function festiveOf(g: Game): Festive | null {
+  const on = festivalOn(g.day);
+  if (on?.festival.id === 'azadi') return 'bikers';
+  if (on?.festival.id === 'basant' && on.n === 1) return 'dor';
+  return mandiOn(g.day) && !mandiOn(g.day + 1) ? 'salis' : null;
+}
 /** The choice waiting at the counter, in words. */
 export function asked(g: Game): (Offer & { id: VisitId }) | null {
   const v = g.phase === 'open' && g.morning ? waiting(g.morning) : null;
@@ -424,6 +433,7 @@ export function answerVisit(g: Game, yes: boolean): string | null {
   apply(m!, o);
   if (o.debt) (g.debts ??= []).push(o.debt);
   if (o.friend) g.people[o.friend].cups += 1;
+  if (o.buzz) g.buzz = g.day + 1;
   v.answer = yes ? 'yes' : 'no';
   v.said = o.said;
   return o.said;
@@ -446,11 +456,14 @@ function remembered(g: Game): Settings | null {
 
 /** His cart stops a few people of its own. */
 const babaDraws = (g: Game): number => (babaStage(g) === 'here' ? BABA.more : 1);
+/** How much busier a vlogger's video makes the day it goes round. */
+export const BUZZ = 1.35;
+const buzzOf = (g: Game, day: number): number => (g.buzz === day ? BUZZ : 1);
 
 /** What the things do today, with the good word of friends added. */
 function todaysPerks(g: Game) {
   const perks = perksOf(inUse(g.things, weatherOf(g))), event = eventOf(g), feast = feastPerks(g);
-  const more = perks.more * babaDraws(g) * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
+  const more = perks.more * babaDraws(g) * buzzOf(g, g.day) * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
   return { ...perks, more, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow };
 }
 
@@ -531,7 +544,7 @@ export function open(g: Game): boolean {
   g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { ...shape, stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: g.ice ?? 0 }), larder: larderOf(g.things, g.larder) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
   g.morning.goal = goal;
   if (babaStage(g) === 'here') g.morning.baba = { odds: babaDish(g.day).odds[weatherOf(g)], share: babaShare(g) };
-  g.morning.visits = planVisits(g.seed, g.day, spanOf(g.morning), met(g));
+  g.morning.visits = planVisits(g.seed, g.day, spanOf(g.morning), met(g), festiveOf(g));
   g.phase = 'open';
   g.away = null;
   return true;

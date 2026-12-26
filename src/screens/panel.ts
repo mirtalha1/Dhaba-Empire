@@ -96,7 +96,8 @@ const babaCard = (g: Game): string => {
 function cards(v: View): string {
   const g = v.g;
   const after = v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
-  return after + babaCard(g) + WHO.map((who) => {
+  const viral = g.phase === 'before' && g.buzz === g.day ? '<div class="note"><p>The vlogger’s video is going round. Expect a much bigger crowd today.</p></div>' : '';
+  return after + viral + babaCard(g) + WHO.map((who) => {
     const card = cardOf(who, g.people[who]);
     if (!card) return '';
     const buttons = card.ask
