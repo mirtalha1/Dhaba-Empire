@@ -2,6 +2,7 @@
 // saved as it stands. No drawing and no page code.
 import { AWAY, FIRST_SHELF, GOODS, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
+import { buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { festivalById, festivalOn, type FestivalId } from './calendar.ts';
 import { eventOn, eventPeople, eventSlow } from './events.ts';
 import { JHANDI } from '../content/feasts.ts';
@@ -25,6 +26,7 @@ export interface Home {
   cash: number;
   stars: number;
   things: ThingId[];
+  decor?: Decor;
   since: number[];
   served: number;
   people: Memories;
@@ -95,6 +97,8 @@ export interface Game {
   owed: number;
   /** The small things bought for the stall. */
   things: ThingId[];
+  /** What has been chosen for its look. */
+  decor?: Decor;
   /** The town this stall stands in, and the morning it opened there; neither for Lalamusa. */
   city?: CityId;
   arrived?: number;
@@ -139,6 +143,10 @@ const before = (g: Game): number => (g.arrived ?? 1) - 1;
 /** Whoever minds the old stall is not there to be hired at the new one. */
 const away = (g: Game) => (id: string) => !!g.city && id === g.home?.manager;
 export const offeredNow = (g: Game) => offered(g.things, g.day - before(g), g.since?.map((d) => d - before(g))).filter((t) => !away(g)(t.id));
+/** The pieces for the stall's look that are on sale this morning, and buying one. */
+export const piecesNow = (g: Game) => onSale(g, g.day - before(g), g.since?.map((d) => d - before(g)));
+export const piecesBefore = (g: Game) => onSale(g, g.day - before(g) - 1, g.since?.map((d) => d - before(g)));
+export const buyLook = (g: Game, id: string): boolean => g.phase === 'before' && buyPiece(g, id, g.day - before(g), g.since?.map((d) => d - before(g)));
 export const comingTomorrow = (g: Game) => comingNext(g.things, g.day - before(g), g.since?.map((d) => d - before(g)));
 /** What a pack of each thing costs this player on a given morning. */
 export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
@@ -240,7 +248,7 @@ export function getReady(g: Game): boolean {
 /** What the things do today, with the good word of friends added. */
 function todaysPerks(g: Game) {
   const perks = perksOf(g.things), event = eventOf(g), feast = feastPerks(g);
-  const more = perks.more * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
+  const more = perks.more * drawOf(g) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
   return { ...perks, more, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow };
 }
 
@@ -298,8 +306,8 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   if (!canMove(g) || !managers(g).includes(manager) || !TAKE.includes(take as (typeof TAKE)[number])) return false;
   const along = Math.min(take, g.cash);
   const sends = Math.max(500, Math.round(((g.report?.took ?? 4000) * SENT) / 50) * 50);
-  g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, since: g.since ?? [], served: g.served ?? 0, people: g.people, pet: !!g.feasts?.pet };
-  Object.assign(g, { city: spot, arrived: g.day, cash: along, stars: NAME.start, things: [], since: [], served: 0, people: blankMemories(), heard: [], shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, report: null, morning: null, away: null });
+  g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, decor: g.decor, since: g.since ?? [], served: g.served ?? 0, people: g.people, pet: !!g.feasts?.pet };
+  Object.assign(g, { city: spot, arrived: g.day, cash: along, stars: NAME.start, things: [], decor: undefined, since: [], served: 0, people: blankMemories(), heard: [], shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, report: null, morning: null, away: null });
   delete g.ready;
   delete g.feasts;
   return true;

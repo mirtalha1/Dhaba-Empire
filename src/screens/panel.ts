@@ -7,9 +7,12 @@ import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/cal
 import { CHAPTERS } from '../content/chapters.ts';
 import { eventHelp } from '../rules/events.ts';
 import { cards as feastCards } from '../rules/feasts.ts';
+import { DECOR_KINDS, PIECES } from '../content/decor.ts';
+import { looks, owned, room } from '../rules/decor.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
+import { piecesBefore, piecesNow } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
@@ -20,6 +23,8 @@ export interface View {
   g: Game;
   /** Which of the two faces of the morning is up. */
   market: boolean;
+  /** Choosing the look of the stall. */
+  decorating: boolean;
   changing: boolean;
   erasing: boolean;
   /** Whose page is open. */
@@ -94,6 +99,31 @@ function page(g: Game, who: Who): string {
 function thingRow(g: Game, t: Thing): string {
   const cost = priceOfThing(g, t.id);
   return `<div class="shelf thing"><span>${t.name}<small>${t.does}</small></span><button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}"${g.cash >= cost ? '' : ' disabled'}>Buy<small>${rupees(cost)}</small></button></div>`;
+}
+
+/** The way to choosing the stall's look, once there is anything to choose. */
+function lookRow(g: Game): string {
+  const sale = piecesNow(g), before = piecesBefore(g), fresh = sale.filter((p) => !before.some((x) => x.id === p.id));
+  if (!sale.length && !g.decor?.own.length) return '';
+  return `<div class="shelf"><span>Your stall’s look<small>${fresh.length ? `New today: ${fresh.map((p) => p.name).join(', ')}.` : 'Cloth, paint and pieces that you choose.'}</small></span><button class="pack" data-do="decorate">Decorate</button></div>`;
+}
+
+/** Every place that can be dressed, with what is owned for it and what is on sale. */
+function decorate(g: Game): string {
+  const sale = piecesNow(g);
+  const chip = (key: string, label: string, note: string, on: boolean, off = false) => `<button class="pack${on ? ' on' : ''}" data-look="${key}" aria-pressed="${on}"${off ? ' disabled' : ''}>${label}<small>${note}</small></button>`;
+  const rows = DECOR_KINDS.map((k) => {
+    const have = owned(g, k.id), buy = sale.filter((p) => p.kind === k.id);
+    if (!room(g.things, k.id) || (!have.length && !buy.length)) return '';
+    const up = looks(g)[k.id];
+    return `<h3>${k.name}</h3><div class="picks">${chip(`${k.id}.`, k.bare, up ? 'Take down' : 'Now', !up)}${have.map((p) => chip(`${k.id}.${p.id}`, p.name, up === p.id ? 'Now' : 'Yours', up === p.id)).join('')}${buy.map((p) => chip(`buy.${p.id}`, p.name, `Buy · ${rupees(p.rupees!)}`, false, g.cash < p.rupees!)).join('')}</div>`;
+  }).join('');
+  const earn = PIECES.filter((p) => p.earn && !g.decor?.own.includes(p.id));
+  return `<h2>Your stall’s look</h2>
+    <p class="soft">A good-looking stall stops more people, up to one in ten more. What you buy stays yours, so change it whenever you like.</p>
+    ${rows}
+    ${earn.length ? `<h3>Keepsakes not yet won</h3><p class="soft">${earn.map((p) => `<b>${p.name}.</b> ${p.earn}.`).join('<br>')}</p>` : ''}
+    <button class="go" data-do="stall">Done</button>`;
 }
 
 /** Where the climb stands: the chapter, what it still asks, and the step up once all of it is done. */
@@ -245,6 +275,7 @@ export function panelHtml(v: View): string {
     if (v.moving) return moving(g, v.moving);
     if (v.visiting && g.home) return homeVisit(g);
     if (v.market) return market(v);
+    if (v.decorating) return decorate(g);
     if (v.person) return page(g, v.person);
     const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
     const season = seasonOf(g.day), sky = weatherOf(g);
@@ -266,6 +297,7 @@ export function panelHtml(v: View): string {
       ${controls(g)}
       <div class="shelf"><span>On the shelf: enough for <b>${cups(ready)}</b><small>About ${likelyCups(g)} may want one today.</small></span><button class="pack" data-do="market">Market</button></div>
       ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
+      ${lookRow(g)}
       ${bus(g)}
       ${g.day > 1 && !ripe(g) ? climb(g) : ''}
       <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>

@@ -129,6 +129,7 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 #soundbox button small { display: block; }
 #soundbox button.on { background: var(--gold); color: #241a26; }
 .note.town { border-color: #3fbcae; }
+.picks button.on { outline: 3px solid var(--gold); outline-offset: -3px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .picks .pack { flex: 1 1 40%; min-height: 44px; }
 .picks .pack:disabled { opacity: 0.45; }

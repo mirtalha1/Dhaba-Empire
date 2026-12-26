@@ -2,16 +2,20 @@
 import { C, type Ctx } from '../draw.ts';
 import type { Layout } from '../../layout.ts';
 import { edged } from './pen.ts';
+import { paintWall } from './decor.ts';
 
 /** The room behind the table. It stands behind whoever serves, so it is painted on its own. */
-export function paintFineRoom(c: Ctx, l: Layout, d: number, has: (id: string) => boolean): void {
+export function paintFineRoom(c: Ctx, l: Layout, d: number, has: (id: string) => boolean, wall?: string): void {
   const { x: x0, width: w, base: b } = l.stall;
   const left = x0 - 13, right = x0 + w + 12;
   edged(c, d, (p) => {
-    p.rect(left, b - 40, right - left, 39, '#b8603c');
-    for (let row = 0, y = b - 39; y < b - 2; row++, y += 2.6) {
-      p.rect(left, y + 2.2, right - left, 0.35, '#e2b48a');
-      for (let x = left + (row % 2) * 2.6; x < right; x += 5.2) p.rect(x, y, 0.35, 2.2, '#e2b48a');
+    if (wall) paintWall(p, left, right, b, wall);
+    else {
+      p.rect(left, b - 40, right - left, 39, '#b8603c');
+      for (let row = 0, y = b - 39; y < b - 2; row++, y += 2.6) {
+        p.rect(left, y + 2.2, right - left, 0.35, '#e2b48a');
+        for (let x = left + (row % 2) * 2.6; x < right; x += 5.2) p.rect(x, y, 0.35, 2.2, '#e2b48a');
+      }
     }
     // the painted border the truck way, along the top and the foot
     p.rect(left, b - 40, right - left, 3, C.teal);

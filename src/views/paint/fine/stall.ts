@@ -2,10 +2,11 @@
 import { C, mix, sheet, type Ctx } from '../draw.ts';
 import type { Layout } from '../../layout.ts';
 import { edged, Pen, type Pt } from './pen.ts';
+import { paintCloth, paintSeatCloth } from './decor.ts';
 
 const STEEL = '#c3d0d6', STEEL_D = '#8697a2', STEEL_L = '#f2f8fa';
 
-export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly string[] = []): void {
+export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly string[] = [], cloth?: string): void {
   const has = (id: string): boolean => things.includes(id), painted = has('paint');
   // the steel kettle, or the brass one
   const [KET, KET_D, KET_L] = has('kettle') ? ['#dca63e', '#a5701c', '#ffe6a8'] : [STEEL, STEEL_D, STEEL_L];
@@ -66,6 +67,8 @@ export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly st
       p.oval(x + 2.4, mid, 0.25, 0.25, C.white);
     }
   });
+
+  if (cloth) paintCloth(c, x0, w, top, d, cloth);
 
   // the burner, its ring of blue flame, and the big kettle. The left end of the table is kept for the wash tub
   edged(c, d, (p) => {
@@ -415,7 +418,7 @@ export function paintFineUmbrella(c: Ctx, l: Layout, d: number): void {
 }
 
 /** A charpai: a wooden frame laced with string, its seat six units off the ground. `front` is the line its front legs stand on. */
-export function paintFineCharpai(c: Ctx, x: number, width: number, front: number, d: number): void {
+export function paintFineCharpai(c: Ctx, x: number, width: number, front: number, d: number, cloth?: string): void {
   new Pen(c, d).oval(x + width / 2, front - 0.4, width / 2 + 1, 2, 'rgba(42,20,48,.28)');
   edged(c, d, (p) => {
     // the back legs and rail
@@ -425,6 +428,7 @@ export function paintFineCharpai(c: Ctx, x: number, width: number, front: number
     p.poly([[x + 1.8, front - 10.6], [x + width - 1.8, front - 10.6], [x + width, front - 5.4], [x, front - 5.4]], '#d9bd84');
     for (let i = 0; i < width - 5; i += 2) { p.line([[x + 2.4 + i, front - 10.4], [x + 4.4 + i, front - 5.6]], 0.3, '#a9854f'); p.line([[x + 4.4 + i, front - 10.4], [x + 2.4 + i, front - 5.6]], 0.3, '#f1dcab'); }
     for (const [at, to] of [[x + 1.8, x], [x + width - 1.8, x + width]]) p.line([[at, front - 10.6], [to, front - 5.4]], 0.9, C.wood);
+    if (cloth) paintSeatCloth(p, x, width, front, cloth);
     // the front rail, turned legs with painted rings
     p.rect(x - 0.3, front - 5.6, width + 0.6, 1.5, C.lwood);
     p.rect(x - 0.3, front - 4.4, width + 0.6, 0.5, C.dwood);

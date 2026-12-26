@@ -18,6 +18,8 @@ import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFi
 import { PEOPLE } from '../content/characters.ts';
 import { paintFineCharpai, paintFineCup, paintFineDari, paintFineJhandi, paintFineMilkCan, paintFineRoof, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
+import { paintFloor, paintKeepsake, paintRoofPiece } from './paint/fine/decor.ts';
+import type { DecorKind } from '../content/decor.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
 
@@ -112,6 +114,8 @@ export class Street extends Phaser.Scene {
   private slateSign: Phaser.GameObjects.Image | null = null;
   /** The small things that have been bought for the stall. */
   private things: readonly string[] = [];
+  /** The pieces chosen for its look. */
+  private dress: Partial<Record<DecorKind, string>> = {};
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
   private focus: Focus = 'road';
@@ -186,9 +190,10 @@ export class Street extends Phaser.Scene {
     }
   }
 
-  setThings(things: readonly string[]): void {
-    if (things.join() === this.things.join()) return;
+  setThings(things: readonly string[], look: Partial<Record<DecorKind, string>> = {}): void {
+    if (things.join() === this.things.join() && JSON.stringify(look) === JSON.stringify(this.dress)) return;
     this.things = [...things];
+    this.dress = { ...look };
     if (this.ready) { this.aim(); this.paintScene(); this.hireCook(); this.hireHands(); }
   }
 
@@ -301,7 +306,9 @@ export class Street extends Phaser.Scene {
     if (focus === 'stone') return { x: within(l.stone.x + 4.5 - vw / 2, l.w - vw), y: within(l.stone.y - 8 - vh / 2, l.h - vh), unit };
     // the table a little above the middle, without cutting off the maker's head. With a hall upstairs as much of it
     // is taken in as leaves the drinkers their feet
-    const usual = Math.min(b + 34 - vh, b - 46), top = this.things.includes('hall') ? Math.min(usual, Math.max(b - 80, b + 28 - vh)) : usual;
+    const usual = Math.min(b + 34 - vh, b - 46), hall = this.things.includes('hall');
+    // whatever stands on the roof, or on the hall over it
+    const high = this.dress.roof ? (hall ? 90 : 64) : hall ? 80 : 0, top = high ? Math.min(usual, Math.max(b - high, b + 28 - vh)) : usual;
     return { x: within(l.stall.x + 26 - vw / 2, l.w - vw), y: within(top, l.h - vh), unit };
   }
 
@@ -330,7 +337,7 @@ export class Street extends Phaser.Scene {
   private scenery(focus: Focus): Piece[] {
     const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
     const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
-      key: `${name}-${w}-${this.field}-${this.festival}-${this.event}-${this.props.join('+')}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
+      key: `${name}-${Object.values(this.dress).join('.')}-${w}-${this.field}-${this.festival}-${this.event}-${this.props.join('+')}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
       x: crop.x,
       y: crop.y,
@@ -340,20 +347,24 @@ export class Street extends Phaser.Scene {
       piece('sky', 0, (c) => paintFineSky(c, l, w, d, this.night)),
       piece('land', 2, (c) => paintFineLand(c, l, w, d, this.field, this.town)),
       // the stall and the stone sort by the line they stand on, so people in front are drawn over them, and not behind
-      piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things)),
+      piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things, this.dress.cloth)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
     ];
     const has = (id: string) => this.things.includes(id);
     // a brick room comes with a roof of its own, of tin
     const tin = has('tin') || has('pakka'), roof = has('chhappar') || tin;
     if (has('pakka')) {
-      list.push(piece(`room-${this.things.join('+')}`, l.stall.base - 12, (c) => paintFineRoom(c, l, d, has)));
+      list.push(piece(`room-${this.things.join('+')}`, l.stall.base - 12, (c) => paintFineRoom(c, l, d, has, this.dress.wall)));
       list.push(piece(`upper-${this.things.join('+')}`, l.stall.base + 5.6, (c) => paintFineUpper(c, l, d, has)));
     }
     if (has('tandoor')) list.push(piece('tandoor', l.stall.base - 4, (c) => paintFineTandoor(c, l, d)));
     if (has('parking')) list.push(piece('parking', l.road - 1, (c) => paintFineParking(c, l, d)));
     if (has('billboard')) list.push(piece('billboard', 2.5, (c) => paintFineBillboard(c, l, d)));
     if (this.things.includes('jhandi') && !has('pakka')) list.push(piece(roof ? 'jhandi-under' : 'jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d, roof)));
+    const { floor, roof: crest, keep } = this.dress;
+    if (floor) list.push(piece('floor', 2.6, (c) => paintFloor(c, l, d, floor)));
+    if (crest && roof) list.push(piece('crest', l.stall.base + 5.7, (c) => paintRoofPiece(c, l, d, l.stall.base - (has('hall') ? 74.4 : 49), crest)));
+    if (keep) list.push(piece('keepsake', l.stall.base - 2, (c) => paintKeepsake(c, l, d, keep)));
     if (this.things.includes('dari')) list.push(piece('dari', 3, (c) => paintFineDari(c, l, d)));
     if (roof) list.push(piece(tin ? 'tin' : 'thatch', l.stall.base + 5, (c) => paintFineRoof(c, l, d, tin)));
     else if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
@@ -373,7 +384,7 @@ export class Street extends Phaser.Scene {
     if (out('balloons')) list.push(piece('balloons', l.stall.base + 12, (c) => paintFineBalloons(c, l, d)));
     if (out('flag-small') || out('flag-big')) list.push(piece('flag', l.stall.base + 3, (c) => paintFineFlag(c, l, d, out('flag-big'))));
     // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
-    for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d))); }
+    for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, this.dress.seat))); }
     return list;
   }
 

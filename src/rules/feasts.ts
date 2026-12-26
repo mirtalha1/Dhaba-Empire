@@ -4,6 +4,7 @@ import { THINGS } from '../content/economy.ts';
 import { festivalOn, YEAR_DAYS } from './calendar.ts';
 import { makeRng } from './rng.ts';
 import type { Weather } from './weather.ts';
+import { keepsake, type Decor } from './decor.ts';
 
 export interface Goat { k: number; /** what was paid, once he is yours */ paid?: number; looked: string[]; refused?: boolean; year: number }
 
@@ -29,7 +30,7 @@ export interface Feasts {
 /** What this needs to know of the game, and may change. */
 export interface Holder {
   day: number; seed: number; cash: number; stars: number; phase: string;
-  things: readonly string[]; since?: readonly number[]; city?: string; feasts?: Feasts;
+  things: readonly string[]; since?: readonly number[]; city?: string; feasts?: Feasts; decor?: Decor;
   people: { master: { met: number } };
   /** The morning under way, whose name is what will be carried on. */
   morning?: { stars: number } | null;
@@ -164,12 +165,13 @@ export function choose(g: Holder, cardId: string, optionId: string): boolean {
     f.fed = (f.fed ?? 0) + t.fed;
     praise(g, t.name);
   } else if (cardId === 'eidi') f.glad = { till: g.day + GLAD_FOR, pace: EIDI.find((x) => x.id === optionId)!.pace };
-  else if (cardId === 'flag') praise(g, FLAGS.find((x) => x.id === optionId)!.name);
+  else if (cardId === 'flag') { praise(g, FLAGS.find((x) => x.id === optionId)!.name); keepsake(g, 'parcham'); }
   else if (cardId === 'jhandi') f.flags = Number(optionId);
   else if (cardId === 'class') praise(g, CLASS.name);
   else if (cardId === 'roof' && optionId === 'kids') praise(g, ROOF.kids);
   else if (cardId === 'cow') praise(g, COW.name);
   else if (cardId === 'share') {
+    keepsake(g, 'haar');
     if (optionId === 'keep') f.pet = true;
     else {
       const flaw = flawOf(g, f.goat!.k);
@@ -209,6 +211,7 @@ export function beat(g: Holder, id: string): void {
   const f = feastsOf(g);
   if (f.beaten?.includes(id)) return;
   (f.beaten ??= []).push(id);
+  keepsake(g, 'guddi');
   praise(g, PECHA_NAME);
 }
 
