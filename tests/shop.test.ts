@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { THINGS } from '../src/content/economy.ts';
+import { PIECES } from '../src/content/decor.ts';
+import { buyThing, newGame, offeredNow, type Game } from '../src/rules/game.ts';
+import { earning, GROUPS, saveFor, saving, wares } from '../src/rules/shop.ts';
+
+const stall = (day = 1): Game => ({ ...newGame(1, 0), day, cash: 100 });
+
+test('everything the stall can have is in the shop, in a group, with a price or the way to win it', () => {
+  const all = wares(stall());
+  assert.deepEqual(all.map((w) => w.id).sort(), [...THINGS, ...PIECES].map((x) => x.id).sort());
+  for (const w of all) {
+    assert.ok(GROUPS.some((x) => x.id === w.group), w.id);
+    assert.ok(w.price! > 0 || w.lock, w.id);
+    if (w.state === 'later') assert.ok(w.lock, w.id);
+  }
+});
+
+test('what the shop calls on sale is what can be bought, and something small is there on the first morning', () => {
+  for (const day of [1, 4, 12, 30]) {
+    const g = stall(day);
+    assert.deepEqual(wares(g).filter((w) => w.of === 'thing' && w.state === 'buy').map((w) => w.id).sort(), offeredNow(g).map((t) => t.id).sort());
+  }
+  assert.ok(wares(stall()).some((w) => w.state === 'buy' && w.price! <= 200));
+  // a thing still to come names the morning
+  assert.equal(wares(stall(2)).find((w) => w.id === 'radio')!.lock, 'On sale from day 6');
+});
+
+test('saving for something says what is still to go, and about how many days at the last few days’ earnings', () => {
+  const g = stall(6);
+  saveFor(g, 'radio');
+  assert.equal(earning(g), null);
+  assert.deepEqual([saving(g)!.short, saving(g)!.days], [600, null]);
+  g.takings = [200, 300, 250];
+  assert.equal(saving(g)!.days, 3);
+  g.cash = 900;
+  assert.deepEqual([saving(g)!.short, saving(g)!.days], [0, 0]);
+  assert.ok(buyThing(g, 'radio'));
+  assert.equal(saving(g), null, 'nothing is saved for once it is owned');
+  saveFor(g, 'nothing-there');
+  assert.equal(g.saving, undefined);
+});
+
+test('a day’s trading is remembered for the estimate', async () => {
+  const { open, run, topUp } = await import('../src/rules/game.ts');
+  const g = newGame(3, 0);
+  for (let day = 0; day < 4; day++) {
+    topUp(g, 20);
+    assert.ok(open(g));
+    while (g.phase === 'open') run(g, 10);
+    const { nextDay } = await import('../src/rules/game.ts');
+    nextDay(g);
+  }
+  assert.equal(g.takings!.length, 3);
+});

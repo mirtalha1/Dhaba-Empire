@@ -3,7 +3,7 @@
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
 import { AWAY, EXTRAS, FIRST_SHELF, GOODS, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
-import { buyPiece, drawOf, onSale, type Decor } from './decor.ts';
+import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
 import { PAGES } from '../content/dada.ts';
 import { festivalById, festivalOn, type FestivalId } from './calendar.ts';
@@ -161,6 +161,10 @@ export interface Game {
   away: AwayReport | null;
   /** When the player was last here. */
   seen: number;
+  /** What was picked in the shop to save for. */
+  saving?: string;
+  /** What each of the last few days left in the box. */
+  takings?: number[];
 }
 
 export const newGame = (seed: number, now: number): Game => ({
@@ -177,6 +181,8 @@ export const eventOf = (g: Game, day: number = g.day) => eventOn(day, g.seed, g.
 export const eveningOf = (g: Game, day: number = g.day): boolean => townOf(g).evening || festivalOn(day)?.festival.id === 'ramzan';
 /** Mornings are counted on for the calendar, but a new stall's own things start again from its first one. */
 const before = (g: Game): number => (g.arrived ?? 1) - 1;
+/** The morning as the stall's things count it: a stall in a new city starts counting again. */
+export const stallDay = (g: Game): number => g.day - before(g);
 /** Whoever minds the old stall is not there to be hired at the new one. */
 const away = (g: Game) => (id: string) => !!g.city && id === g.home?.manager;
 export const offeredNow = (g: Game) => offered(g.things, g.day - before(g), g.since?.map((d) => d - before(g))).filter((t) => !away(g)(t.id));
@@ -451,6 +457,8 @@ export const canAdvance = (g: Game): boolean => g.phase === 'before' && !!CHAPTE
 export function advanceChapter(g: Game): boolean {
   if (!canAdvance(g)) return false;
   g.since = [...(g.since ?? []), g.day];
+  // the first proper dhaba is marked with its first note, framed
+  if (g.since.length === 1) keepsake(g, 'note');
   return true;
 }
 
@@ -578,6 +586,8 @@ function close(g: Game): void {
   if (page) g.report.copy = page;
   g.stars = m.stars;
   g.served = (g.served ?? 0) + t.sold;
+  // the last few days' earnings, to say how long saving for something will take
+  g.takings = [...(g.takings ?? []), g.cash - before].slice(-3);
   g.heard = m.heard;
   settle(g.people, guests, g.day);
   g.phase = 'done';

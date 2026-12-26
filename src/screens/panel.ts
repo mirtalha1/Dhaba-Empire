@@ -13,12 +13,12 @@ import { CHOICE, INTRO, LETTER, PAGES } from '../content/dada.ts';
 import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS } from '../rules/dada.ts';
 import { COPY } from '../views/paint/copy.js';
 import type { Spice } from '../rules/things.ts';
-import { DECOR_KINDS, PIECES } from '../content/decor.ts';
-import { looks, owned, room } from '../rules/decor.ts';
+import { GROUPS, saving, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
+import type { ThingId } from '../rules/things.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
-import { asked, goalToday, piecesBefore, piecesNow } from '../rules/game.ts';
+import { asked, goalToday, leavesTooLittle } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, shortages, pricesOf, topUpCost, weatherOf, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
@@ -31,8 +31,9 @@ export interface View {
   g: Game;
   /** Which of the two faces of the morning is up. */
   market: boolean;
-  /** Choosing the look of the stall. */
-  decorating: boolean;
+  /** The shop, open at one group, and what is being looked at on the stall. */
+  shop: Group | null;
+  trying: string | null;
   /** Dada's copy is open. */
   reading: boolean;
   changing: boolean;
@@ -112,32 +113,65 @@ function page(g: Game, who: Who): string {
 
 function thingRow(g: Game, t: Thing): string {
   const cost = priceOfThing(g, t.id);
-  return `<div class="shelf thing"><span>${t.name}<small>${t.does}</small></span><button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}"${g.cash >= cost ? '' : ' disabled'}>Buy<small>${rupees(cost)}</small></button></div>`;
+  // what is beyond the box today can be saved for
+  const button = g.cash >= cost ? `<button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}">Buy<small>${rupees(cost)}</small></button>`
+    : `<button class="pack" data-save="${t.id}" aria-label="Save for ${t.name}, Rs ${cost}">Save for it<small>${rupees(cost)}</small></button>`;
+  return `<div class="shelf thing"><span>New: ${t.name}<small>${t.does}</small></span>${button}</div>`;
 }
 
-/** The way to choosing the stall's look, once there is anything to choose. */
-function lookRow(g: Game): string {
-  const sale = piecesNow(g), before = piecesBefore(g), fresh = sale.filter((p) => !before.some((x) => x.id === p.id));
-  if (!sale.length && !g.decor?.own.length) return '';
-  return `<div class="shelf"><span>Your stall’s look<small>${fresh.length ? `New today: ${fresh.map((p) => p.name).join(', ')}.` : 'Cloth, paint and pieces that you choose.'}</small></span><button class="pack" data-do="decorate">Decorate</button></div>`;
+/** How long saving will take, in words. */
+function howLong(g: Game, sv: Saving): string {
+  if (sv.short) return `${rupees(sv.short)} to go${sv.days === null ? '' : ` · about ${sv.days} ${sv.days === 1 ? 'day' : 'days'}`}`;
+  if (sv.ware.state === 'later') return `Money ready. ${sv.ware.lock}.`;
+  return sv.ware.of === 'thing' && leavesTooLittle(g, sv.ware.id as ThingId) ? 'You have enough, but keep some back for stock.' : 'You have enough now.';
 }
 
-/** Every place that can be dressed, with what is owned for it and what is on sale. */
-function decorate(g: Game): string {
-  const sale = piecesNow(g);
-  const chip = (key: string, label: string, note: string, on: boolean, off = false) => `<button class="pack${on ? ' on' : ''}" data-look="${key}" aria-pressed="${on}"${off ? ' disabled' : ''}>${label}<small>${note}</small></button>`;
-  const rows = DECOR_KINDS.map((k) => {
-    const have = owned(g, k.id), buy = sale.filter((p) => p.kind === k.id);
-    if (!room(g.things, k.id) || (!have.length && !buy.length)) return '';
-    const up = looks(g)[k.id];
-    return `<h3>${k.name}</h3><div class="picks">${chip(`${k.id}.`, k.bare, up ? 'Take down' : 'Now', !up)}${have.map((p) => chip(`${k.id}.${p.id}`, p.name, up === p.id ? 'Now' : 'Yours', up === p.id)).join('')}${buy.map((p) => chip(`buy.${p.id}`, p.name, `Buy · ${rupees(p.rupees!)}`, false, g.cash < p.rupees!)).join('')}</div>`;
+/** What is being saved for, with a bar that fills, wherever the player looks for money. */
+function savingRow(g: Game, to = 'shop'): string {
+  const sv = saving(g);
+  if (!sv) return '';
+  const full = Math.min(100, Math.round((g.cash / sv.ware.price!) * 100));
+  return `<button class="saving${sv.short ? '' : ' ready'}" data-do="${to}" style="--w:${full}%"><span><b>Saving for: ${sv.ware.name}</b><small>${howLong(g, sv)}</small></span><i></i></button>`;
+}
+
+/** The way into the shop from the morning's screen. */
+function shopRow(g: Game): string {
+  const now = wares(g).filter((w) => w.state === 'buy'), can = now.filter((w) => w.price! <= g.cash).length;
+  return `<div class="shelf"><span>Shop<small>${now.length ? `${now.length} on sale today, ${can ? `${can} within your money` : 'none within your money yet'}.` : 'See what is coming and save for it.'}</small></span><button class="pack" data-do="shop">Shop</button></div>`;
+}
+
+const ORDER = { buy: 0, later: 1, yours: 2 } as const;
+/** One thing for sale: its picture, what it does, what it costs, and what can be done about it now. */
+function wareRow(g: Game, w: Ware, tried: boolean): string {
+  const chosen = g.saving === w.id;
+  const price = w.price === undefined ? '' : rupees(w.price);
+  const can = w.price !== undefined && w.price <= g.cash;
+  const buy = w.of === 'thing' ? `data-thing="${w.id}"` : `data-look="buy.${w.id}"`;
+  const main = w.state === 'yours'
+    ? w.of === 'thing' ? '<span class="tick">✓ Yours</span>' : `<button class="pack${w.up ? ' on' : ''}" data-look="${w.kind}.${w.up ? '' : w.id}" aria-pressed="${!!w.up}">${w.up ? 'Take down' : 'Put up'}</button>`
+    : w.state === 'buy' && can ? `<button class="pack buy" ${buy} aria-label="Buy ${w.name} for Rs ${w.price}">Buy<small>${price}</small></button>`
+    : w.price === undefined ? ''
+    : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : w.id}" aria-pressed="${chosen}">${chosen ? 'Saving ✓' : 'Save for it'}<small>${price}</small></button>`;
+  const note = w.state === 'later' ? w.lock : w.state === 'buy' && !can ? `${rupees(w.price! - g.cash)} more needed` : '';
+  // nothing can be shown on a stall that has nowhere to put it
+  const shows = w.state !== 'yours' && !w.lock?.startsWith('Needs');
+  return `<div class="ware ${w.state}${tried ? ' tried' : ''}"><canvas data-ware="${w.id}" aria-hidden="true"></canvas><span class="what"><b>${w.name}</b><small>${w.does}</small>${note ? `<small class="lock">${note}</small>` : ''}</span><span class="act">${main}${shows ? `<button class="see" data-try="${tried ? '' : w.id}" aria-pressed="${tried}">${tried ? 'Take it off' : 'See it'}</button>` : ''}</span></div>`;
+}
+
+/** Everything the stall can have, a group at a time. */
+function shop(g: Game, group: Group, trying: string | null): string {
+  const all = wares(g), here = all.filter((w) => w.group === group).sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.from ?? 999) - (b.from ?? 999) || (a.price ?? 1e9) - (b.price ?? 1e9));
+  const tabs = GROUPS.map((x) => {
+    const can = all.some((w) => w.group === x.id && w.state === 'buy' && w.price! <= g.cash);
+    return `<button data-group="${x.id}" aria-pressed="${x.id === group}"${can ? ' class="can"' : ''}>${x.name}</button>`;
   }).join('');
-  const earn = PIECES.filter((p) => p.earn && !g.decor?.own.includes(p.id));
-  return `<h2>Your stall’s look</h2>
-    <p class="soft">A good-looking stall stops more people, up to one in ten more. What you buy stays yours, so change it whenever you like.</p>
-    ${rows}
-    ${earn.length ? `<h3>Keepsakes not yet won</h3><p class="soft">${earn.map((p) => `<b>${p.name}.</b> ${p.earn}.`).join('<br>')}</p>` : ''}
-    <button class="go" data-do="stall">Done</button>`;
+  const intro = group === 'decor' ? '<p class="soft">A good-looking stall stops more people, up to one in ten more. One of each kind is up at a time, and what you buy stays yours.</p>' : '';
+  return `<div class="shop-head"><h2>Shop</h2><b class="num">${rupees(g.cash)}</b></div>
+    ${savingRow(g, 'stall')}
+    <div class="groups" role="group" aria-label="Kinds of thing">${tabs}</div>
+    ${intro}
+    ${here.map((w) => wareRow(g, w, trying === w.id)).join('')}
+    <button class="go" data-do="stall">Back to the stall</button>`;
 }
 
 /** A picture from the copy, painted into the canvas by the page once it is up. */
@@ -377,7 +411,7 @@ export function panelHtml(v: View): string {
     if (v.moving) return moving(g, v.moving);
     if (v.visiting && g.home) return homeVisit(g);
     if (v.market) return market(v);
-    if (v.decorating) return decorate(g);
+    if (v.shop) return shop(g, v.shop, v.trying);
     if (v.reading && g.dada) return copyBook(g);
     if (v.person) return page(g, v.person);
     const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
@@ -385,8 +419,8 @@ export function panelHtml(v: View): string {
     const about = sky === 'rain' && (g.things.includes('chhappar') || g.things.includes('tin')) ? 'Rain on the roof. A few will still stay at home.'
       : sky === 'heat' && g.things.includes('lassi') ? 'Very hot. With lassi on the stall they still stop.'
       : sky !== 'clear' ? plain : g.day === 1 ? `${season.clear} Make the cup, name your price, and listen to what people say.` : season.clear;
-    // one thing is kept in sight near the top; any others still waiting are further down
-    const [first, ...rest] = offeredNow(g);
+    // the newest thing is kept in sight near the top; everything else is in the shop
+    const first = offeredNow(g).at(-1);
     // the newest chapter opens with a word on what has changed
     const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
     const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
@@ -398,12 +432,12 @@ export function panelHtml(v: View): string {
       ${festive(g)}
       ${choices(g)}
       ${known(g)}
-      ${first ? thingRow(g, first) : ''}
+      ${savingRow(g)}
+      ${shopRow(g)}
+      ${first && first.id !== g.saving ? thingRow(g, first) : ''}
       ${controls(g)}
       ${iceRow(g)}
       ${stockRow(g, ready)}
-      ${rest.slice(0, 3).map((t) => thingRow(g, t)).join('')}
-      ${lookRow(g)}
       ${copyRow(g)}
       ${bus(g)}
       ${g.day > 1 && !ripe(g) ? climb(g) : ''}
@@ -452,6 +486,7 @@ export function panelHtml(v: View): string {
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
+    ${savingRow(g, 'next-shop')}
     ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}

@@ -108,27 +108,39 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('3-busy');
   await fits('busy');
   // a choice walks up to the counter, and slows a hurried day
-  await page.click('[data-do="hurry"]');
+  // on a slow machine the choice can be up already, and hurrying past one already seen is the player's own doing
+  const already = await page.evaluate(() => { const up = !!document.querySelector('.note.choice'); if (!up) document.querySelector('[data-do="hurry"]')?.click(); return up; });
   await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(Math.max(0, m.visits[0].at - m.time + 1) / 3); });
   await page.waitForTimeout(900);
   if (!(await page.locator('.note.choice').isVisible())) problems.push(`${name}: the first choice did not come up`);
   else {
     await shot('3-choice');
     await fits('choice');
-    if ((await page.textContent('[data-do="hurry"]')) !== 'Hurry ▸▸') problems.push(`${name}: a choice did not slow the hurried day`);
+    if (!already && (await page.textContent('[data-do="hurry"]')) !== 'Hurry ▸▸') problems.push(`${name}: a choice did not slow the hurried day`);
     await page.click('[data-do="say-yes"]');
     await page.waitForTimeout(700);
     if ((await page.locator('.note.choice').count()) || !(await page.locator('#toast').isVisible())) problems.push(`${name}: the answer did not say what came of it`);
   }
   // a customer can be spoken to
-  // the day has lulls, so someone is waited for
+  // the day has lulls longer than a check should sit through, so the clock is moved on until someone is there
   let who = await page.evaluate(() => window.chaiCheck.someone());
-  for (let i = 0; !who && i < 60; i++) { await page.waitForTimeout(500); who = await page.evaluate(() => window.chaiCheck.someone()); }
+  for (let i = 0; !who && i < 60; i++) {
+    await page.evaluate(() => window.chaiCheck.skip(1));
+    await page.waitForTimeout(500);
+    who = await page.evaluate(() => window.chaiCheck.someone());
+  }
   if (!who) problems.push(`${name}: nobody at the stall could be tapped`);
   else {
-    const before = await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)));
-    await (name === 'wide' ? page.mouse.click(who.x, who.y) : page.touchscreen.tap(who.x, who.y));
-    if (before === await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)))) problems.push(`${name}: a tapped customer said nothing`);
+    // whoever is picked may walk on before the tap lands, so it gets three goes
+    let spoke = false;
+    for (let go = 0; go < 3 && !spoke; go++) {
+      if (go) who = (await page.evaluate(() => window.chaiCheck.someone())) ?? who;
+      const before = await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)));
+      await (name === 'wide' ? page.mouse.click(who.x, who.y) : page.touchscreen.tap(who.x, who.y));
+      spoke = before !== await page.evaluate(() => JSON.stringify(window.chaiCheck.state().morning.customers.map((c) => c.says)));
+      if (!spoke) await page.waitForTimeout(700);
+    }
+    if (!spoke) problems.push(`${name}: a tapped customer said nothing`);
     await page.waitForTimeout(700);
   }
   // the market can be reached while the stall is open, and what is bought goes on the shelf
@@ -239,10 +251,44 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(600);
   await shot('8-things-for-sale');
   await fits('things for sale');
-  for (let i = 0; i < 31 && (await page.locator('[data-thing]').count()); i++) {
-    await page.locator('[data-thing]').first().click();
-    await page.waitForTimeout(650);
+  // the shop: every group fits, everything has a picture, and what is picked to save for is kept on the morning screen
+  await page.click('.shelf [data-do="shop"]');
+  await page.click('[data-group="helpers"]');
+  await page.click('[data-save="bashir"]');
+  await page.click('button.go[data-do="stall"]');
+  await page.waitForTimeout(600);
+  if (!(await page.locator('.saving').count())) problems.push(`${name}: what is being saved for is not on the morning screen`);
+  await shot('8a-saving');
+  await page.click('.saving');
+  await page.waitForTimeout(600);
+  await page.click('[data-save=""]');
+  // building first: some things wait for a roof
+  for (const group of ['decor', 'building', 'stall', 'comfort', 'kitchen', 'helpers']) {
+    await page.click(`[data-group="${group}"]`);
+    await page.waitForTimeout(1200);
+    await shot(`8b-shop-${group}`);
+    await fits(`shop ${group}`);
+    const blank = await page.evaluate(() => [...document.querySelectorAll('canvas[data-ware].unseen')].map((c) => c.dataset.ware));
+    if (blank.length) problems.push(`${name}: nothing to see of ${blank.join()}`);
+    if (group === 'decor') {
+      // tried on: it stands on the stall, seen close, and nothing is paid
+      const cash = await page.evaluate(() => window.chaiCheck.state().stall.cash);
+      await page.locator('[data-try]').first().click();
+      await page.waitForTimeout(1500);
+      await shot('8c-tried-on');
+      if ((await page.getAttribute('#closer', 'aria-pressed')) !== 'true') problems.push(`${name}: trying a thing on did not come closer`);
+      await page.locator('.ware.tried [data-try]').click();
+      await page.waitForTimeout(600);
+      if ((await page.evaluate(() => window.chaiCheck.state().stall.cash)) !== cash) problems.push(`${name}: trying a thing on cost money`);
+      continue;
+    }
+    for (let i = 0; i < 31 && (await page.locator('.ware [data-thing]').count()); i++) {
+      await page.locator('.ware [data-thing]').first().click();
+      await page.waitForTimeout(650);
+    }
   }
+  await page.click('button.go[data-do="stall"]');
+  await page.waitForTimeout(600);
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
   if (has.length !== 31) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);

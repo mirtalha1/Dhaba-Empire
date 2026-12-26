@@ -213,3 +213,28 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 #panel .foot .quiet { width: 100%; }
 .note.short-note p, .short-line { margin: 0; color: var(--gold); }
 .short-line:empty { display: none; }
+/* the shop: a group at a time, each thing with its picture */
+.shop-head { display: flex; align-items: baseline; justify-content: space-between; }
+.shop-head b { font-size: 24px; color: var(--gold); }
+.groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.groups button { min-height: 38px; background: var(--well); font-weight: 600; font-size: 15px; position: relative; }
+.groups button[aria-pressed="true"] { background: var(--gold); color: var(--dink); }
+/* a dot where something is within the money */
+.groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
+.ware { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); padding: 5px; }
+.ware canvas { width: 56px; height: 56px; background: var(--well); image-rendering: pixelated; }
+.ware .what b { display: block; line-height: 1.2; }
+.ware .what small { display: block; font-size: 13px; color: var(--soft); line-height: 1.2; }
+.ware .what small.lock { color: var(--gold); }
+.ware.yours { opacity: .8; }
+.ware.tried { outline: 2px solid var(--gold); }
+.ware .act { display: grid; gap: 4px; justify-items: stretch; }
+.ware button.pack { min-width: 84px; font-size: 15px; }
+.ware button.buy { background: var(--gold); color: var(--dink); }
+.ware button.buy small { color: var(--dink); }
+.ware button.see { min-height: 34px; background: transparent; border: 1px solid var(--soft); font-size: 14px; font-weight: 600; }
+.tick { color: var(--gold); font-weight: 700; text-align: center; }
+.saving { display: grid; gap: 4px; text-align: left; background: var(--card); padding: 6px 10px; border-left: 4px solid var(--gold); }
+.saving small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; }
+.saving.ready small { color: var(--gold); }
+.saving i { display: block; height: 6px; background: linear-gradient(90deg, var(--gold) var(--w), var(--well) var(--w)); }

@@ -7,7 +7,7 @@ const stall = (cash: number, things: string[] = []): Decorated => ({ cash, thing
 
 test('pieces come on sale a few at a time, and only where there is room for them', () => {
   assert.deepEqual(onSale(stall(0), 1), []);
-  assert.deepEqual(onSale(stall(0), 6).map((p) => p.id), ['patti']);
+  assert.deepEqual(onSale(stall(0), 6).map((p) => p.id), ['patti', 'calendar', 'pahar']);
   assert.ok(!onSale(stall(0), 16).some((p) => p.kind === 'seat'));
   assert.ok(onSale(stall(0, ['charpai']), 16).some((p) => p.id === 'khes'));
   assert.ok(onSale(stall(0, ['pakka']), 40, [30]).some((p) => p.id === 'gulabi'));

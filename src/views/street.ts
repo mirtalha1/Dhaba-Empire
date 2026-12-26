@@ -8,8 +8,8 @@ import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
 import type { CityId } from '../content/cities.ts';
 import type { EventId } from '../rules/events.ts';
 import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
-import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
-import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
+import { fixtures } from './fixtures.ts';
+import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFinePrep } from './paint/fine/festive.ts';
 import { daylight, roadGap, schoolAt, trainAt, type Light } from './daylight.ts';
 import { spanOf } from '../rules/day.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
@@ -18,9 +18,8 @@ import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/p
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson, paintFineScholar } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
-import { paintFineCharpai, paintFineCup, paintFineDari, paintFineIce, paintFineJhandi, paintFineMilkCan, paintFineRoof, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCup, paintFineIce, paintFineMilkCan, paintFineSlate, paintFineTub } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
-import { paintFloor, paintKeepsake, paintRoofPiece } from './paint/fine/decor.ts';
 import type { DecorKind } from '../content/decor.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
@@ -87,9 +86,9 @@ interface Bar {
 /** Nasreen Apa, once she is frying beside the stall. */
 /** New clothes for Eid. */
 const EID_TOPS = ['#f4f1e8', '#8fd0c8', '#f2b8c6', '#c9d98a', '#ffd36b', '#b9a8f0'] as const;
-const BASHIR: Look = { skin: '#c98a5b', top: '#e9e2cf', vest: '#5d8a62', hat: 1, grey: true, beard: true };
-const GUDDU: Look = { skin: '#dda873', top: '#e2a23b', hat: 0 };
-const COOK: Look = { skin: '#c98a5b', top: '#b8485a', dup: '#e2a23b', f: true };
+export const BASHIR: Look = { skin: '#c98a5b', top: '#e9e2cf', vest: '#5d8a62', hat: 1, grey: true, beard: true };
+export const GUDDU: Look = { skin: '#dda873', top: '#e2a23b', hat: 0 };
+export const COOK: Look = { skin: '#c98a5b', top: '#b8485a', dup: '#e2a23b', f: true };
 const WALK_SPEED = 34;
 const KEEPER_SPEED = 62;
 /** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
@@ -448,31 +447,9 @@ export class Street extends Phaser.Scene {
     const list = [
       piece('sky', 0, (c) => paintFineSky(c, l, w, d, this.night)),
       piece('land', 2, (c) => paintFineLand(c, l, w, d, this.field, this.town)),
-      // the stall and the stone sort by the line they stand on, so people in front are drawn over them, and not behind
-      piece(`stall-${this.things.join('+')}`, l.stall.base + 2, (c) => paintFineStall(c, l, d, this.things, this.dress.cloth)),
       piece('stone', l.stone.y, (c) => paintFineStone(c, l, d)),
+      ...fixtures(l, this.things, this.dress, w === 'rain').map((f) => piece(f.name, f.depth, (c) => f.paint(c, d))),
     ];
-    const has = (id: string) => this.things.includes(id);
-    // a brick room comes with a roof of its own, of tin
-    const tin = has('tin') || has('pakka'), roof = has('chhappar') || tin;
-    if (has('pakka')) {
-      list.push(piece(`room-${this.things.join('+')}`, l.stall.base - 12, (c) => paintFineRoom(c, l, d, has, this.dress.wall)));
-      list.push(piece(`upper-${this.things.join('+')}`, l.stall.base + 5.6, (c) => paintFineUpper(c, l, d, has)));
-    }
-    if (has('tandoor')) list.push(piece('tandoor', l.stall.base - 4, (c) => paintFineTandoor(c, l, d)));
-    if (has('parking')) list.push(piece('parking', l.road - 1, (c) => paintFineParking(c, l, d)));
-    if (has('billboard')) list.push(piece('billboard', 2.5, (c) => paintFineBillboard(c, l, d)));
-    if (this.things.includes('jhandi') && !has('pakka')) list.push(piece(roof ? 'jhandi-under' : 'jhandi', l.stall.base - 8, (c) => paintFineJhandi(c, l, d, roof)));
-    const { floor, roof: crest, keep } = this.dress;
-    if (floor) list.push(piece('floor', 2.6, (c) => paintFloor(c, l, d, floor)));
-    if (crest && roof) list.push(piece('crest', l.stall.base + 5.7, (c) => paintRoofPiece(c, l, d, l.stall.base - (has('hall') ? 74.4 : 49), crest)));
-    if (keep) list.push(piece('keepsake', l.stall.base - 2, (c) => paintKeepsake(c, l, d, keep)));
-    if (this.things.includes('dari')) list.push(piece('dari', 3, (c) => paintFineDari(c, l, d)));
-    if (roof) list.push(piece(tin ? 'tin' : 'thatch', l.stall.base + 5, (c) => paintFineRoof(c, l, d, tin)));
-    else if (w === 'rain') list.push(piece('umbrella', l.stall.base + 4, (c) => paintFineUmbrella(c, l, d)));
-    // the brick room leaves no space for the clock
-    const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => this.things.includes(id) && !(id === 'ghari' && has('pakka')));
-    if (roof && hung.length) list.push(piece(`hung-${hung.join('+')}`, l.stall.base + 5.2, (c) => paintFineHanging(c, l, d, (id) => hung.includes(id))));
     const fest = this.festival;
     if (fest) list.push(piece('bunting', l.stall.base + 6, (c) => paintFineBunting(c, l, d, fest)));
     if (fest && this.prepared) list.push(piece('prep', l.stall.base + 6, (c) => paintFinePrep(c, l, d, fest)));
@@ -485,8 +462,6 @@ export class Street extends Phaser.Scene {
     if (out('table')) list.push(piece('table', l.stall.base + 16, (c) => paintFineTable(c, l, d)));
     if (out('balloons')) list.push(piece('balloons', l.stall.base + 12, (c) => paintFineBalloons(c, l, d)));
     if (out('flag-small') || out('flag-big')) list.push(piece('flag', l.stall.base + 3, (c) => paintFineFlag(c, l, d, out('flag-big'))));
-    // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
-    for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, this.dress.seat))); }
     return list;
   }
 

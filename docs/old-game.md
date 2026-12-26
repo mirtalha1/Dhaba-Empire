@@ -21,6 +21,8 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | Nobody sits on a wet charpai | tools/look.mjs |
 | A warning when a purchase leaves too little for stock | tests/game.test.ts |
 | A notice when something is bought | By hand |
+| One shop for everything, decorations and paintings, and trying a thing on before paying | tests/shop.test.ts, tools/look.mjs: every group, a picture for everything, try on |
+| Saving for something, with how much is left | tests/shop.test.ts, tools/look.mjs: the line on the morning screen |
 
 ## Larger parts not brought over yet
 

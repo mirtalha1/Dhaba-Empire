@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
+import { portrait } from './views/portrait.ts';
+import { saveFor, saving, wares, type Group } from './rules/shop.ts';
 import { answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
@@ -46,7 +48,7 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
-let market = false, decorating = false, reading = false, changing = false, closing = false, erasing = false;
+let market = false, shop: Group | null = null, trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
@@ -156,7 +158,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, decorating, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry });
+const view = (): View => ({ g, market, shop, trying, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -207,8 +209,10 @@ function show(): void {
     feasts.done.flag ? `flag-${feasts.done.flag}` : '',
   ].filter(Boolean);
   street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props);
-  street.plain = decorating;
-  street.setThings(g.things, looks(g));
+  // the colours are seen as they are while the stall is being chosen for, and a thing tried on stands there for now
+  street.plain = !!shop;
+  const tried = shop && trying ? wares(g).find((w) => w.id === trying) : undefined;
+  street.setThings(tried?.of === 'thing' ? [...g.things, tried.id] : g.things, tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
   street.setIce(iced());
@@ -248,6 +252,23 @@ function paintPicture(el: HTMLCanvasElement, what: string): void {
   else paintCopy(c, { scene: kind as 'parcel' | 'last' });
 }
 
+/** The pictures in the shop, a few in each frame so that the list is up at once. */
+let painting = 0;
+function paintWares(): void {
+  cancelAnimationFrame(painting);
+  const waiting = [...panel.querySelectorAll<HTMLCanvasElement>('canvas[data-ware]')];
+  const some = () => {
+    const from = performance.now();
+    while (waiting.length && performance.now() - from < 12) {
+      const el = waiting.shift()!;
+      // nothing to see of it at the stall: no picture, and no looking at it there
+      if (!portrait(el, el.dataset.ware!)) { el.classList.add('unseen'); el.closest('.ware')?.querySelector('[data-try]')?.remove(); }
+    }
+    if (waiting.length) painting = requestAnimationFrame(some);
+  };
+  some();
+}
+
 function render(): void {
   app.dataset.phase = g.phase;
   panel.innerHTML = panelHtml(view());
@@ -258,6 +279,7 @@ function render(): void {
     el.width = el.height = 18 * d;
     el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
   });
+  paintWares();
   if (g.morning && g.phase === 'open') updateLive(panel, g);
   drawZoom();
   show();
@@ -272,7 +294,8 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 /** Carry on from another copy that has been saved more often than this one. */
 function adopt(other: Game): void {
   g = other;
-  market = decorating = reading = changing = closing = erasing = false;
+  market = reading = changing = closing = erasing = false;
+  shop = trying = null;
   person = null;
   said = null;
   moving = null;
@@ -322,10 +345,21 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
-  if (pcup && person) {
+  if (group) {
+    shop = group as Group;
+    tryOn(null);
+    panel.scrollTop = 0;
+  } else if (want !== undefined) {
+    saveFor(g, want || null);
+    sound.play('tap');
+    if (want) toast('You will see how far you are on the morning screen.');
+  } else if (tryId !== undefined) {
+    tryOn(tryId || null);
+    sound.play('tap');
+  } else if (pcup && person) {
     const [i, level] = pcup.split('.').map(Number);
     const next = [...(g.people[person].cup ?? g.settings.recipe)] as Recipe;
     if (i < PARTS.length) next[i as 0 | 1 | 2] = level;
@@ -362,7 +396,7 @@ function press(e: Event): void {
     const [kind, id] = look.split('.');
     if (kind === 'buy') {
       if (performance.now() - changedAt < 500) return;
-      if (buyLook(g, id)) sound.play('buy');
+      if (buyLook(g, id)) { sound.play('buy'); got(id); }
       changedAt = performance.now();
     } else if (g.phase === 'before' && putUp(g, kind as DecorKind, id || null)) sound.play('tap');
   } else if (thing) {
@@ -375,6 +409,7 @@ function press(e: Event): void {
     } else if (buyThing(g, thing as ThingId)) {
       sound.play('buy');
       toast(`${THINGS.find((t) => t.id === thing)!.name}: yours. Shabaash!`);
+      got(thing);
     }
     changedAt = performance.now();
   } else if (more) {
@@ -385,7 +420,7 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'next-shop', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -414,7 +449,8 @@ function press(e: Event): void {
     }
     else if (act === 'market') { market = true; closing = changing = false; }
     else if (act === 'shelf') zoomIn('shelf');
-    else if (act === 'stall') market = decorating = reading = false;
+    else if (act === 'stall') { market = reading = false; shop = null; tryOn(null); }
+    else if (act === 'shop') { shop ??= 'stall'; shop = saving(g)?.ware.group ?? shop; }
     else if (act === 'copy') reading = true;
     else if (act === 'parcel') { if (openParcel(g)) sound.play('buy'); }
     else if (act === 'letter') { if (readLetter(g, about === undefined ? undefined : (about as string) === 'tell')) sound.play((g.dada?.n ?? 0) >= LETTER.length ? 'win' : 'tap'); }
@@ -423,7 +459,6 @@ function press(e: Event): void {
       const brew = act === 'mine' ? g.dada?.mine : g.dada?.done.includes(weatherOf(g)) ? PAGES[weatherOf(g)] : undefined;
       if (brew && (!brew.masala || g.things.includes(brew.masala))) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: brew.masala ?? null }); sound.play('tap'); reading = false; }
     } else if (act === 'write') { if (writePage(g, panel.querySelector<HTMLInputElement>('#pagename')?.value ?? '')) sound.play('win'); }
-    else if (act === 'decorate') decorating = true;
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);
     else if (act === 'pecha') flyPecha();
@@ -471,9 +506,16 @@ function press(e: Event): void {
       person = null;
       said = null;
       clearOver();
+    } else if (act === 'next-shop') {
+      nextDay(g);
+      market = false;
+      person = null;
+      said = null;
+      shop = saving(g)?.ware.group ?? 'stall';
+      clearOver();
     }
     changedAt = performance.now();
-    if (['shut-yes', 'open', 'next', 'market', 'stall', 'decorate', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (['shut-yes', 'open', 'next', 'next-shop', 'market', 'stall', 'shop', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -493,6 +535,18 @@ function toast(text: string): void {
   el.textContent = text;
   clearTimeout(toasted);
   toasted = window.setTimeout(() => el!.remove(), 3200);
+}
+
+/** Stands a thing on the stall to be looked at before it is paid for, and takes it off again. */
+function tryOn(id: string | null): void {
+  if (id === trying) return;
+  trying = id;
+  look(id ? 'stall' : 'road');
+}
+/** Something bought is no longer being saved for or tried on. */
+function got(id: string): void {
+  if (g.saving === id) delete g.saving;
+  if (trying === id) tryOn(null);
 }
 
 // ---- near or far
@@ -550,19 +604,19 @@ card.addEventListener('click', (e) => {
   else press(e);
 });
 const onSomeone = (e: MouseEvent): boolean => g.phase === 'open' && street.personAt(...onPicture(e)) !== null;
-const thingUnder = (e: MouseEvent): Thing | null => (visiting || decorating ? null : street.thingAt(...onPicture(e)));
+const thingUnder = (e: MouseEvent): Thing | null => (visiting || shop ? null : street.thingAt(...onPicture(e)));
 $('game').addEventListener('click', (e) => {
   const what = thingUnder(e);
   if (what) return zoomIn(what);
   // a word with whoever was tapped
-  const who = !visiting && !decorating && g.phase === 'open' && g.morning ? street.personAt(...onPicture(e)) : null;
+  const who = !visiting && !shop && g.phase === 'open' && g.morning ? street.personAt(...onPicture(e)) : null;
   if (who !== null) {
     const rupees = greet(g.morning!, who);
     sound.play(rupees ? 'coin' : 'tap');
     if (rupees) coin({ type: 'paid', id: who, rupees: 0, tip: rupees });
     return;
   }
-  const crew = !visiting && !decorating ? street.crewAt(...onPicture(e)) : null;
+  const crew = !visiting && !shop ? street.crewAt(...onPicture(e)) : null;
   if (crew && crew in CREW_LINES) {
     const { name, lines } = CREW_LINES[crew as keyof typeof CREW_LINES];
     sound.play('tap');

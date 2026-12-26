@@ -1,0 +1,101 @@
+// Everything the stall can have, in one list: what it costs, whether it can be bought this morning, and if not, what it waits for.
+import { CHAPTERS } from '../content/chapters.ts';
+import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
+import { THINGS } from '../content/economy.ts';
+import { room } from './decor.ts';
+import { offeredNow, piecesNow, priceOfThing, stallDay, type Game } from './game.ts';
+
+export const GROUPS = [
+  { id: 'stall', name: 'Stall' },
+  { id: 'comfort', name: 'Comfort' },
+  { id: 'kitchen', name: 'Kitchen' },
+  { id: 'helpers', name: 'Helpers' },
+  { id: 'building', name: 'Building' },
+  { id: 'decor', name: 'Decorations' },
+] as const;
+export type Group = (typeof GROUPS)[number]['id'];
+
+const GROUP_OF: Record<string, Group> = {
+  rusks: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen',
+  matka: 'comfort', radio: 'comfort', charpai: 'comfort', charpai2: 'comfort', dari: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
+  nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers',
+  chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
+};
+
+export interface Ware {
+  id: string;
+  /** A thing does something; a decoration is for the look, one of each kind up at a time. */
+  of: 'thing' | 'piece';
+  group: Group;
+  kind?: DecorKind;
+  name: string;
+  does: string;
+  /** Nothing for what is won and never sold. */
+  price?: number;
+  state: 'yours' | 'buy' | 'later';
+  /** Whether a decoration that is owned is up now. */
+  up?: boolean;
+  /** What it waits for, in words. */
+  lock?: string;
+  /** The morning it comes on sale, where that is known. */
+  from?: number;
+}
+
+const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first' };
+
+/** When something that is not on sale yet will be, or what it waits for. */
+function waits(g: Game, p: { day?: number; ch?: 2 | 3; after?: number }): { lock?: string; from?: number } {
+  const offset = g.day - stallDay(g);
+  if (!p.ch) return p.day! > stallDay(g) ? { from: p.day! + offset, lock: `On sale from day ${p.day! + offset}` } : {};
+  const began = g.since?.[p.ch - 2];
+  if (began === undefined) return { lock: `Comes with ${CHAPTERS[p.ch - 1].name}` };
+  return g.day < began + p.after! ? { from: began + p.after!, lock: `On sale from day ${began + p.after!}` } : {};
+}
+
+export function wares(g: Game): Ware[] {
+  const things = offeredNow(g).map((t) => t.id as string), pieces = piecesNow(g).map((p) => p.id);
+  const out: Ware[] = [];
+  for (const t of THINGS) {
+    // whoever minds the old stall is not there to be hired at the new one
+    if (g.city && t.id === g.home?.manager) continue;
+    const base = { id: t.id, of: 'thing' as const, group: GROUP_OF[t.id] ?? 'stall', name: t.name, does: t.does, price: priceOfThing(g, t.id) };
+    if (g.things.includes(t.id)) out.push({ ...base, state: 'yours' });
+    else if (things.includes(t.id)) out.push({ ...base, state: 'buy' });
+    else {
+      const w = waits(g, t as { day?: number; ch?: 2 | 3; after?: number });
+      out.push({ ...base, state: 'later', ...w, lock: w.lock ?? NEEDS[(t as { needs?: string }).needs ?? 'roof'] });
+    }
+  }
+  for (const p of PIECES) {
+    const k = DECOR_KINDS.find((x) => x.id === p.kind)!;
+    const base = { id: p.id, of: 'piece' as const, group: 'decor' as const, kind: p.kind, name: p.name, does: `${k.name}.`, price: p.rupees };
+    if (g.decor?.own.includes(p.id)) out.push({ ...base, state: 'yours', up: g.decor.at[p.kind] === p.id });
+    else if (pieces.includes(p.id)) out.push({ ...base, state: 'buy' });
+    else if (p.earn) out.push({ ...base, state: 'later', lock: `Not sold. ${p.earn}.` });
+    else {
+      const w = waits(g, p), needs = !room(g.things, p.kind) && 'needs' in k ? NEEDS[k.needs] : undefined;
+      out.push({ ...base, state: 'later', ...w, lock: needs ?? w.lock });
+    }
+  }
+  return out;
+}
+
+/** What a day has lately left in the box, after the stock it was bought with. Nothing until a day has been traded. */
+export function earning(g: Game): number | null {
+  const days = g.takings?.length ? g.takings : g.report ? [g.report.after - g.report.before] : [];
+  return days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null;
+}
+
+export interface Saving { ware: Ware; short: number; days: number | null }
+/** What is being saved for, how much is still to go and about how many days that is. */
+export function saving(g: Game): Saving | null {
+  const ware = g.saving ? wares(g).find((w) => w.id === g.saving) : undefined;
+  if (!ware || ware.state === 'yours' || ware.price === undefined) return null;
+  const short = Math.max(0, ware.price - g.cash), each = earning(g);
+  return { ware, short, days: !short ? 0 : each && each > 0 ? Math.ceil(short / each) : null };
+}
+
+export function saveFor(g: Game, id: string | null): void {
+  if (id && wares(g).some((w) => w.id === id && w.state !== 'yours' && w.price !== undefined)) g.saving = id;
+  else delete g.saving;
+}

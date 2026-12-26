@@ -8,6 +8,8 @@ export const DECOR_KINDS = [
   { id: 'wall', name: 'The walls', bare: 'Brick', needs: 'pakka' },
   { id: 'roof', name: 'Up on the roof', bare: 'Nothing', needs: 'roof' },
   { id: 'keep', name: 'A keepsake by the table', bare: 'Nothing' },
+  { id: 'pic', name: 'A picture by the stall', bare: 'Nothing' },
+  { id: 'hang', name: 'Hanging from the roof', bare: 'Nothing', needs: 'roof' },
 ] as const;
 export type DecorKind = (typeof DECOR_KINDS)[number]['id'];
 
@@ -44,6 +46,13 @@ export const PIECES: readonly Piece[] = [
   { id: 'patang', kind: 'roof', name: 'Patang', rupees: 450, life: 1, day: 19 },
   { id: 'kabootar', kind: 'roof', name: 'Pigeon loft', rupees: 3800, life: 3, ch: 2, after: 10 },
   { id: 'taj', kind: 'roof', name: 'Truck crown', rupees: 9000, life: 5, ch: 3, after: 0 },
+  { id: 'calendar', kind: 'pic', name: 'Sugar mill calendar', rupees: 250, life: 1, day: 2 },
+  { id: 'pahar', kind: 'pic', name: 'Hunza poster', rupees: 600, life: 1, day: 5 },
+  { id: 'tasveer', kind: 'pic', name: 'Truck painting', rupees: 1800, life: 2, day: 11 },
+  { id: 'masjid', kind: 'pic', name: 'Badshahi Masjid painting', rupees: 3200, life: 3, ch: 2, after: 4 },
+  { id: 'note', kind: 'pic', name: 'Pehla note, framed', life: 2, earn: 'Grow into a pakka dhaba' },
+  { id: 'ghungru', kind: 'hang', name: 'Ghungru bells', rupees: 700, life: 1, day: 20 },
+  { id: 'jhalar', kind: 'hang', name: 'Fairy lights', rupees: 2800, life: 2, ch: 2, after: 9 },
   { id: 'parcham', kind: 'keep', name: 'Little parcham', life: 2, earn: 'Raise the flag at your stall on 14 August' },
   { id: 'guddi', kind: 'keep', name: 'The kite you won', life: 2, earn: 'Cut a kite at Basant' },
   { id: 'ketli', kind: 'keep', name: 'Dada’s kettle', life: 3, earn: 'Answer every page of Dada’s copy' },

@@ -60,7 +60,7 @@ export const THINGS = [
   // the second part of the climb: `after` is how many mornings into the chapter it comes on offer
   { id: 'bashir', ch: 2, after: 0, rupees: 3000, name: 'Hire Bashir Chacha', does: 'An old chai ustaad. He pours faster than anyone, for Rs 300 a day.', pour: 1.1, more: 1.05, wage: 300 },
   { id: 'pakka', ch: 2, after: 2, rupees: 15000, name: 'A brick room behind the stall', does: 'Walls, shelves and your own painted front. The khokha becomes a dhaba.', more: 1.1, patience: 6, rain: 1 },
-  { id: 'signboard', ch: 2, after: 4, rupees: 6000, name: 'A truck-art signboard', does: 'Peacocks and your name, made to be read from a moving bus.', more: 1.1 },
+  { id: 'signboard', ch: 2, after: 4, rupees: 6000, name: 'A truck-art signboard', does: 'Peacocks and your name, made to be read from a moving bus.', more: 1.1, needs: 'pakka' },
   { id: 'guddu', ch: 2, after: 6, rupees: 4000, name: 'Hire Guddu', does: 'A quick boy to carry the glasses round. People wait happily and tip more, for Rs 250 a day.', patience: 8, tip: 0.04, wage: 250 },
   { id: 'samovar', ch: 2, after: 9, rupees: 7000, name: 'A samovar', does: 'Pink Kashmiri chai with cream and nuts, for cold mornings and weddings.', kashmiri: 1, needs: 'pakka' },
   { id: 'tv', ch: 2, after: 12, rupees: 9000, name: 'A TV', does: 'For cricket and the news. People stop, and stay.', more: 1.06, patience: 4, needs: 'pakka' },

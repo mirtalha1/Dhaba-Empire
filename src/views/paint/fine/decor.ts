@@ -188,3 +188,64 @@ export function paintKeepsake(c: Ctx, l: Layout, d: number, id: string): void {
     }
   });
 }
+
+/** A framed picture on two bamboo legs, past the signboard, where it hides nobody. */
+export function paintPictureStand(c: Ctx, l: Layout, d: number, id: string): void {
+  const { x: x0, width: w, base: b } = l.stall;
+  const x = x0 + w + 38, y = b - 31;
+  edged(c, d, (p) => {
+    for (const leg of [x + 3, x + 12]) { p.rect(leg, y + 12, 1.1, 13, '#c99a52').rect(leg, y + 18, 1.1, 0.5, '#8a6a3e'); }
+    p.rect(x, y, 16, 13, id === 'note' ? C.gold : '#7a4a28').rect(x + 0.5, y + 0.5, 15, 12, '#a8703c');
+    const put = (a: number, b2: number, wide: number, tall: number, col: string) => p.rect(x + 1.4 + a, y + 1.4 + b2, wide, tall, col);
+    if (id === 'calendar') {
+      put(0, 0, 13.2, 10.2, '#fff8ec');
+      put(0, 0, 13.2, 3, '#c4142d');
+      for (let i = 0; i < 4; i++) put(2 + i * 2.6, 1, 1.4, 1, '#fff8ec');
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) put(0.8 + i * 2.1, 4 + row * 2, 1.2, 1, row === 1 && i === 3 ? '#c4142d' : '#5b6a74');
+    } else if (id === 'pahar') {
+      put(0, 0, 13.2, 10.2, '#6fb6e8');
+      p.poly([[x + 1.4, y + 9], [x + 5.6, y + 2.6], [x + 9.4, y + 9]], '#7d8aa8').poly([[x + 6.4, y + 9], [x + 10.8, y + 3.8], [x + 14.6, y + 9]], '#5c6a8c');
+      p.poly([[x + 4.2, y + 4.8], [x + 5.6, y + 2.6], [x + 7, y + 4.9]], '#ffffff').poly([[x + 9.6, y + 5.2], [x + 10.8, y + 3.8], [x + 12, y + 5.3]], '#ffffff');
+      put(0, 7.4, 13.2, 2.8, '#5b8a3a');
+      put(2, 8.6, 6, 0.7, '#8fd0f0');
+    } else if (id === 'tasveer') {
+      put(0, 0, 13.2, 10.2, '#f6963a');
+      p.oval(x + 8, y + 4.6, 2.6, 2.6, '#ffe06b');
+      put(0, 7, 13.2, 3.2, '#3a3448');
+      put(2, 4.6, 5, 3.4, '#c4142d'); put(7, 5.6, 3, 2.4, '#0f6e6b'); put(2.4, 3.6, 4.2, 1, '#ffc21a');
+      for (const a of [3, 7.6]) p.oval(x + 1.4 + a, y + 9.8, 1.1, 1.1, '#1a1020').oval(x + 1.4 + a, y + 9.8, 0.4, 0.4, '#c3d0d6');
+    } else if (id === 'masjid') {
+      put(0, 0, 13.2, 10.2, '#8fc6e8');
+      put(1.6, 5.6, 10, 4.6, '#b8503a');
+      for (const [a, r] of [[4, 1.7], [6.6, 2.4], [9.2, 1.7]]) p.oval(x + 1.4 + a, y + 1.4 + 5.6, r, r, '#fff8ec');
+      put(1.6, 5.8, 10, 1.4, '#b8503a');
+      for (const a of [0.4, 11.6]) { put(a, 2, 1.2, 8.2, '#b8503a'); put(a, 1, 1.2, 1.2, '#fff8ec'); }
+      for (const a of [3, 6, 9]) put(a, 8, 1.4, 2.2, '#5c2418');
+    } else {
+      put(0, 0, 13.2, 10.2, '#fff8ec');
+      put(1.2, 2, 10.8, 6.2, '#c43a4a'); put(1.9, 2.7, 9.4, 4.8, '#f0b0b4');
+      p.oval(x + 5.6, y + 6.4, 1.5, 1.9, '#8a3a44');
+      put(7.4, 3.6, 3, 0.9, '#8a3a44'); put(7.4, 5.4, 3, 0.9, '#8a3a44');
+    }
+    p.oval(x + 8, y - 0.6, 0.9, 0.9, C.gold);
+  });
+}
+
+/** What hangs from under the roof. */
+export function paintHang(c: Ctx, l: Layout, d: number, id: string): void {
+  const { x: x0, width: w, base: b } = l.stall;
+  edged(c, d, (p) => {
+    if (id === 'ghungru') {
+      for (const [x, long] of [[x0 + 50, 8], [x0 + 53, 11], [x0 + 3, 7]] as const) {
+        p.line([[x, b - 40], [x, b - 40 + long]], 0.5, C.red);
+        for (let y = b - 37; y <= b - 40 + long; y += 2.6) p.oval(x, y, 1.3, 1.3, C.dgold).oval(x - 0.3, y - 0.4, 0.6, 0.6, '#fff0a8');
+      }
+    } else {
+      for (let x = x0 - 15, i = 0; x < x0 + w + 15; x += 3, i++) {
+        const long = [2, 4.4, 3.2, 5.4][i % 4], col = ['#fff6c8', '#ff8fc8', '#8ef0d8', '#ffd21a'][i % 4];
+        p.line([[x, b - 39.6], [x, b - 39.6 + long]], 0.2, '#6a5a5a');
+        for (let y = 1.6; y <= long; y += 1.8) p.oval(x, b - 39.6 + y, 0.6, 0.6, col);
+      }
+    }
+  });
+}
