@@ -10,7 +10,7 @@ import type { Extra, Larder } from './larder.ts';
 import { dishComplaint, dishPull, kinded, kindNow, type DishId } from './dishes.ts';
 import { countSide, SIDE_IDS, SIDES, sideOdds, type Course } from './sides.ts';
 import { DISH_PULL } from '../content/dishes.ts';
-import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice } from './things.ts';
+import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
 import { MATCH_RUSH } from '../content/events.ts';
 import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, BREW_LINES, GUR_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
@@ -178,6 +178,8 @@ export interface Morning {
   /** Baba Karam Din's cart, when it is beside the stall: the chance a buyer takes his plate, and what it brings you. */
   baba?: { odds: number; share: number };
   visits?: Visit[];
+  /** The stall as the day began, to look back on. */
+  opened?: { shelf: Stock; larder: Larder; things: ThingId[]; ice?: number };
   turns?: number;
 }
 
@@ -309,6 +311,12 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
   };
 }
 
+/**
+ * What one person does about one thing is thrown from who they are and not from the running die, so that a day played
+ * again with one thing fewer has the same people doing the same, and the difference is that thing's.
+ */
+const theirDie = (m: Morning, c: { party: number; member: number }, what: number): number => roll((m.seed + c.party * 131071 + c.member * 8191 + what * 524287) | 0)[0];
+
 const pick = <T>(m: Morning, list: readonly T[]): T => list[Math.floor(throwDie(m) * list.length)];
 
 export const spotOf = (place: Place): Spot => (place.kind === 'stand' ? STAND : WAIT)[place.index];
@@ -412,7 +420,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   const theirs = c.who ? PEOPLE[c.who].cup : null;
   /** How many bars the cup is from what they like, and the part that is furthest out. */
   const away = theirs ? theirs.reduce((a, v, i) => a + Math.abs(recipe[i] - v), 0) : 0;
-  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < m.perks.tip + (m.festival ? festivalById(m.festival).tips : 0) + day.tips) ? MOOD.tip : 0;
+  const tip = (theirs ? away === 0 : !wrong && theirDie(m, c, 1) < m.perks.tip + (m.festival ? festivalById(m.festival).tips : 0) + day.tips) ? MOOD.tip : 0;
   m.tally.tips += tip;
   m.tally.sold++;
   m.tally.took += price;
@@ -428,14 +436,15 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // the dice are only thrown for a rusk when there is a jar to sell from. A side made the way the day wants is taken
   // by more, and one made badly is grumbled about
   const eats = (id: DishId, odds: number, good: Extra): boolean => {
-    if (!(throwDie(m) < odds && take(m, good))) return false;
+    const what = 10 + SIDE_IDS.indexOf(id) * 2;
+    if (!(theirDie(m, c, what) < odds && take(m, good))) return false;
     const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
-    if (grumble && throwDie(m) < DISH_PULL.grumble) aside = [grumble];
+    if (grumble && theirDie(m, c, what + 1) < DISH_PULL.grumble) aside = [grumble];
     return true;
   };
   let aside: readonly string[] | null = null;
   if (m.perks.rusk && eats('rusk', m.perks.rusk * dishPull('rusk', m.settings, m.weather, m.event ?? null), 'rusk')) countSide(m.tally, 'rusk', 0);
-  if (m.perks.snacks && throwDie(m) < SNACK.odds[m.weather] && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
+  if (m.perks.snacks && theirDie(m, c, 2) < SNACK.odds[m.weather] && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
   // one plate and one second drink at the most, and a kulfi on top
   const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null), had = new Set<Course>();
   for (const id of SIDE_IDS) {
@@ -445,8 +454,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     countSide(m.tally, id, kinded(id) ? kindNow(id, m.settings).extra : 0);
   }
   // Baba Karam Din's plate is taken in place of one of yours
-  if (m.baba && !had.has('plate') && throwDie(m) < m.baba.odds) m.tally.baba = (m.tally.baba ?? 0) + 1;
-  if (m.festival && m.ready && throwDie(m) < (festivalById(m.festival).prep?.odds ?? 0)) m.tally.extras = (m.tally.extras ?? 0) + 1;
+  if (m.baba && !had.has('plate') && theirDie(m, c, 3) < m.baba.odds) m.tally.baba = (m.tally.baba ?? 0) + 1;
+  if (m.festival && m.ready && theirDie(m, c, 4) < (festivalById(m.festival).prep?.odds ?? 0)) m.tally.extras = (m.tally.extras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
     let part = 0;

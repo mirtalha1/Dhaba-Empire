@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { answerBaba, answerSacks, babaStage } from './rules/baba.ts';
+import { earnedToday } from './rules/earned.ts';
 import { WORDS } from './content/baba.ts';
 import { BABA_LOOK } from './views/street.ts';
 import { paintTv } from './screens/tv.ts';
@@ -61,6 +62,8 @@ let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
 let visiting: Morning | null = null;
 let said: View['said'] = null;
+// what earned the day's money is kept for the day it was worked out for
+let worked: { day: number; list: View['earned'] } | null = null;
 /** With nothing kept in this browser, the other copy is waited for before a new stall is begun. */
 let looking = !saved;
 let changedAt = 0;
@@ -183,7 +186,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, shop, trying, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry });
+const view = (): View => ({ g, tab, shop, trying, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -565,6 +568,15 @@ function press(e: Event): void {
       const asked = cardOf(about, g.people[about])?.ask;
       if (answer(g, about, reply) && asked && reply !== 'ok') said = { who: about, text: asked.said[reply] };
     } else if (act === 'heard') said = null;
+    else if (act === 'earned') {
+      const day = g.day, stall = g;
+      worked = { day, list: 'counting' };
+      void earnedToday(stall, () => new Promise((ok) => setTimeout(ok, 20))).then((list) => {
+        if (stall !== g || g.day !== day || g.phase !== 'done') return;
+        worked = { day, list };
+        render();
+      });
+    }
     else if (act === 'thanks') g.away = null;
     else if (act === 'erase') erasing = true;
     else if (act === 'keep') erasing = false;

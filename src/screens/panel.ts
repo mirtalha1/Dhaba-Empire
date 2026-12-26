@@ -1,4 +1,5 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import type { Earned } from '../rules/earned.ts';
 import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
 import { sameAsPage } from '../rules/notebook.ts';
@@ -60,6 +61,17 @@ export interface View {
   visiting: boolean;
   /** The day is being run at three times the pace. */
   hurry: boolean;
+  /** What earned today's money, once asked for: still being worked out, or the answer. */
+  earned: 'counting' | Earned[] | null;
+}
+
+/** Each thing's part in the day just over, asked for with a tap. */
+function earnedCard(v: View): string {
+  if (!v.g.morning?.opened) return '';
+  if (!v.earned) return '<button class="quiet" data-do="earned">What earned it?</button>';
+  if (v.earned === 'counting') return '<p class="soft">Playing the day again without each thing…</p>';
+  if (!v.earned.length) return '<p class="soft">Nothing you own made much difference today.</p>';
+  return `<h3>What earned it</h3><p class="soft">About how much less you would have made today without each one.</p><div class="result">${v.earned.map((e) => `<div class="row"><span>${e.name}${e.rupees < 0 ? `<br><small>${e.id === 'recipe' ? 'A plain cup would have done better today' : 'Cost more than it brought in today'}</small>` : ''}</span><span class="num">${e.rupees < 0 ? '−' : ''}${rupees(Math.abs(e.rupees))}</span></div>`).join('')}</div>`;
 }
 export type Tab = 'today' | 'stock' | 'grow' | 'goal';
 export interface Moving { spot: Spot; manager: Manager; take: number }
@@ -586,6 +598,7 @@ function result(v: View): string {
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
+    ${earnedCard(v)}
     ${savingRow(g, 'next-shop')}
     ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}

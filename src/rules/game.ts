@@ -536,14 +536,21 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   return true;
 }
 
+/** The morning as it stands at the door: its crowd drawn from the seed, the stall as it is. */
+export function morningFor(g: Game, seed: number): Morning {
+  const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
+  const m = openMorning(seed, { ...shape, stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: g.ice ?? 0 }), larder: larderOf(g.things, g.larder) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  if (babaStage(g) === 'here') m.baba = { odds: babaDish(g.day).odds[weatherOf(g)], share: babaShare(g) };
+  return m;
+}
+
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
   babaOpens(g);
-  const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
   const goal = goalToday(g);
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { ...shape, stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city, heir: remembered(g), ...(iceDay(g) && { ice: g.ice ?? 0 }), larder: larderOf(g.things, g.larder) }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  g.morning = morningFor(g, Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9));
   g.morning.goal = goal;
-  if (babaStage(g) === 'here') g.morning.baba = { odds: babaDish(g.day).odds[weatherOf(g)], share: babaShare(g) };
+  g.morning.opened = { shelf: { ...g.shelf }, larder: larderOf(g.things, g.larder), things: [...g.things], ...(g.ice !== undefined && { ice: g.ice }) };
   g.morning.visits = planVisits(g.seed, g.day, spanOf(g.morning), met(g), festiveOf(g));
   g.phase = 'open';
   g.away = null;
