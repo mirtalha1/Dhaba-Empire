@@ -85,7 +85,7 @@ export function cards(g: Holder): Card[] {
     if (f.fed) out.push({ id: 'back', title: 'They remembered', text: `The ones who ate at your table are back, in new clothes and paying. There were ${f.fed}.`, options: [] });
     if (wages(g)) {
       const e = EIDI.find((x) => x.id === f.done.eidi);
-      card('eidi', 'Eidi', 'Those who work with you are waiting, and trying not to show it. A glad hand pours faster all week.',
+      card('eidi', 'Eidi', 'Those who work with you are waiting, and trying not to show it. Happy workers pour faster all week.',
         EIDI.map((x) => ({ id: x.id, label: x.label, cost: wages(g) * x.days, off: !!f.glad && g.day < f.glad.till && !f.done.eidi })), e ? 'They count it, and count it again, and get to work.' : undefined);
     }
   }

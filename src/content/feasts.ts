@@ -50,7 +50,7 @@ export const GOATS = [
 ] as const;
 export const CHECKS = [
   { id: 'teeth', label: 'Look at his teeth', good: 'Two big teeth. He is old enough for Eid.', bad: 'Not one big tooth yet. He is too young to be offered.' },
-  { id: 'walk', label: 'Watch him walk', good: 'He puts all four feet down flat.', bad: 'He favours his back leg.' },
+  { id: 'walk', label: 'Watch him walk', good: 'He puts all four feet down flat.', bad: 'He limps on his back leg.' },
   { id: 'back', label: 'Feel along his back', good: 'Firm all along. That is meat, not talk.', bad: 'All fluff and water. There is little on him.' },
 ] as const;
 /** How many of the three may be looked at before the seller loses patience. */

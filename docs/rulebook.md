@@ -29,6 +29,9 @@ Read before changing anything. Mir's copy: https://claude.ai/artifact/6DNQU73jmP
 | One view approved, the other left in old art | Both views use the same painters at their own fineness. There is no second set of art | Screenshots of far and near, looked at before sending |
 | A tap felt slow on a phone | Paint what the next tap needs ahead of time, a piece each frame | Time the tap with the processor slowed to phone speed |
 | Things appear in a hand from nowhere | Show where each thing comes from and goes: the cup is filled, handed over and handed back | Film a pour and look at the frames |
+| People waiting stood on top of one another | Every place to wait or drink is a body's width from the next (src/rules/places.ts), and someone looking at the price stops at a free one | tests/day.test.ts for the places; tools/look.mjs counts overlaps through a busy stretch |
+| The shelf no longer covered the day and nothing said so | Anything that changes what is needed (cup, price, spice, weather, a choice) goes through shortages(), shown before opening and while open | tests/day.test.ts |
+| The picture flashed blank | A canvas that changes size is empty until drawn again: draw in the same step, and keep the space under the picture one height while the stall is open | tools/flicker.mjs, run by tools/look.mjs, films a phone frame by frame |
 | Picture left at its old size on some screens | Set Phaser's zoom after its size: resize alone skips the screen size when zoom is exactly 1 | tools/look.mjs fails if the picture does not fill its space |
 | A thing flew through the air to get from one person to another | It changes hands where two hands meet: both people walk there | Film a handover and look at the frames |
 | A thing stayed where it was after someone took it | Count what the stall owns. Each one is in one place: clean, filling, in a hand, or in the wash | Film a cup from the stack and back |
@@ -45,3 +48,4 @@ How we work: one thread changes the code at a time. No review agents unless Mir 
 | A cot or anything new in the yard is one more thing to walk through | A way onto it goes round its end (COTS.gate in src/rules/places.ts) | tools/look.mjs watches feet inside the cots |
 | Parts of the first game were left behind in the rebuild and turned up one at a time in play | Keep the list of old against new (docs/old-game.md). A part is brought over with its check, or listed as not there | `npm run check` before every update |
 | A fix made in the first game was lost in the rebuild (the side panel), because its check never measured anything | A check for a past report measures the thing reported | tools/look.mjs measures the picture's room, the day's colours, who sits in rain |
+| A word the player did not know (too dear) | Screens say things in plain everyday English. A reason for leaving is named only when it is clearly the main one | tests/day.test.ts |

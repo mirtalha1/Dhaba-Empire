@@ -3,6 +3,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { flicker } from './flicker.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const root = path.resolve('dist');
@@ -100,7 +101,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.evaluate(() => window.chaiCheck.skip(45));
   // watched all through a busy stretch: nobody's way goes through the table or behind it
   let through = 0;
-  for (let i = 0; i < 70; i++) { await page.waitForTimeout(100); through = Math.max(through, await page.evaluate(() => window.chaiCheck.inTheTable())); }
+  let stacked = 0;
+  for (let i = 0; i < 70; i++) { await page.waitForTimeout(100); through = Math.max(through, await page.evaluate(() => window.chaiCheck.inTheTable())); stacked = Math.max(stacked, await page.evaluate(() => window.chaiCheck.crowding())); }
+  if (stacked) problems.push(`${name}: ${stacked} pairs stood on top of one another`);
   if (through) problems.push(`${name}: ${through} walked through the table`);
   await shot('3-busy');
   await fits('busy');
@@ -263,7 +266,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.evaluate(() => window.chaiCheck.skip(30));
   // nobody's way goes through a cot
   let cots = 0;
-  for (let i = 0; i < 100; i++) { await page.waitForTimeout(100); cots = Math.max(cots, await page.evaluate(() => window.chaiCheck.inACot() + window.chaiCheck.inTheTable())); }
+  let piled = 0;
+  for (let i = 0; i < 100; i++) { await page.waitForTimeout(100); cots = Math.max(cots, await page.evaluate(() => window.chaiCheck.inACot() + window.chaiCheck.inTheTable())); piled = Math.max(piled, await page.evaluate(() => window.chaiCheck.crowding())); }
+  if (piled) problems.push(`${name}: ${piled} pairs stood on top of one another at the busy time`);
   if (cots) problems.push(`${name}: ${cots} walked through a cot or the table`);
   await shot('9d-things-busy');
   await page.click('#closer');
@@ -442,6 +447,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   console.log('online copy', sent.saves, 'saves');
   await page.close();
 }
+problems.push(...await flicker(browser, `http://127.0.0.1:${server.address().port}/?check`));
 await browser.close();
 server.close();
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }

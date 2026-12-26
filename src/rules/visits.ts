@@ -84,16 +84,16 @@ const short = (c: Ctx, rupees: number): string | undefined => (c.money < rupees 
 /** The question and its two answers, as they stand. */
 export function offer(v: Visit, m: Morning, c: Ctx): Offer {
   const price = m.settings.price;
-  if (v.id === 'faqir') return { ask: 'A faqir stops and asks for a cup, for God’s sake.', yes: 'Pour him one', no: 'Not today', cant: lacks(m, 1) };
+  if (v.id === 'faqir') return { ask: 'A faqir stops and asks for a cup, in God’s name.', yes: 'Pour him one', no: 'Not today', cant: lacks(m, 1) };
   if (v.id === 'milkman') {
     const rupees = fives(c.milk * 0.6);
     return { ask: `The milkman has a can left over, ${Math.round((1 - rupees / c.milk) * 100)}% off at Rs ${rupees}. It may turn before night.`, yes: 'Take it', no: 'Leave it', cant: short(c, rupees) };
   }
   if (v.id === 'bus') return { ask: `A bus has pulled in. ${busCups(m)} want chai at once, and your regulars are waiting.`, yes: 'Serve the bus first', no: 'Keep the line’s turn', cant: lacks(m, busCups(m)) };
   if (v.id === 'credit') return { ask: `A truck driver wants ${DRIVER_CUPS} cups now and says he will pay Rs ${fives(DRIVER_CUPS * price * 1.5)} in three days.`, yes: 'Trust him', no: 'Cash only', cant: lacks(m, DRIVER_CUPS) };
-  if (v.id === 'friend') return { ask: `${PEOPLE[v.who!].name} sends word: no money till the month ends. Send a cup over?`, yes: 'Send it', no: 'Say sorry', cant: lacks(m, 1) };
-  if (v.id === 'sipahi') return { ask: 'A constable says your bench is on the road.', yes: 'Chai and Rs 50', no: 'Argue', cant: short(c, 50) ?? lacks(m, 1) };
-  return { ask: 'The kettle has sprung a leak. The tinker is passing and wants Rs 120.', yes: 'Have it mended', no: 'Make do', cant: short(c, 120) };
+  if (v.id === 'friend') return { ask: `${PEOPLE[v.who!].name} sends a message: no money till the month ends. Send a cup over?`, yes: 'Send it', no: 'Say sorry', cant: lacks(m, 1) };
+  if (v.id === 'sipahi') return { ask: 'A policeman says your bench is on the road.', yes: 'Chai and Rs 50', no: 'Argue', cant: short(c, 50) ?? lacks(m, 1) };
+  return { ask: 'The kettle has sprung a leak. A man who mends pots is passing and wants Rs 120.', yes: 'Have it fixed', no: 'Leave it', cant: short(c, 120) };
 }
 
 export function outcome(v: Visit, yes: boolean, m: Morning, c: Ctx): Outcome {
@@ -119,9 +119,9 @@ export function outcome(v: Visit, yes: boolean, m: Morning, c: Ctx): Outcome {
   if (v.id === 'sipahi') {
     if (yes) return { give: 1, money: -50, said: 'He finished his cup and saw nothing. Rs 50 gone.' };
     const won = dice(c, 7) < 0.5, fine = Math.min(150, Math.max(0, c.money));
-    return won ? { nudge: 0.02, said: `You held your ground and the bench stayed. ${stars(0.02)}` } : { money: -fine, said: `He wrote it up: a fine of Rs ${fine}.` };
+    return won ? { nudge: 0.02, said: `You held your ground and the bench stayed. ${stars(0.02)}` } : { money: -fine, said: `He wrote you a fine of Rs ${fine}.` };
   }
-  if (yes) return { money: -120, nudge: 0.01, said: `The kettle is sound again. Rs 120 paid. ${stars(0.01)}` };
+  if (yes) return { money: -120, nudge: 0.01, said: `The kettle works again. Rs 120 paid. ${stars(0.01)}` };
   return dice(c, 9) < 0.5 ? { nudge: -0.04, said: `It dripped soot into a cup, and people talked. ${stars(-0.04)}` } : { said: 'A dab of dough held it for the day.' };
 }
 

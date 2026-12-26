@@ -54,6 +54,8 @@ interface Actor {
   brolly?: Phaser.GameObjects.Image;
   /** The cot whose gate they have come through, while they are on its side of it. */
   cot?: (typeof COTS)[number] | null;
+  /** Where they stop to look before joining the line, chosen as they set out so that it does not move under them. */
+  stop?: Spot;
   /** What they were doing when last looked at. */
   was?: Customer['stage'];
   /** Someone with a glass in hand that has to come back, and how long they have been putting it down. */
@@ -911,12 +913,36 @@ export class Street extends Phaser.Scene {
     return false;
   }
 
-  /** Where someone stops to look at the price before joining a line. */
+  /**
+   * Where someone stops to look at the price: the first place in line on their side that nobody has or is making
+   * for. With every place gone the line runs on outwards, past the edge of a small screen.
+   */
   private stopFor(c: Customer): Spot {
-    const l = this.place;
-    // those who came together stop together
-    const x = c.side < 0 ? l.stall.x - 27 + (c.party % 3) * 4 - c.member * 9 : l.stall.x + 64 + (c.party % 3) * 4 + c.member * 9;
-    return { x, y: c.side < 0 ? l.edge.left.y : l.edge.right.y };
+    const l = this.place, left = c.side < 0;
+    const taken: Spot[] = [];
+    for (const o of this.morning!.customers) {
+      if (o === c) continue;
+      if (o.place?.kind === 'wait' && o.stage !== 'leaving' && o.stage !== 'gone') taken.push(spotFor(l, o.place));
+      else if (o.stage === 'coming' || o.stage === 'thinking') { const stop = this.actors.get(o.id)?.stop; if (stop) taken.push(stop); }
+    }
+    const free = (s: Spot) => !taken.some((t) => Math.abs(t.x - s.x) < 14 && Math.abs(t.y - s.y) < 12);
+    const line = l.waiting.filter((s) => (s.x < l.stall.x + 24) === left && free(s));
+    if (line.length) return line[0];
+    for (let k = 0; ; k++) {
+      const s = { x: left ? l.stall.x - 67 - k * 16 : l.stall.x + 112 + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
+      if (free(s)) return s;
+    }
+  }
+
+  /** How many pairs of people standing still are drawn on top of one another, for the check that nobody is. */
+  crowding(): number {
+    const still = [] as Spot[];
+    for (const c of this.morning?.customers ?? []) {
+      const a = this.actors.get(c.id);
+      const to = !a ? null : c.stage === 'thinking' ? a.stop : (c.stage === 'waiting' || c.stage === 'drinking') && c.place ? spotFor(this.place, c.place) : null;
+      if (a && to && Math.hypot(a.x - to.x, a.y - to.y) < 1) still.push(a);
+    }
+    return still.reduce((n, a, i) => n + still.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 13 && Math.abs(a.y - b.y) < 9).length, 0);
   }
 
   private stepCustomer(c: Customer, a: Actor, dt: number): void {
@@ -932,13 +958,17 @@ export class Street extends Phaser.Scene {
     a.was = c.stage;
     if (c.stage === 'coming') {
       // walks from the edge to the front of the stall in exactly the time the rules allow
-      const k = Math.min(1, c.t / MORNING.walkIn), stop = this.stopFor(c);
+      const k = Math.min(1, c.t / MORNING.walkIn), stop = (a.stop ??= this.stopFor(c));
       a.dir = c.side < 0 ? 1 : -1;
       a.x = edge.x + (stop.x - edge.x) * k;
       a.y = edge.y + (stop.y - edge.y) * k;
       if (k < 1) pose = step;
     } else if (c.stage === 'thinking') {
-      a.dir = c.side < 0 ? 1 : -1;
+      // someone has just been given the place they are looking from: they move along to the next
+      const gone = !a.stop || this.morning!.customers.some((o) => o !== c && o.place?.kind === 'wait' && o.stage !== 'leaving' && o.stage !== 'gone' && Math.abs(spotFor(l, o.place).x - a.stop!.x) < 14 && Math.abs(spotFor(l, o.place).y - a.stop!.y) < 12);
+      if (gone) a.stop = this.stopFor(c);
+      if (!this.go(a, a.stop!, null, dt)) pose = step;
+      else a.dir = c.side < 0 ? 1 : -1;
     } else if (c.stage === 'waiting') {
       if (!this.go(a, spotFor(l, c.place!), null, dt)) pose = step;
       else a.dir = end === 'right' ? -1 : 1;
@@ -1059,6 +1089,7 @@ export class Street extends Phaser.Scene {
         const dry = eid ? { ...plain, top: EID_TOPS[c.look % EID_TOPS.length] } : plain;
         a = this.actor(wet ? `${name}+rain` : name, wet ? inRain(c.who ? { ...dry, ...PEOPLE[c.who].rain } : dry, c.look) : dry, at);
         a.glass = c.stage === 'drinking';
+        if (c.stage === 'thinking') a.stop = at;
         a.was = c.stage;
         if (c.stage === 'drinking') a.cot = this.cotFor(c);
         this.actors.set(c.id, a);

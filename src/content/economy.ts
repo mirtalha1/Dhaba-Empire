@@ -54,7 +54,7 @@ export const THINGS = [
   { id: 'plant', day: 26, rupees: 500, name: 'Money plant in a bottle', does: 'For barkat, as everyone says. People tip for it.', tip: 0.03, needs: 'roof' },
   { id: 'diya', day: 27, rupees: 400, name: 'Clay lamps', does: 'Little lamps along the front, lit at dusk. It looks cared for, and people tip.', tip: 0.02 },
   { id: 'pudina', day: 28, rupees: 500, name: 'A bunch of pudina', does: 'Mint for the pot. It is what people want in the heat.' },
-  { id: 'bulbs', day: 29, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, above all at night.', more: 1.04, needs: 'roof' },
+  { id: 'bulbs', day: 29, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, especially at night.', more: 1.04, needs: 'roof' },
   { id: 'aina', day: 30, rupees: 700, name: 'A truck-art mirror', does: 'For a man to set his turban, or a woman her dupatta. A few more stop.', more: 1.03, needs: 'roof' },
   { id: 'lassi', day: 31, rupees: 2000, name: 'A lassi matka and dahi', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
   // the second part of the climb: `after` is how many mornings into the chapter it comes on offer

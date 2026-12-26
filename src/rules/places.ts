@@ -4,10 +4,13 @@
 
 export interface Spot { x: number; y: number }
 
-/** Where someone waits for their turn. The first four are to the left of the table, the rest to the right. */
-export const WAIT: readonly Spot[] = [{ x: -17, y: 9 }, { x: -28, y: 12 }, { x: -39, y: 9 }, { x: -50, y: 12 }, { x: 62, y: 9 }, { x: 75, y: 12 }, { x: 87, y: 7 }];
-/** Where someone stands to drink. There is nowhere to sit yet. */
-export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -13, y: 22 }, { x: 25, y: 23 }, { x: -31, y: 22 }, { x: 58, y: 22 }, { x: 74, y: 22 }];
+/**
+ * Where someone waits for their turn: three to the left of the table and three to the right, each a whole body's
+ * width from the next, and one more place behind for when the left is full. Nobody stands on top of anybody.
+ */
+export const WAIT: readonly Spot[] = [{ x: -19, y: 5 }, { x: -35, y: 9 }, { x: -51, y: 5 }, { x: 64, y: 5 }, { x: 80, y: 9 }, { x: 96, y: 5 }, { x: -27, y: -14 }];
+/** Where someone stands to drink, in front of those waiting and between them. There is nowhere to sit yet. */
+export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -10, y: 22 }, { x: 25, y: 23 }, { x: -27, y: 22 }, { x: 58, y: 22 }, { x: 75, y: 22 }];
 /**
  * Once there is a charpai, the people at these standing spots sit on it. `gate` is the way round its end: nobody
  * walks through a cot, they come to it past one end and along its front.

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { DAY, PRICE } from '../src/content/economy.ts';
 import { dayShape, hourAt, spanOf } from '../src/rules/day.ts';
-import { answerVisit, asked, cashNow, goalToday, likelyCups, newGame, nextDay, open, run, topUp, type Game } from '../src/rules/game.ts';
+import { answerVisit, asked, cashNow, change, fetchOffer, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
+import { STAND, WAIT } from '../src/rules/places.ts';
 import { goalFor, goalMet } from '../src/rules/goals.ts';
 import { planVisits, type VisitId } from '../src/rules/visits.ts';
 
@@ -126,4 +128,52 @@ test('a goal that must hold all day is not met by shutting early', () => {
   g.morning!.goal = { kind: 'line', target: 0, reward: 50 };
   run(g, 20);
   assert.equal(goalMet(g.morning!), false);
+});
+
+test('no two places to wait or to drink are on top of one another', () => {
+  for (const list of [WAIT, STAND]) for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= 15 || Math.abs(a.y - b.y) >= 14, `${JSON.stringify(a)} and ${JSON.stringify(b)}`);
+});
+
+test('a richer cup, a lower price or a missing spice says what will run short', () => {
+  const g = stall();
+  g.settings.recipe = [3, 3, 3];
+  assert.ok(topUp(g, likelyCups(g)));
+  assert.equal(shortages(g), null);
+  g.settings.recipe = [4, 4, 4];
+  const short = shortages(g)!;
+  assert.ok(short.goods.length && short.goods.every((x) => x.for < short.need), JSON.stringify(short));
+  g.settings.recipe = [3, 3, 3];
+  const usual = likelyCups(g);
+  g.settings.price -= 20;
+  assert.ok(likelyCups(g) > usual, 'more want a cheaper cup');
+  g.settings.price += 40;
+  assert.ok(likelyCups(g) < usual, 'fewer want a dearer one');
+  g.settings.price -= 20;
+  g.things.push('adrak');
+  g.settings.masala = 'adrak';
+  g.larder = { adrak: 4 };
+  assert.equal(shortages(g)!.extras[0].id, 'adrak');
+});
+
+test('while open, a cup made richer says it will run short and the boy can be sent', () => {
+  const g = stall();
+  g.settings.recipe = [3, 3, 3];
+  assert.ok(topUp(g, likelyCups(g)));
+  assert.ok(open(g));
+  run(g, 20);
+  assert.equal(shortages(g), null);
+  change(g, { recipe: [4, 4, 4], price: PRICE.start });
+  const short = shortages(g)!;
+  assert.ok(short.goods.length, JSON.stringify(short));
+  assert.ok(fetchOffer(g)!.cups > fetchOffer(g)!.left);
+});
+
+test('the screens use plain words', () => {
+  const root = new URL('../src/', import.meta.url);
+  const old = /too dear|dear today|dearer (tomorrow|than)|for want of|will not hear of|tinker|constable|walked on[.<’']/i;
+  for (const file of readdirSync(root, { recursive: true }) as string[]) {
+    if (!file.endsWith('.ts')) continue;
+    const shown = readFileSync(new URL(file, root), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line));
+    assert.deepEqual(shown.filter((line) => old.test(line)), [], file);
+  }
 });

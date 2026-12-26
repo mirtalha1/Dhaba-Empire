@@ -142,9 +142,15 @@ function fit(): void {
   // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
   zoom = 1 / dpr;
   // zoom goes last: Phaser's resize leaves the old size on screen when the new zoom is exactly 1
-  game.scale.resize(w * px, h * px);
-  game.scale.setZoom(zoom);
+  const resized = game.scale.width !== w * px || game.scale.height !== h * px || game.scale.zoom !== zoom;
+  if (resized) {
+    game.scale.resize(w * px, h * px);
+    game.scale.setZoom(zoom);
+  }
   street.fit(w, h, px, dpr);
+  // a resized canvas is empty until it is drawn on again, and on a phone that shows as a blank flash:
+  // draw it now, before the screen is next shown
+  if (resized && game.loop.running) game.step(performance.now(), 0);
 }
 new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
@@ -763,4 +769,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), someone: () => { const box = game.canvas.getBoundingClientRect(), at = street.someone((g.morning?.customers ?? []).filter((c) => c.stage === 'drinking' || c.stage === 'waiting').map((c) => c.id)); return at && { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), crowding: () => street.crowding(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), someone: () => { const box = game.canvas.getBoundingClientRect(), at = street.someone((g.morning?.customers ?? []).filter((c) => c.stage === 'drinking' || c.stage === 'waiting').map((c) => c.id)); return at && { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };

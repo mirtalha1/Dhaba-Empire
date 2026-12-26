@@ -20,7 +20,7 @@ import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { asked, goalToday, piecesBefore, piecesNow } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
-import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game, type Report } from '../rules/game.ts';
+import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, shortages, pricesOf, topUpCost, weatherOf, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import { keeps, servings } from '../rules/larder.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -300,24 +300,24 @@ function away(g: Game): string {
   return `<div class="note"><p>While you were away your cousin minded the stall ${a.times === 1 ? 'once' : `${a.times} times`}. He brought his own supplies, sold ${cups(a.cups)} and kept half of what was made. Your share: <b>${rupees(a.share)}</b>.</p><button class="quiet" data-do="thanks">Good</button></div>`;
 }
 
-/** Whether a thing is cheaper or dearer than usual today. */
+/** Whether a thing costs less or more than usual today. */
 function tag(good: Good, price: number): string {
   const usual = GOODS[good].rupees;
-  return price < usual ? '<em class="cheap">cheap today</em>' : price > usual ? '<em class="dear">dear today</em>' : '';
+  return price < usual ? '<em class="cheap">cheap today</em>' : price > usual ? '<em class="dear">costs more today</em>' : '';
 }
 
 /** What Master Akram has read out of the market page. */
 function next(g: Game, good: Good): string {
   if (!marketPage(g.people).includes(good)) return '';
   const now = pricesOf(g)[good], then = pricesOf(g, g.day + 1)[good];
-  return `<em class="soft">${then > now ? '↑ dearer tomorrow' : then < now ? '↓ cheaper tomorrow' : 'same tomorrow'}</em>`;
+  return `<em class="soft">${then > now ? '↑ costs more tomorrow' : then < now ? '↓ cheaper tomorrow' : 'same tomorrow'}</em>`;
 }
 
 /** Ice for the matka, on the mornings when it is worth anything. */
 export function iceRow(g: Game): string {
   if (!iceDay(g)) return '';
   const n = g.ice ?? 0;
-  return `<div class="shelf ice"><span>Ice for the matka${n ? `: <b>${n} ${n === 1 ? 'block' : 'blocks'}</b>` : ''}<small>${n ? `Cold water for ${n * ICE.cups} who would walk on in this heat.` : `Many walk on in this heat. A block keeps water cold for ${ICE.cups} of them.`} What is not used melts.</small></span><span class="pair">${n ? '<button class="pack" data-do="ice-less" aria-label="One block of ice less">−</button>' : ''}<button class="pack" data-do="ice" aria-label="Buy a block of ice"${g.cash >= ICE.rupees && n < ICE.most ? '' : ' disabled'}>+ ice<small>${rupees(ICE.rupees)}</small></button></span></div>`;
+  return `<div class="shelf ice"><span>Ice for the matka${n ? `: <b>${n} ${n === 1 ? 'block' : 'blocks'}</b>` : ''}<small>${n ? `Cold water for ${n * ICE.cups} who would leave in this heat.` : `Many leave in this heat. A block keeps water cold for ${ICE.cups} of them.`} What is not used melts.</small></span><span class="pair">${n ? '<button class="pack" data-do="ice-less" aria-label="One block of ice less">−</button>' : ''}<button class="pack" data-do="ice" aria-label="Buy a block of ice"${g.cash >= ICE.rupees && n < ICE.most ? '' : ' disabled'}>+ ice<small>${rupees(ICE.rupees)}</small></button></span></div>`;
 }
 
 /** Why there is no ice to buy, for someone who has a matka and looks for it in the market. */
@@ -351,7 +351,7 @@ function market(v: View): string {
       <button class="pack" data-buy="${id}.1" aria-label="Buy ${amount(id, GOODS[id].pack)} of ${id}"${spare(g) >= prices[id] ? '' : ' disabled'}>+ ${amount(id, GOODS[id].pack)}<small>${rupees(prices[id])}</small></button></div>`).join('');
   const cost = open ? 0 : stockUpCost(g, can);
   const top = cost === 0 || cost > g.cash ? '' : `<button class="quiet" data-do="topup">Stock up for ${cups(Math.min(likely, can))} · ${rupees(cost)}</button>`;
-  const lend = needsUdhaar(g) ? `<button class="quiet" data-do="borrow">Take ${cups(UDHAAR_CUPS)} on udhaar, pay from the takings</button>` : '';
+  const lend = needsUdhaar(g) ? `<button class="quiet" data-do="borrow">Take ${cups(UDHAAR_CUPS)} on udhaar, pay when you sell</button>` : '';
   const spent = basketCost(g) ? `Spent today: ${rupees(basketCost(g) - g.lent)}${g.lent ? `, and ${rupees(g.lent)} on udhaar` : ''}. ` : '';
   return `<h2>Market · ${morningOf(g, g.day).toLowerCase()} ${g.day}</h2>
     ${picture('market')}
@@ -407,18 +407,21 @@ export function panelHtml(v: View): string {
       ${copyRow(g)}
       ${bus(g)}
       ${g.day > 1 && !ripe(g) ? climb(g) : ''}
-      <button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button>
+      <div class="foot">${shortNote(g)}<button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}</button></div>
       ${g.day > 1 ? (v.erasing ? '<div class="row"><button class="quiet" data-do="keep">Keep my stall</button><button class="link danger" data-do="erase-yes">Erase it and start again</button></div>' : '<button class="link" data-do="erase">Start over</button>') : ''}`;
   }
   if (g.phase === 'open') {
     if (v.market) return counter(g) + market(v);
     const m = g.morning!;
-    const head = `${counter(g)}<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="goal" data-live="goal"></p><p class="soft" data-live="shelf"></p><p class="soft" data-live="lost"></p><button class="rise" data-do="fetch" data-live="fetch" hidden></button>${iceLive(g)}`;
+    // while the cup is being changed these two ride at the foot, where the change is made
+    const short = '<p class="short-line" data-live="short" role="status"></p>', send = '<button class="rise" data-do="fetch" data-live="fetch" hidden></button>';
+    const lackRows = v.changing ? { line: '', send: '' } : { line: short, send };
+    const head = `${counter(g)}<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div><p class="goal" data-live="goal"></p><p class="soft" data-live="shelf"></p>${lackRows.line}<p class="soft" data-live="lost"></p>${lackRows.send}${iceLive(g)}`;
     const shut = v.closing
       ? '<p class="soft">Close up now? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close up</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
       : '<button class="link" data-do="shut">Close up for today</button>';
     return v.changing
-      ? `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><button class="quiet" data-do="done-changing">Done</button>`
+      ? `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><div class="foot">${short}${send}<button class="quiet" data-do="done-changing">Done</button></div>`
       : `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}<div class="acts"><button class="quiet" data-do="hurry" aria-pressed="${v.hurry}" title="Hurry the quiet hours">${v.hurry ? 'Slow down' : 'Hurry ▸▸'}</button><button class="quiet" data-do="change">Cup and price</button><button class="quiet" data-do="market">Market</button></div>${shut}`;
   }
   const r = g.report!;
@@ -452,7 +455,7 @@ export function panelHtml(v: View): string {
     ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
-    ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} stopped for the cold water.` : ''}${r.parched ? ` ${r.parched} walked on in the heat.` : ''}</p>` : ''}
+    ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} stopped for the cold water.` : ''}${r.parched ? ` ${r.parched} left because of the heat.` : ''}</p>` : ''}
     ${cards(v)}
     ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
     ${lost(r)}
@@ -466,12 +469,36 @@ export function panelHtml(v: View): string {
 
 /** Those who did not get a cup, by what sent them off, the most first. */
 const walked = (dear: number, poor: number, slow: number, out: number): [string, number][] =>
-  ([['Too dear for them', dear], ['Wanted a better cup', poor], ['The line was too long', slow], ['It had run out', out]] as [string, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  ([['Too expensive for them', dear], ['Wanted a better cup', poor], ['The line was too long', slow], ['It had run out', out]] as [string, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 function lost(r: Report): string {
   const why = walked(r.dear ?? 0, r.poor ?? 0, r.slow ?? 0, r.missed ?? 0);
   if (!why.length) return '';
   const most = Math.max(r.sold, ...why.map(([, n]) => n));
-  return `<div class="lost"><h3>Who walked on</h3>${[['Had a cup', r.sold] as const, ...why].map(([label, n], i) => `<span>${label}</span><i class="${i ? 'bad' : ''}" style="--w:${Math.round((n / most) * 100)}%"></i><b>${n}</b>`).join('')}</div>`;
+  return `<div class="lost"><h3>Who bought and who left</h3>${[['Had a cup', r.sold] as const, ...why].map(([label, n], i) => `<span>${label}</span><i class="${i ? 'bad' : ''}" style="--w:${Math.round((n / most) * 100)}%"></i><b>${n}</b>`).join('')}</div>`;
+}
+
+/** A thing by its short name, as it is said in a sentence. */
+const shortName = (good: Good): string => GOODS[good].name.split(' ')[0].toLowerCase();
+const listed = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]);
+/** What will run out, in words; nothing when there is enough. */
+function lacking(g: Game): string {
+  const s = shortages(g);
+  if (!s) return '';
+  const open = g.phase === 'open';
+  const items = [
+    // the word 'cups' is said once
+    ...s.goods.map((x, i) => `${shortName(x.good)} for ${x.for}${i ? '' : `${open ? ' more' : ''} ${x.for === 1 ? 'cup' : 'cups'}`}`),
+    ...s.extras.map((x) => `${EXTRAS[x.id].name.toLowerCase()} for ${x.have} of about ${x.of}`),
+  ];
+  return `${open ? 'Running short' : 'Not enough for today'}: ${listed(items)}. About ${s.need}${open ? ' more' : ''} may want one.`;
+}
+/** The same before opening, with the way to put it right beside it. */
+function shortNote(g: Game): string {
+  const text = lacking(g);
+  if (!text) return '';
+  const can = affordable(g, likelyCups(g)), cost = stockUpCost(g, can), all = can >= likelyCups(g);
+  const up = cost > 0 && cost <= g.cash ? `<button class="pack" data-do="topup">${all ? 'Top up' : 'Buy what you can'}<small>${rupees(cost)}</small></button>` : '';
+  return `<div class="note short-note" role="status"><p>${text}</p>${up}</div>`;
 }
 
 /** The choice waiting at the counter, if there is one. */
@@ -491,15 +518,19 @@ export function updateLive(root: HTMLElement, g: Game): void {
   const gone = m.soldOut ? `Khatam! The ${GOODS[m.soldOut.good].name.split(' ')[0].toLowerCase()} has run out.` : '';
   set('shelf', gone || `Left on the shelf: enough for ${cups(left)}.`);
   root.querySelector('[data-live="shelf"]')?.classList.toggle('khatam', !!gone);
+  const lack = lacking(g);
+  root.querySelectorAll<HTMLElement>('[data-live="short"]').forEach((el) => { if (el.textContent !== lack) el.textContent = lack; });
   const why = walked(m.tally.tooDear, m.tally.poorCup, m.tally.gaveUp, m.tally.missed), all = why.reduce((a, [, n]) => a + n, 0);
-  set('lost', all ? `${all} walked on. Mostly: ${why[0][0].toLowerCase()}.` : '');
+  // a reason is named only when it is clearly the main one, so one or two people never put the price in front of the player
+    const clear = why[0] && why[0][1] >= 3 && why[0][1] > (why[1]?.[1] ?? 0);
+    set('lost', all ? `${all} left without chai.${clear ? ` Mostly: ${why[0][0].toLowerCase()}.` : ''}` : '');
   const offer = fetchOffer(g), fetch = root.querySelector<HTMLElement>('[data-live="fetch"]');
   if (fetch) {
     fetch.hidden = !offer;
     if (offer) set('fetch', `Send the boy for more · ${rupees(offer.cost)}`);
   }
   if (m.thirsty !== undefined) {
-    set('ice', m.ice ? `Cold water in the matka for ${m.ice} more.` : m.tally.parched ? `No ice left. ${m.tally.parched} walked on in the heat.` : 'No ice in the matka.');
+    set('ice', m.ice ? `Cold water in the matka for ${m.ice} more.` : m.tally.parched ? `No ice left. ${m.tally.parched} left because of the heat.` : 'No ice in the matka.');
     const more = root.querySelector<HTMLElement>('[data-live="ice-more"]');
     if (more) {
       more.hidden = !iceOffer(g) || cashNow(g) - m.tally.sold * m.perks.gas < icePrice(g);

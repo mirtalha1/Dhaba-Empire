@@ -203,5 +203,13 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .note.choice .pair button:disabled { opacity: 0.55; }
 .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .acts button { min-height: 44px; padding-left: 4px; padding-right: 4px; }
-/* on a phone the picture keeps its half while the stall is open, and what does not fit under it scrolls */
-@media (max-width: 819px) { #app[data-phase="open"] { grid-template-rows: auto minmax(51%, 1fr) minmax(0, auto); } }
+/* on a phone the space under the picture stays one height while the stall is open, so that the picture
+   never changes size when a line or a choice comes up: what does not fit scrolls */
+@media (max-width: 819px) { #app[data-phase="open"] { grid-template-rows: auto minmax(0, 1fr) 41%; } }
+.note.short-note { border-color: var(--gold); grid-template-columns: minmax(0, 1fr) auto; align-items: center; font-size: 14px; line-height: 1.25; }
+/* the warning rides with the button at the foot, so it is seen while the cup is being changed */
+#panel .foot { position: sticky; bottom: 0; z-index: 1; display: grid; gap: 6px; background: var(--ground); box-shadow: 0 -6px 0 var(--ground), 0 14px 0 var(--ground); }
+#panel .foot .go { position: static; box-shadow: none; }
+#panel .foot .quiet { width: 100%; }
+.note.short-note p, .short-line { margin: 0; color: var(--gold); }
+.short-line:empty { display: none; }

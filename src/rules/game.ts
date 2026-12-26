@@ -78,6 +78,8 @@ export interface Report {
   reward?: number;
   /** The electricity of a night's trading. */
   power?: number;
+  /** The share who were willing at that day's price and cup, to reckon the next day's need from. */
+  keen?: number;
   /** The festival, and what was made on the thing got ready for it. */
   festival?: FestivalId | null;
   extra?: number;
@@ -269,13 +271,47 @@ export function fetchIce(g: Game): boolean {
  * How many may want a cup today: as many as came the last time, with those who found the pot empty, allowing for
  * what sort of day that was and what sort this is.
  */
-export function likelyCups(g: Game): number {
+/** How many are likely to come by, whatever is charged and however the cup is made. */
+export function footfall(g: Game): number {
   const r = g.report;
   const came = r ? (r.sold + (r.missed ?? 0) - (r.drank ?? 0)) / crowd(g, r.day) : 32;
   const usual = Math.max(came, 25) * crowd(g, g.day) * feastPerks(g).people;
   // and those the ice will keep from walking on
   const cold = iceDay(g) ? Math.min((g.ice ?? 0) * ICE.cups, usual * (1 / WEATHER_PEOPLE.heat - 1)) : 0;
   return Math.max(15, Math.round(((usual + cold) * 1.08) / 5) * 5);
+}
+
+/** The share who buy a cup made and priced like this. */
+const keenness = (s: Settings, stars: number): number => willing(s.price, fairPrice(s.recipe, stars));
+/** The cups likely to be wanted: those who come by, more or fewer of them buying than last time as the price and the cup have changed. */
+export function likelyCups(g: Game): number {
+  const before = g.report?.keen ?? keenness({ recipe: [3, 3, 3], price: PRICE.start }, g.stars);
+  const change = Math.min(1.5, Math.max(0.5, keenness(g.settings, g.stars) / before));
+  return Math.max(10, Math.round((footfall(g) * change) / 5) * 5);
+}
+
+/** What will not stretch to the people still expected: each thing and how many it will do for. */
+export function shortages(g: Game): { need: number; goods: { good: Good; for: number }[]; extras: { id: Extra; have: number; of: number }[] } | null {
+  const m = g.phase === 'open' ? g.morning : null;
+  if (g.phase === 'done') return null;
+  // while open, only the part of the day still to come counts, rushes and all
+  let share = 1, waiting = 0;
+  if (m) {
+    const t = m.tally, unserved = m.customers.filter((c) => c.stage === 'coming' || c.stage === 'thinking' || c.stage === 'waiting').length;
+    const been = t.sold + t.tooDear + t.poorCup + t.gaveUp + t.missed;
+    share = m.due.length / Math.max(1, m.due.length + unserved + been);
+    waiting = unserved;
+  }
+  const need = m ? Math.ceil(likelyCups(g) * share) + Math.round(waiting * 0.8) : likelyCups(g);
+  if (need <= 0) return null;
+  const shelf = shelfNow(g), recipe = g.settings.recipe, jar = larderNow(g), want = wanted(g);
+  const goods = GOOD_IDS.map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need);
+  // spices go in every cup; the rest only some people take, so a little under is nothing to fuss about
+  const extras = keeps(g.things).flatMap((id) => {
+    const of = id === g.settings.masala ? need : Math.round((want[id] ?? 0) * share), have = Math.floor(jar[id] ?? 0);
+    return of >= 3 && have < of * (id === g.settings.masala ? 1 : 0.6) ? [{ id, have, of }] : [];
+  });
+  return goods.length || extras.length ? { need, goods, extras } : null;
 }
 
 /** Buys a pack, or takes back one bought this morning. */
@@ -343,7 +379,7 @@ export function buyThing(g: Game, id: ThingId): boolean {
 }
 
 /** The day's goal, the same before the stall opens as while it is open. */
-export const goalToday = (g: Game): DayGoal => (g.phase === 'open' && g.morning?.goal) || goalFor(g.seed, g.day, { likely: likelyCups(g), rusk: g.things.includes('rusks') ? perksOf(g.things).rusk : 0, evening: eveningOf(g) });
+export const goalToday = (g: Game): DayGoal => (g.phase === 'open' && g.morning?.goal) || goalFor(g.seed, g.day, { likely: footfall(g), rusk: g.things.includes('rusks') ? perksOf(g.things).rusk : 0, evening: eveningOf(g) });
 /** The people with names who have been by. */
 const met = (g: Game): Who[] => (Object.keys(g.people) as Who[]).filter((w) => g.people[w].met);
 
@@ -484,10 +520,10 @@ export function advice(m: Morning, soured: number): string {
   if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere for a better cup. Change the cup, one bar at a time.`;
   const gone = EXTRA_IDS.find((id) => (t.short?.[id] ?? 0) >= 3);
   if (gone) return `The ${EXTRAS[gone].name.toLowerCase()} ran out and ${t.short![gone]} went without. Buy more at the market.`;
-  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on in the heat for want of cold water. On the next hot day, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
+  if ((t.parched ?? 0) >= 6) return `${t.parched} left in the heat because there was no cold water. On the next hot day, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
   if (most >= 3) return `${most} said it wanted ${way === 0 ? 'more' : 'less'} ${names[part]}. ${way === 0 ? 'Add' : 'Take away'} one bar.`;
   // some always walk on; it is worth a word only when they are many
-  if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} walked away at your price. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
+  if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} found your price too expensive. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
   if (soured * GOODS.milk.step >= 500) return `${amount('milk', soured)} of milk turned overnight. Buy less of it.`;
   if (t.gaveUp >= 8) return `${t.gaveUp} left because the line was slow. There is only one pair of hands for now.`;
   if (!t.tooDear && t.sold > 15 && m.settings.price < PRICE.max) return 'Nobody minded the price. You could ask for a little more.';
@@ -536,7 +572,7 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * m.perks.sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
@@ -575,10 +611,10 @@ export function setCup(g: Game, who: Who, cup: Recipe | null): void {
 export function fetchOffer(g: Game): { packs: Stock; cost: number; cups: number; left: number } | null {
   const m = g.morning;
   if (g.phase !== 'open' || !m) return null;
-  const left = cupsFrom(m.shelf, m.settings.recipe);
+  const left = cupsFrom(m.shelf, m.settings.recipe), short = shortages(g)?.goods.length ? shortages(g)!.need : 0;
   // too late in the day for anyone else to come
-  if (left > 5 || m.time > spanOf(m) - 20) return null;
-  const rest = Math.max(8, Math.ceil((likelyCups(g) * (1 - m.time / spanOf(m))) / 5) * 5);
+  if ((left > 5 && !short) || m.time > spanOf(m) - 20) return null;
+  const rest = Math.max(8, Math.ceil(Math.max(short, likelyCups(g) * (1 - m.time / spanOf(m))) / 5) * 5);
   const money = spare(g), prices = pricesOf(g);
   for (let cups = rest; cups > left; cups--) {
     const packs = packsFor(m.shelf, m.settings.recipe, cups), cost = costOfPacks(packs, prices);
