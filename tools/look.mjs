@@ -248,6 +248,47 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (two.cash !== 1400 || two.people.master.answers.slates !== 'yes' || String(two.people.amma.cup) !== '5,2,3' || two.settings.recipe.join() === '5,2,3') problems.push(`${name}: the two with names went wrong: Rs ${two.cash} ${JSON.stringify(two.people)}`);
   await shot('12-people');
   await fits('people');
+  // the shelf runs out: it is said loudly, more can be fetched and serving carries on
+  await page.evaluate(() => {
+    const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
+    g.saves += 5;
+    g.phase = 'before'; g.day = 9; g.cash = 2000; g.morning = null; g.report = null; g.away = null; g.shelf = { milk: 9, patti: 50, sugar: 80 }; g.settings.recipe = [3, 3, 3];
+    dispatchEvent(new StorageEvent('storage', { key: 'chai-dhaba-2', newValue: JSON.stringify(g) }));
+  });
+  await page.waitForTimeout(1500);
+  await shot('13-short');
+  await fits('short of stock');
+  await page.click('[data-do="open"]');
+  await page.evaluate(() => window.chaiCheck.skip(90));
+  await page.waitForTimeout(1200);
+  await shot('13b-khatam');
+  await fits('khatam');
+  if (!(await page.locator('.khatam-board').count()) || !(await page.locator('[data-do="fetch"]').isVisible())) problems.push(`${name}: the shelf ran out and the screen did not say so`);
+  await page.click('[data-do="fetch"]');
+  await page.waitForTimeout(900);
+  if (await page.locator('.khatam-board').count()) problems.push(`${name}: more was fetched and it still says khatam`);
+  // the clock reaches noon before the day is done
+  await page.evaluate(() => window.chaiCheck.skip(206));
+  await page.waitForTimeout(300);
+  const late = await page.evaluate(() => [window.chaiCheck.state().phase, document.querySelector('[data-live="clock"]')?.textContent]);
+  if (late[0] === 'open' && !['12:00 pm', 'Last cups'].includes(late[1])) problems.push(`${name}: at the last moment the clock says ${late[1]}`);
+  await page.evaluate(() => window.chaiCheck.skip(60));
+  await page.waitForTimeout(700);
+  await page.click('[data-do="next"]');
+  await page.waitForTimeout(700);
+  await page.click('[data-do="topup"]');
+  await page.waitForTimeout(700);
+  await page.click('[data-do="open"]');
+  await page.waitForTimeout(700);
+  await page.click('[data-do="shut"]');
+  await page.waitForTimeout(700);
+  await shot('13c-close-up');
+  await fits('closing up');
+  await page.click('[data-do="shut-yes"]');
+  await page.waitForTimeout(700);
+  if ((await page.evaluate(() => window.chaiCheck.state().phase)) !== 'done') problems.push(`${name}: the stall could not be closed early`);
+  await page.click('[data-do="next"]');
+  await page.waitForTimeout(700);
   // starting over asks twice
   await page.click('[data-do="erase"]');
   await page.waitForTimeout(600);

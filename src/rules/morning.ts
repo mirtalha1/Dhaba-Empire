@@ -102,8 +102,9 @@ export interface Morning {
   /** The shelf as it stands, in steps, and what a step of each cost today. */
   shelf: Stock;
   step: Stock;
-  /** What ran out, and when. */
+  /** What has run out, and when; and what had run out before more was fetched. */
   soldOut: { good: Good; time: number } | null;
+  ranOut?: { good: Good; time: number };
   nextId: number;
   /** Lines already said, oldest first. Carried from one morning to the next. */
   heard: string[];
@@ -329,11 +330,9 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
 }
 
-/** Something has run out: nobody else gets a cup this morning. */
+/** Something has run out: nobody gets a cup until more is fetched, and those who come find it finished. */
 function shut(m: Morning, out: Happening[]): void {
   m.soldOut = { good: shortest(m.shelf, m.settings.recipe), time: m.time };
-  m.tally.missed += m.due.length;
-  m.due = [];
   for (const c of m.customers) {
     if (c.stage !== 'waiting' && c.stage !== 'thinking') continue;
     m.tally.missed++;
@@ -342,8 +341,29 @@ function shut(m: Morning, out: Happening[]): void {
   }
 }
 
+/** What the morning so far has made of the stall's name. */
+function verdictOf(m: Morning): number {
+  const t = m.tally, judged = t.sold + t.tooDear + t.poorCup + t.gaveUp;
+  return judged ? starsAfter(m.stars, t.happiness / (t.sold + (t.gaveUp + t.tooDear + t.poorCup) * MOOD.turnedAway)) : m.stars;
+}
+
+/** Shuts the stall before the day is over. The name moves only as much as the day that was open. */
+export function closeEarly(m: Morning): void {
+  const share = Math.min(1, m.time / MORNING.seconds);
+  m.stars += (verdictOf(m) - m.stars) * share;
+  m.done = true;
+  m.due = [];
+  m.customers = [];
+  m.pouringId = null;
+}
+
 function stepOne(m: Morning, out: Happening[]): void {
   m.time += STEP;
+  // more has been fetched, or the cup now takes less of what was left
+  if (m.soldOut && cupsFrom(m.shelf, m.settings.recipe) >= 1) {
+    m.ranOut ??= m.soldOut;
+    m.soldOut = null;
+  }
   while (m.due.length && m.due[0].at <= m.time) {
     const a = m.due.shift()!;
     // those with a woman among them all come by the side she waits on, so they arrive together
@@ -358,10 +378,10 @@ function stepOne(m: Morning, out: Happening[]): void {
     if (c.stage === 'coming' && c.t >= MORNING.walkIn) move(c, 'thinking');
     else if (c.stage === 'thinking' && c.t >= MORNING.think) {
       const { recipe, price, masala } = m.settings, lifted = 1 + liftOf(masala, m.weather);
-      // those with a name never tire of waiting, so one who was still on the way when the shelf ran out is told here
-      if (c.who && m.soldOut) {
+      // whoever arrives while the shelf is empty is told so, and goes
+      if (m.soldOut) {
         m.tally.missed++;
-        say(m, c, SOLD_OUT_LINES, out);
+        if (c.who || throwDie(m) < MOOD.sayAway) say(m, c, SOLD_OUT_LINES, out);
         leave(c);
         continue;
       }
@@ -431,8 +451,7 @@ function stepOne(m: Morning, out: Happening[]): void {
   m.customers = m.customers.filter((c) => c.stage !== 'gone');
   if (m.time >= MORNING.seconds && !m.due.length && !m.customers.length) {
     m.done = true;
-    const t = m.tally, judged = t.sold + t.tooDear + t.poorCup + t.gaveUp;
-    m.stars = judged ? starsAfter(m.stars, t.happiness / (t.sold + (t.gaveUp + t.tooDear + t.poorCup) * MOOD.turnedAway)) : m.stars;
+    m.stars = verdictOf(m);
     out.push({ type: 'finished' });
   }
 }

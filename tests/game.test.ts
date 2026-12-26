@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AWAY, FIRST_SHELF, PRICE, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
-import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, type Game } from '../src/rules/game.ts';
+import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, type Game } from '../src/rules/game.ts';
 import { comingNext, liftOf, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
 import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
@@ -234,4 +234,48 @@ test('what goes in the pot costs a little, lifts the cup in its weather, and is 
   assert.equal(r.before - r.bought + r.took + r.tips - r.gas - r.spice! - r.lent, r.after);
   // on a foggy morning more pay the same price for it
   assert.ok(r.sold >= plain.report!.sold, `${r.sold} against ${plain.report!.sold}`);
+});
+
+test('a shelf that runs out can be filled again while the stall is open, and serving carries on', () => {
+  const g = newGame(7, 0);
+  g.shelf = { milk: 9, patti: 50, sugar: 80 };
+  assert.ok(open(g));
+  run(g, 90);
+  const m = g.morning!;
+  assert.ok(m.soldOut, 'three cups go quickly');
+  const sold = m.tally.sold, box = cashNow(g), offer = fetchOffer(g)!;
+  assert.ok(offer.cost > 0 && offer.cost <= box);
+  assert.ok(m.due.length, 'people are still on their way');
+  assert.ok(fetchMore(g));
+  assert.equal(cashNow(g), box - offer.cost);
+  run(g, 120);
+  assert.equal(m.soldOut, null);
+  assert.ok(m.tally.sold > sold + 3, `served ${m.tally.sold} after ${sold}`);
+  run(g, 400);
+  const r = g.report!;
+  assert.equal(r.before - r.bought + r.took + r.tips - r.gas - r.lent, r.after);
+  assert.match(r.advice, /ran out|good morning|said|walked|went/i);
+});
+
+test('people go on coming to an empty stall until noon, and find it finished', () => {
+  const g = newGame(7, 0);
+  g.shelf = { milk: 9, patti: 50, sugar: 80 };
+  open(g);
+  run(g, 100);
+  const missed = g.morning!.tally.missed;
+  run(g, 150);
+  assert.ok(g.morning!.tally.missed > missed + 5);
+});
+
+test('the stall can be closed early: the takings are kept and the name moves less', () => {
+  const g = newGame(7, 0), all = newGame(7, 0);
+  for (const x of [g, all]) { x.shelf = { milk: 500, patti: 500, sugar: 500 }; open(x); }
+  run(g, 100);
+  run(all, 400);
+  const took = g.morning!.tally.took + g.morning!.tally.tips;
+  assert.ok(shutUp(g));
+  assert.equal(g.phase, 'done');
+  assert.equal(g.report!.took + g.report!.tips, took);
+  assert.ok(g.stars <= all.stars);
+  assert.equal(shutUp(g), false);
 });

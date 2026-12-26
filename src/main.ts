@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import './screens/style.css';
 import { MORNING, PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
-import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -41,7 +41,7 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
-let market = false, decorating = false, reading = false, changing = false, erasing = false;
+let market = false, decorating = false, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
@@ -144,7 +144,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, market, decorating, reading, changing, erasing, looking, person, said, moving, visiting: !!visiting });
+const view = (): View => ({ g, market, decorating, reading, changing, closing, erasing, looking, person, said, moving, visiting: !!visiting });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -232,7 +232,7 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 /** Carry on from another copy that has been saved more often than this one. */
 function adopt(other: Game): void {
   g = other;
-  market = decorating = reading = changing = erasing = false;
+  market = decorating = reading = changing = closing = erasing = false;
   person = null;
   said = null;
   moving = null;
@@ -335,16 +335,26 @@ panel.addEventListener('click', (e) => {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'stall', 'market', 'decorate', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
-        changing = false;
+        changing = closing = false;
         said = null;
       }
       owed = 0;
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
+    else if (act === 'fetch') { if (fetchMore(g)) sound.play('buy'); }
+    else if (act === 'shut') closing = true;
+    else if (act === 'stay-open') closing = false;
+    else if (act === 'shut-yes') {
+      if (shutUp(g)) {
+        sound.play('close');
+        closing = changing = false;
+        clearOver();
+      }
+    }
     else if (act === 'market') market = true;
     else if (act === 'stall') market = decorating = reading = false;
     else if (act === 'copy') reading = true;
@@ -405,7 +415,7 @@ panel.addEventListener('click', (e) => {
       clearOver();
     }
     changedAt = performance.now();
-    if (['open', 'next', 'market', 'stall', 'decorate', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (['shut-yes', 'open', 'next', 'market', 'stall', 'decorate', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -484,6 +494,25 @@ function speak(): void {
   }
 }
 
+/** A board on the stall while there is nothing left to pour, so that an empty street is never a puzzle. */
+let board: HTMLElement | null = null;
+function finished(): void {
+  const gone = !visiting && g.phase === 'open' && !!g.morning?.soldOut;
+  if (!gone) {
+    board?.remove();
+    board = null;
+    return;
+  }
+  if (!board || !board.isConnected) {
+    board = document.createElement('div');
+    board.className = 'khatam-board';
+    board.textContent = 'Khatam!';
+    over.append(board);
+  }
+  const at = street.stallSpot;
+  place(board, at.x, at.y - 34 * street.unit);
+}
+
 // ---- a kite fight, over the top of everything while the stall trades
 function flyPecha(): void {
   if (document.getElementById('pecha')) return;
@@ -543,7 +572,7 @@ function tick(seconds: number): void {
   if ((g.phase as string) === 'done') {
     sound.play('close');
     changedAt = performance.now();
-    changing = false;
+    changing = closing = false;
     clearOver();
     render();
     panel.scrollTop = 0;
@@ -575,6 +604,7 @@ function frame(): void {
   }
   speak();
   hear();
+  finished();
   if (g.phase === 'open') {
     updateLive(panel, g);
     hud();

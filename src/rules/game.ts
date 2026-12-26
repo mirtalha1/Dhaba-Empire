@@ -14,7 +14,7 @@ import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
 import { CHAPTERS } from '../content/chapters.ts';
 import { PARTS_OF_LAHORE, SENT, TAKE, TOWNS, type CityId, type Spot } from '../content/cities.ts';
-import { advance, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
+import { advance, closeEarly, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
 import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
 import { weatherFor, type Weather } from './weather.ts';
@@ -343,9 +343,10 @@ export function change(g: Game, settings: Settings): void {
 export function advice(m: Morning, soured: number): string {
   const t = m.tally;
   const names = ['doodh (milk)', 'patti (tea)', 'cheeni (sugar)'];
-  if (m.soldOut) {
-    const at = Math.min(MORNING.seconds, m.soldOut.time) / MORNING.seconds, hour = 6 + Math.floor(at * 6);
-    return `The ${GOODS[m.soldOut.good].name.split(' ')[0].toLowerCase()} ran out around ${hour} o'clock and about ${t.missed} more came after that. Stock up for more cups.`;
+  const out = m.soldOut ?? (t.missed >= 3 ? m.ranOut : undefined);
+  if (out) {
+    const hour = 6 + Math.floor((Math.min(MORNING.seconds, out.time) / MORNING.seconds) * 6), what = GOODS[out.good].name.split(' ')[0].toLowerCase();
+    return `The ${what} ran out around ${hour} o'clock and about ${t.missed} ${m.soldOut ? 'more came after that. Stock up for more cups.' : 'went without. Buy more in the morning.'}`;
   }
   let most = 0, part = 0, way = 0;
   t.grumbles.forEach((pair, p) => pair.forEach((n, w) => { if (n > most) { most = n; part = p; way = w; } }));
@@ -413,6 +414,44 @@ export function setCup(g: Game, who: Who, cup: Recipe | null): void {
   g.people[who].cup = cup;
   const guest = g.morning && g.phase === 'open' ? g.morning.guests?.find((x) => x.who === who) : undefined;
   if (guest) guest.cup = cup && [...cup] as Recipe;
+}
+
+/** What may be fetched while the stall is open, once the shelf is nearly bare: the packs and what they cost. */
+export function fetchOffer(g: Game): { packs: Stock; cost: number; cups: number; left: number } | null {
+  const m = g.morning;
+  if (g.phase !== 'open' || !m) return null;
+  const left = cupsFrom(m.shelf, m.settings.recipe);
+  // too late in the day for anyone else to come
+  if (left > 5 || m.time > MORNING.seconds - 20) return null;
+  const rest = Math.max(8, Math.ceil((likelyCups(g) * (1 - m.time / MORNING.seconds)) / 5) * 5);
+  // the takings may be spent, but not the gas already burnt
+  const money = cashNow(g) - m.tally.sold * m.perks.gas, prices = pricesOf(g);
+  for (let cups = rest; cups > left; cups--) {
+    const packs = packsFor(m.shelf, m.settings.recipe, cups), cost = costOfPacks(packs, prices);
+    if (cost <= money) return cost ? { packs, cost, cups, left } : null;
+  }
+  return null;
+}
+
+/** Sends the boy to the market. What he brings goes straight on the shelf, and serving carries on. */
+export function fetchMore(g: Game): boolean {
+  const offer = fetchOffer(g);
+  if (!offer) return false;
+  const m = g.morning!;
+  for (const good of GOOD_IDS) {
+    g.basket[good] += offer.packs[good];
+    m.shelf[good] += offer.packs[good] * GOODS[good].pack;
+  }
+  g.cash -= offer.cost;
+  return true;
+}
+
+/** Closes up for the day before it is over. Wages are still owed for all of it. */
+export function shutUp(g: Game): boolean {
+  if (g.phase !== 'open' || !g.morning) return false;
+  closeEarly(g.morning);
+  close(g);
+  return true;
 }
 
 /** Moves an open morning on, and closes the books when it ends. */
