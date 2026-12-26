@@ -34,7 +34,9 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Baba Karam Din's cart, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, "what earned it".
+Baba Karam Din's cart, and the other food and drink on the menu (parathas, samosas, kababs, nimbu pani, qehwa, kulfi and the rest); the TV's dramas, films and match; staff levels and the hazri register; chai for the bazaar shops and the regulars' credit book; kameti, the gullak, the daybook and the jantri calendar; town works and the raunaq score; shadi catering and the practice dhaba; some daytime visitors (the vlogger, the qawwals, the dhaba down the road and others); the fuller day report ("what earned it"); fridge sizes and the freezer; the borrowed wire before the meter.
+
+Compared again on 27 December 2026 by running both games, going through the first one's rules and the requests made while playing it. The first comparison went by files and feature names, so a single control (brewing time) or a behaviour (putting things away in rain) was never listed.
 
 ## Different on purpose
 
