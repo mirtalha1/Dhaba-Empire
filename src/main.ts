@@ -3,7 +3,8 @@ import { answerBaba, answerSacks, babaStage } from './rules/baba.ts';
 import { earnedToday } from './rules/earned.ts';
 import { wireOf } from './rules/power.ts';
 import { WORDS } from './content/baba.ts';
-import { BABA_LOOK } from './views/street.ts';
+import { BABA_LOOK, BASHIR, COOK, GUDDU } from './views/street.ts';
+import type { Look } from './views/paint/people.ts';
 import { paintTv } from './screens/tv.ts';
 import { fromPage } from './rules/notebook.ts';
 import './screens/style.css';
@@ -40,6 +41,8 @@ import { spanOf } from './rules/day.ts';
 import { keeps, type Extra } from './rules/larder.ts';
 import { paintPlace } from './views/paint/place.js';
 import { CREW_LINES } from './content/lines.ts';
+import { CREW_IDS, SAY, STANDS, STORIES, type Crew } from './content/crew.ts';
+import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
@@ -254,6 +257,7 @@ function show(): void {
   const choosing = tab === 'grow' && g.phase === 'before';
   street.plain = choosing;
   street.dark = wireOf(g.things, g.wire).resting === 'bulbs';
+  street.setAway(hiredCrew(g).filter((id) => isOff(g, id)));
   const tried = choosing && trying ? wares(g).find((w) => w.id === trying) : undefined;
   street.setThings(withCart(tried?.of === 'thing' ? [...g.things, tried.id] : g.things), tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
   if (headroom() !== tallest || carted() !== madeWay) fit();
@@ -572,6 +576,11 @@ function press(e: Event): void {
     } else if (act === 'heard') said = null;
     else if (act === 'wire') {
       if (g.phase === 'before') g.wire = (about as string) === 'tv' ? 'tv' : 'bulbs';
+    } else if (act === 'leave') {
+      if (giveDay(g)) sound.play('tap');
+    } else if (act === 'crew') {
+      const id = about as string as Crew, text = hearOut(g, id, reply);
+      if (text !== false) { sound.play('tap'); if (text) said = { who: `crew.${id}`, text }; }
     } else if (act === 'earned') {
       const day = g.day, stall = g;
       worked = { day, list: 'counting' };
@@ -686,9 +695,14 @@ function showTv(): void {
   shown = performance.now();
   paintTv(card, g, still ? 0 : shown / 1000, !still);
 }
+const HANDS = { bashir: BASHIR, nasreen: COOK, guddu: GUDDU } as const;
+function lookOfFace(face: string): Look {
+  if (face === 'baba') return BABA_LOOK;
+  return face.startsWith('crew.') ? HANDS[face.slice(5) as Crew] : PEOPLE[face as Who].look;
+}
 function paintFaces(root: Element): void {
   root.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
-    const d = 4, whole = paintFinePerson(el.dataset.face === 'baba' ? BABA_LOOK : PEOPLE[el.dataset.face as Who].look, 'stand', d);
+    const d = 4, whole = paintFinePerson(lookOfFace(el.dataset.face!), 'stand', d);
     el.width = el.height = 18 * d;
     el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
   });
@@ -717,6 +731,15 @@ card.addEventListener('click', (e) => {
 });
 const onSomeone = (e: MouseEvent): boolean => g.phase === 'open' && street.personAt(...onPicture(e)) !== null;
 const thingUnder = (e: MouseEvent): Thing | null => (visiting || tab === 'grow' ? null : street.thingAt(...onPicture(e)));
+/** What the one behind the stall has to say: more of their own life as it is told, or a relative's where one stands in. */
+function crewSays(key: string): { name: string; lines: readonly string[] } | null {
+  const standing = key.endsWith('-in'), own = standing ? key.slice(0, -3) : key, id = own === 'cook' ? 'nasreen' : own;
+  if (standing) return { name: STORIES[id as Crew].by.name, lines: STANDS[id as Crew] };
+  if (!(own in CREW_LINES)) return null;
+  const usual = CREW_LINES[own as keyof typeof CREW_LINES], beat = (CREW_IDS as readonly string[]).includes(id) ? handOf(g, id as Crew).beat : 0;
+  return beat ? { name: usual.name, lines: SAY[id as Crew][beat - 1] } : usual;
+}
+
 $('game').addEventListener('click', (e) => {
   const what = thingUnder(e);
   if (what) return zoomIn(what);
@@ -729,10 +752,10 @@ $('game').addEventListener('click', (e) => {
     return;
   }
   const crew = !visiting && tab !== 'grow' ? street.crewAt(...onPicture(e)) : null;
-  if (crew && crew in CREW_LINES) {
-    const { name, lines } = CREW_LINES[crew as keyof typeof CREW_LINES];
+  const word = crew && crewSays(crew);
+  if (word) {
     sound.play('tap');
-    return toast(`${name}: “${lines[spoken++ % lines.length]}”`);
+    return toast(`${word.name}: “${word.lines[spoken++ % word.lines.length]}”`);
   }
   const to = focus === 'road' ? under(e) : 'road';
   if (to) look(to);

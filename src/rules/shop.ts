@@ -18,7 +18,7 @@ export type Group = (typeof GROUPS)[number]['id'];
 const GROUP_OF: Record<string, Group> = {
   rusks: 'kitchen', packets: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen', freezer: 'kitchen', tawa: 'kitchen', nimbu: 'kitchen', qehwa: 'kitchen', samosa: 'kitchen', kabab: 'kitchen', kulfi: 'kitchen',
   matka: 'comfort', radio: 'comfort', charpai: 'comfort', charpai2: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
-  nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers',
+  nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers', nasreen2: 'helpers', bashir2: 'helpers', guddu2: 'helpers', nasreen3: 'helpers', bashir3: 'helpers', guddu3: 'helpers',
   chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
 };
 
@@ -41,7 +41,7 @@ export interface Ware {
   from?: number;
 }
 
-const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', fridge: 'Needs the fridge first' };
+const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', fridge: 'Needs the fridge first', nasreen: 'Needs Nasreen Apa first', bashir: 'Needs Bashir Chacha first', guddu: 'Needs Guddu first', nasreen2: 'Needs the bigger karahi first', bashir2: 'Needs the second kettle first', guddu2: 'Needs the tray first' };
 
 /** When something that is not on sale yet will be, or what it waits for. */
 function waits(g: Game, p: { day?: number; ch?: 2 | 3; after?: number }): { lock?: string; from?: number } {
@@ -57,7 +57,7 @@ export function wares(g: Game): Ware[] {
   const out: Ware[] = [];
   for (const t of THINGS) {
     // whoever minds the old stall is not there to be hired at the new one
-    if (g.city && t.id === g.home?.manager) continue;
+    if (g.city && g.home && t.id.startsWith(g.home.manager)) continue;
     const base = { id: t.id, of: 'thing' as const, group: GROUP_OF[t.id] ?? 'stall', name: t.name, does: t.does, price: priceOfThing(g, t.id) };
     if (g.things.includes(t.id)) out.push({ ...base, state: 'yours' });
     else if (things.includes(t.id)) out.push({ ...base, state: 'buy' });

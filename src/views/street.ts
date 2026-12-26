@@ -19,6 +19,7 @@ import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/p
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson, paintFineScholar } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
+import { STORIES, type Crew } from '../content/crew.ts';
 import { paintFineCup, paintFineIce, paintFineMilkCan, paintFineSlate, paintFineTub } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import type { DecorKind } from '../content/decor.ts';
@@ -221,13 +222,18 @@ export class Street extends Phaser.Scene {
     if (this.ready) { this.aim(); this.paintScene(); this.hireCook(); this.hireHands(); }
   }
 
+  /** The one at work today, under a name of its own where a relative stands in, so their pictures are kept apart. */
+  private hand(id: Crew, key: string, own: Look, at: Spot): Actor {
+    return this.away.includes(id) ? this.actor(`${key}-in`, STORIES[id].by.look, at) : this.actor(key, own, at);
+  }
+
   private hireCook(): void {
     this.cook?.sprite.destroy();
     this.cook?.shadow.destroy();
     this.cook = null;
     if (!this.things.includes('nasreen')) return;
     const { stall } = this.place;
-    this.cook = this.actor('cook', COOK, { x: stall.x - 36, y: stall.base - 3 });
+    this.cook = this.hand('nasreen', 'cook', COOK, { x: stall.x - 36, y: stall.base - 3 });
     this.show(this.cook, 'stand');
     this.cook.sprite.setDepth(stall.base - 3);
     this.cook.shadow.setDepth(stall.base - 3.5);
@@ -247,7 +253,7 @@ export class Street extends Phaser.Scene {
     }
     for (const [id, look, dx] of [['bashir', BASHIR, 17], ['guddu', GUDDU, 56]] as const) {
       if (!this.things.includes(id)) continue;
-      const a = this.actor(id, look, { x: stall.x + dx, y: stall.base - 5 });
+      const a = this.hand(id, id, look, { x: stall.x + dx, y: stall.base - 5 });
       if (id === 'guddu') a.dir = -1;
       this.show(a, 'stand');
       a.sprite.setDepth(stall.base - 5);
@@ -261,6 +267,14 @@ export class Street extends Phaser.Scene {
     if (price === this.slate) return;
     this.slate = price;
     if (this.ready) this.hangSlate();
+  }
+
+  /** Who is away today, with a relative standing in their place. */
+  private away: readonly string[] = [];
+  setAway(away: readonly string[]): void {
+    if (away.join() === this.away.join()) return;
+    this.away = away;
+    if (this.ready) { this.hireCook(); this.hireHands(); }
   }
 
   /** The coloured bulbs are unlit, the neighbour's wire being busy with the TV. */

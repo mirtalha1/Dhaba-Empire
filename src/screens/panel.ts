@@ -13,6 +13,8 @@ import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SEASON_DAYS } from '../content/calendar.ts';
 import { SPICE_IDS, blendOf, perksOf, type BrewId, type Thing } from '../rules/things.ts';
+import { CREW_NAMES, STORIES, type Crew as CrewId } from '../content/crew.ts';
+import { handOf, hiredCrew, isOff, partOf } from '../rules/crew.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
@@ -54,7 +56,7 @@ export interface View {
   /** Whose page is open. */
   person: Who | null;
   /** What came of the answer just given. */
-  said: { who: Who; text: string } | null;
+  said: { who: Who | `crew.${CrewId}`; text: string } | null;
   /** Still asking whether there is a saved stall to carry on with. */
   looking: boolean;
   /** The choices for the move to Lahore, while they are being made. */
@@ -97,7 +99,7 @@ function bars(i: number, label: string, level: number, as = 'cup'): string {
 }
 
 /** Their face, painted into the canvas by the page once it is up. */
-const face = (who: Who): string => `<canvas data-face="${who}" aria-hidden="true"></canvas>`;
+const face = (who: Who | `crew.${CrewId}`): string => `<canvas data-face="${who}" aria-hidden="true"></canvas>`;
 
 /** Word of Baba Karam Din, his arrival, and the sacks of a new season. */
 const babaCard = (g: Game): string => {
@@ -111,7 +113,7 @@ function cards(v: View): string {
   const g = v.g;
   const after = v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
   const viral = g.phase === 'before' && g.buzz === g.day ? '<div class="note"><p>The vlogger’s video is going round. Expect a much bigger crowd today.</p></div>' : '';
-  return after + viral + babaCard(g) + WHO.map((who) => {
+  return after + viral + babaCard(g) + crewCard(g) + WHO.map((who) => {
     const card = cardOf(who, g.people[who]);
     if (!card) return '';
     const buttons = card.ask
@@ -119,6 +121,38 @@ function cards(v: View): string {
       : `<button class="quiet" data-do="ans.${who}.ok">Go on</button>`;
     return `<div class="note story">${face(who)}<h3>${card.title}</h3><p>${card.text}</p>${card.quote ? `<p class="quote">${card.quote}</p>` : ''}${buttons}</div>`;
   }).join('');
+}
+
+/** The part of a helper's own story that is waiting. */
+function crewCard(g: Game): string {
+  const part = partOf(g);
+  if (!part) return '';
+  const { id, ask } = part, short = !!ask && g.cash < ask.cost;
+  const buttons = ask
+    ? `<div class="answers"><button class="quiet" data-do="crew.${id}.yes"${short ? ' disabled' : ''}>${ask.yes}${ask.cost ? ` · ${rupees(ask.cost)}` : ''}</button><button class="quiet" data-do="crew.${id}.no">${ask.no}</button></div>${short ? '<p class="soft">Not enough in the box yet. This can wait.</p>' : ''}`
+    : `<button class="quiet" data-do="crew.${id}.ok">Go on</button>`;
+  return `<div class="note story">${face(`crew.${id}`)}<h3>${CREW_NAMES[id]}</h3><p>${part.text}</p>${part.quote ? `<p class="quote">${part.quote}</p>` : ''}${buttons}</div>`;
+}
+
+/** Who works here: the days they have, how they are today, and a day off that is asked for. */
+function register(g: Game): string {
+  const has = hiredCrew(g);
+  if (!has.length) return '';
+  const rows = has.map((id) => {
+    const h = handOf(g, id), s = STORIES[id], level = 1 + [2, 3].filter((n) => (g.things as readonly string[]).includes(`${id}${n}`)).length;
+    const now = h.gone ? `${s.away}. Back in ${h.gone} ${h.gone === 1 ? 'day' : 'days'}. ${s.by.who} ${s.by.does}.`
+      : isOff(g, id) ? `Off today. ${s.by.who} ${s.by.does}.`
+        : h.glad ? 'Pleased with you, and quicker for it.' : h.sulk ? 'Put out about a day off, and slower for it.' : 'At work.';
+    return `<div class="hand">${face(`crew.${id}`)}<div><b>${CREW_NAMES[id]}</b><small>${h.n} ${h.n === 1 ? 'day' : 'days'} worked${level > 1 ? ` · training ${level - 1} of 2` : ''}</small><small>${now}</small></div></div>`;
+  }).join('');
+  const wish = g.crew?.wish;
+  const asked = wish && g.phase === 'before' ? (() => {
+    const w = STORIES[wish.id].wish[wish.kind];
+    return `<div class="note story">${face(`crew.${wish.id}`)}<h3>${CREW_NAMES[wish.id]} would like a day off</h3><p>${w.ask}</p><p class="quote">${w.quote}</p>
+      <button class="quiet" data-do="leave" aria-pressed="${!!wish.today}">${wish.today ? 'Off today · change your mind' : 'Give the day off today'}</button>
+      <p class="soft">${wish.today ? `${STORIES[wish.id].by.who} stands in, and the wage is paid all the same.` : `Any day up to day ${wish.till}. Given, they work better for a week. Missed, they are slower for three days.`}</p></div>`;
+  })() : '';
+  return `${asked}<h3>Your people</h3><div class="hands">${rows}</div>`;
 }
 
 /** A button for each one who has been met, leading to their page. */
@@ -561,6 +595,7 @@ function plan(v: View): string {
     ${controls(g)}
     ${iceRow(g)}${wireRow(g)}
     ${stockRow(g, ready)}
+    ${register(g)}
     ${known(g)}
     ${bus(g)}`;
 }
@@ -607,6 +642,7 @@ function result(v: View): string {
       ${r.ice ? row('Ice for the matka', `− ${rupees(r.ice)}`) : ''}
       ${r.reward ? row('Goal met', `+ ${rupees(r.reward)}`) : ''}
       ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
+      ${r.advance ? row('Paid back from the advance', `+ ${rupees(r.advance)}`) : ''}
       ${r.other ? row('Today’s choices', `${r.other > 0 ? '+' : '−'} ${rupees(Math.abs(r.other))}`) : ''}
       ${r.power ? row('Electricity', `− ${rupees(r.power)}`) : ''}
       ${r.wire ? row('The neighbour’s wire', `− ${rupees(r.wire)}`) : ''}

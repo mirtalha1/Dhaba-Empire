@@ -18,6 +18,7 @@ import { eventOn, eventPeople, eventSlow } from './events.ts';
 import { JHANDI } from '../content/feasts.ts';
 import { feastPerks, flagsSold, mandiOn, newRamzan, type Feasts } from './feasts.ts';
 import { fairPrice, willing, type Recipe } from './cup.ts';
+import { book as bookCrew, withCrew, type Register } from './crew.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
 import { CHAPTERS } from '../content/chapters.ts';
@@ -69,6 +70,8 @@ export interface Report {
   snacks?: number;
   gas: number;
   spice?: number;
+  /** What came back of an advance given to one of the hands. */
+  advance?: number;
   /** Taken for pakoray, and what the cook was paid. */
   pakora?: number;
   wage?: number;
@@ -155,6 +158,8 @@ export interface Game {
   decor?: Decor;
   /** Dada's school copy, once it has come. It goes where you go. */
   dada?: Copy;
+  /** The register of those who work for you. */
+  crew?: Register;
   /** The channel left on the TV; none goes by the hour. */
   channel?: string;
   /** The recipe notebook. */
@@ -475,7 +480,7 @@ function todaysPerks(g: Game) {
   const wire = wireOf(g.things, g.wire), on = runningOf(g.things, g.wire);
   const perks = perksOf(inUse(on, weatherOf(g))), event = eventOf(g), feast = feastPerks(g);
   const more = perks.more * babaDraws(g) * buzzOf(g, g.day) * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
-  return { ...perks, more, wire: wire.fee, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow };
+  return withCrew({ ...perks, more, wire: wire.fee, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow }, g);
 }
 
 /** What a thing costs this player. */
@@ -541,6 +546,8 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   delete g.larder;
   delete g.more;
   delete g.feasts;
+  // nobody asks at the new stall for a day off they wanted at the old one
+  if (g.crew) delete g.crew.wish;
   // nothing of the old pot or the gur came along
   g.settings.masala = [];
   delete g.settings.sweet;
@@ -626,7 +633,10 @@ function close(g: Game): void {
   // the shopkeeper is paid first, out of what came in; the box never goes below nothing
   const due = g.owed + lent;
   const wire = m.perks.wire ?? 0;
-  const box = g.cash + t.took + t.tips + rusks + snacks + pakora + lassi + pink + naan + plates + baba + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other - gas - spice - wage - power - wire;
+  // the register is written up for the night, and an advance comes back a little
+  const crew = bookCrew(g);
+  choices.push(...crew.notes);
+  const box = g.cash + t.took + t.tips + rusks + snacks + pakora + lassi + pink + naan + plates + baba + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other + crew.advance - gas - spice - wage - power - wire;
   const paid = Math.min(due, Math.max(0, box));
   const ice = (g.ice ?? 0) * ICE.rupees + (m.iceSent ?? 0);
   const before = g.cash + bought - lent + ice;
@@ -649,7 +659,7 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;

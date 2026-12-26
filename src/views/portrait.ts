@@ -38,8 +38,10 @@ function changed(a: HTMLCanvasElement, b: HTMLCanvasElement): { x: number; y: nu
 
 function paint(id: string): HTMLCanvasElement | null {
   const out = sheet(SIZE, SIZE), c = out.getContext('2d')!;
-  if (id in HELPERS) {
-    const whole = paintFinePerson(HELPERS[id as keyof typeof HELPERS], 'stand', D);
+  // a step of training is shown by the one who takes it
+  const hand = id.replace(/[23]$/, '');
+  if (hand in HELPERS) {
+    const whole = paintFinePerson(HELPERS[hand as keyof typeof HELPERS], 'stand', D);
     c.drawImage(whole, (SPRITE.footX - 17) * D, (SPRITE.footY - 34) * D, 34 * D, 34 * D, 0, 0, SIZE, SIZE);
     return out;
   }
