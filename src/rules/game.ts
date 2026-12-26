@@ -3,6 +3,7 @@
 import { AWAY, FIRST_SHELF, GOODS, KASHMIRI, LASSI, NAAN, MORNING, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS } from '../content/economy.ts';
 import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
 import { festivalById, festivalOn, type FestivalId } from './calendar.ts';
+import { eventOn, eventPeople, eventSlow } from './events.ts';
 import { fairPrice, willing, type Recipe } from './cup.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { blankMemories, guestsFor, milkFactor, pattiFactor, settle, lahoreFactor, thingFactor, wordFactor, type GuestCup, type Memories } from './people.ts';
@@ -118,6 +119,7 @@ export const newGame = (seed: number, now: number): Game => ({
 
 export const weatherOf = (g: Game): Weather => weatherFor(g.day, g.seed);
 export const townOf = (g: Game) => TOWNS[g.city ?? 'lalamusa'];
+export const eventOf = (g: Game, day: number = g.day) => eventOn(day, g.seed, g.city, g.arrived);
 /** Whether the day's trading is in the evening: in Ramzan anywhere, and always among the cinemas. */
 export const eveningOf = (g: Game, day: number = g.day): boolean => townOf(g).evening || festivalOn(day)?.festival.id === 'ramzan';
 /** Mornings are counted on for the calendar, but a new stall's own things start again from its first one. */
@@ -133,6 +135,8 @@ export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
   out.milk = Math.round(out.milk * milkFactor(g.people) * off);
   out.patti = Math.round(out.patti * pattiFactor(g.people) * off);
   out.sugar = Math.round(out.sugar * off);
+  const market = eventOf(g, day)?.goods ?? 1;
+  if (market !== 1) for (const good of GOOD_IDS) out[good] = Math.round(out[good] * market);
   return out;
 }
 export const cupsReady = (g: Game): number => cupsFrom(g.shelf, g.settings.recipe);
@@ -141,8 +145,8 @@ export const basketCost = (g: Game): number => costOfPacks(g.basket, pricesOf(g)
 
 /** How busy the road is on a morning, against a clear and ordinary one, with the stall as it stands. */
 function crowd(g: Game, day: number): number {
-  const sky = weatherFor(day, g.seed), perks = perksOf(g.things);
-  return (sky === 'rain' ? perks.rain : sky === 'heat' ? perks.heat : WEATHER_PEOPLE[sky]) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
+  const sky = weatherFor(day, g.seed), perks = perksOf(g.things), event = eventOf(g, day);
+  return (event ? eventPeople(event, g.things) : 1) * (sky === 'rain' ? perks.rain : sky === 'heat' ? perks.heat : WEATHER_PEOPLE[sky]) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
 }
 
 /**
@@ -221,10 +225,11 @@ export function getReady(g: Game): boolean {
   return true;
 }
 
-/** What the things do, with the good word of friends added. */
-function withFriends(g: Game) {
-  const perks = perksOf(g.things);
-  return { ...perks, more: perks.more * wordFactor(g.people) * lahoreFactor(g.people) };
+/** What the things do today, with the good word of friends added. */
+function todaysPerks(g: Game) {
+  const perks = perksOf(g.things), event = eventOf(g);
+  const more = perks.more * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1);
+  return { ...perks, more, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) };
 }
 
 /** What a thing costs this player. */
@@ -289,7 +294,7 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
 
 export function open(g: Game): boolean {
   if (g.phase !== 'before' || cupsReady(g) < 1) return false;
-  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: withFriends(g), festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
+  g.morning = openMorning(Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9), { stars: g.stars, weather: weatherOf(g), shelf: g.shelf, step: stepPrices(pricesOf(g)), perks: todaysPerks(g), event: eventOf(g)?.id ?? null, festival: festivalOn(g.day)?.festival.id ?? null, ready: g.ready === g.day, town: g.city }, g.settings, g.heard, guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived));
   g.phase = 'open';
   g.away = null;
   return true;

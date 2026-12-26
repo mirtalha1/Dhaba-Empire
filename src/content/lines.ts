@@ -52,3 +52,12 @@ export const FESTIVAL_LINES = {
   azadi: ['Pakistan Zindabad!', 'Aazadi mubarak!', 'Hara jhanda khoob sajta hai.', 'Aaj to sab chhutti pe hain.', 'Bachon ne baaje baja baja ke thaka diya.', 'Dil dil Pakistan!'],
   azha: ['Bari Eid mubarak!', 'Gosht kha kha ke chai chahiye.', 'Bakra bara achha tha.', 'Qurbani qabool ho.', 'Hazme ke liye chai.', 'Mehmaan hi mehmaan hain aaj.'],
 } as const;
+
+/** Said on the town's own days. */
+export const EVENT_LINES = {
+  cricket: ['Score kya hua?', 'Babar abhi khel raha hai!', 'Ek wicket aur, phir chai.', 'Match ke saath chai lazmi hai.', 'Chhakka! Ek cup aur!', 'Aaj jeet gaye to sab ko chai.'],
+  convoy: ['Peshawar se aa rahe hain.', 'Karak chai, neend bhagani hai.', 'Pandrah truck peechhe aur hain.', 'Raat bhar chalaye hain, ustaad.', 'Meethi zyada, safar lamba hai.', 'Karachi tak jana hai.'],
+  shaadi: ['Barat aane wali hai!', 'Dulhay walay abhi tak nahi aaye.', 'Shaadi ki chai yahan se jaye gi.', 'Baja walon ko bhi pilao.', 'Raat bhar dholki baji hai.', 'Khana der se mile ga, chai abhi do.'],
+  bijli: ['Bijli phir chali gayi.', 'Ghar mein pankha bhi band hai.', 'UPS bhi jawab de gaya.', 'Andhere mein baithne se chai achi.', 'Pata nahi kab aaye gi.', 'Phone charge kahan karein?'],
+  petrol: ['Petrol phir mehnga!', 'Aaj paidal aaye hain.', 'Har cheez ko aag lagi hai.', 'Tankhwa wahi, bhao naya.', 'Motorcycle ghar chhor aaye.', 'Ab to saikal hi theek hai.'],
+} as const;

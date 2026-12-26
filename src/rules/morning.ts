@@ -4,7 +4,9 @@ import { IFTAR_RUSH } from '../content/calendar.ts';
 import { KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
-import { CUP_LINES, DEAR_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
+import { MATCH_RUSH } from '../content/events.ts';
+import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { TOWNS, type CityId } from '../content/cities.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
 import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot } from './places.ts';
@@ -113,6 +115,8 @@ export interface Morning {
   /** The festival this morning, if it is one, and whether something was made ready for it. */
   festival?: FestivalId | null;
   ready?: boolean;
+  /** What makes this morning unlike the others, if anything. */
+  event?: EventId | null;
 }
 
 export interface Arrival {
@@ -140,8 +144,8 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId): Arrival[] {
-  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : TOWNS[town].rush;
+function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null): Arrival[] {
+  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : TOWNS[town].rush;
   const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * (0.92 + random() * 0.16) * (weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather]) * crowd);
   const total = rush.reduce((a, b) => a + b, 0);
   const slice = MORNING.seconds / rush.length;
@@ -177,6 +181,7 @@ export interface Stall {
   festival?: FestivalId | null;
   ready?: boolean;
   town?: CityId;
+  event?: EventId | null;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
@@ -185,7 +190,7 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const due = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa');
+  const due = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null);
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at, party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
   return {
@@ -210,6 +215,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     festival: stall.festival ?? null,
     town: stall.town,
     ready: !!stall.ready,
+    event: stall.event ?? null,
   };
 }
 
@@ -260,7 +266,13 @@ function leave(c: Customer): void {
 }
 
 /** Small talk, which half the time is about the weather when there is some. */
-const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? WEATHER_LINES[m.weather] : usual);
+const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? WEATHER_LINES[m.weather] : usual);
+
+/** The town, and what people in it like and would pay on this particular morning. */
+function todays(m: Morning) {
+  const town = TOWNS[m.town ?? 'lalamusa'], event = m.event ? eventById(m.event) : null;
+  return { likes: likesOn(town.likes, event), fair: town.fair * (event?.fair ?? 1), tips: event?.tips ?? 0 };
+}
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
@@ -268,14 +280,14 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // the one with a name gets the cup set on their page, when the shelf can still make it
   const own = c.who ? guestOf(m, c)?.cup : null;
   const recipe = own && cupsFrom(m.shelf, own) >= 1 ? own : m.settings.recipe;
-  const town = TOWNS[m.town ?? 'lalamusa'];
-  const fair = fairPrice(recipe, m.stars, town.likes) * (1 + lift) * town.fair;
-  const wrong = worstPart(recipe, town.likes);
-  const off = wrong ? Math.abs(recipe[wrong.part] - town.likes[wrong.part]) : 0;
+  const day = todays(m);
+  const fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair;
+  const wrong = worstPart(recipe, day.likes);
+  const off = wrong ? Math.abs(recipe[wrong.part] - day.likes[wrong.part]) : 0;
   const theirs = c.who ? PEOPLE[c.who].cup : null;
   /** How many bars the cup is from what they like, and the part that is furthest out. */
   const away = theirs ? theirs.reduce((a, v, i) => a + Math.abs(recipe[i] - v), 0) : 0;
-  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < m.perks.tip + (m.festival ? festivalById(m.festival).tips : 0)) ? MOOD.tip : 0;
+  const tip = (theirs ? away === 0 : !wrong && throwDie(m) < m.perks.tip + (m.festival ? festivalById(m.festival).tips : 0) + day.tips) ? MOOD.tip : 0;
   m.tally.tips += tip;
   m.tally.sold++;
   m.tally.took += price;
@@ -283,7 +295,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   if (masala) { m.tally.spice = (m.tally.spice ?? 0) + spiceCost(masala); m.tally.cost += spiceCost(masala); }
   useCup(m.shelf, recipe);
   // a cup near what they like, at a price that feels fair, is what builds a name
-  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe, town.likes) + lift);
+  const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe, day.likes) + lift);
   const waited = Math.max(0, 1 - c.queued / (m.perks.patience * 1.5));
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
@@ -348,10 +360,10 @@ function stepOne(m: Morning, out: Happening[]): void {
         continue;
       }
       // those with a name come for their cup, whatever it costs today
-      const town = TOWNS[m.town ?? 'lalamusa'], worth = (r: Recipe) => fairPrice(r, m.stars, town.likes) * town.fair * lifted;
+      const day = todays(m), worth = (r: Recipe) => fairPrice(r, m.stars, day.likes) * day.fair * lifted;
       if (!c.who && c.mind >= willing(price, worth(recipe))) {
         // with the same throw: would a good cup at this price have done it? Then it was the cup, not the price
-        if (c.mind < willing(price, worth([...town.likes] as Recipe))) {
+        if (c.mind < willing(price, worth(day.likes))) {
           m.tally.poorCup++;
           if (throwDie(m) < MOOD.sayAway) say(m, c, POOR_CUP_LINES, out);
         } else {

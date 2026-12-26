@@ -6,6 +6,8 @@ import { COTS, endFor } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
 import type { CityId } from '../content/cities.ts';
+import type { EventId } from '../rules/events.ts';
+import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { BULBS, paintFineBunting, paintFineGoat, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
@@ -102,6 +104,7 @@ export class Street extends Phaser.Scene {
   private kites!: Phaser.GameObjects.Graphics;
   private town: CityId = 'lalamusa';
   private evening = false;
+  private event: EventId | null = null;
   /** The price chalked on the slate, once there is one. */
   private slate: number | null = null;
   private slateSign: Phaser.GameObjects.Image | null = null;
@@ -140,8 +143,8 @@ export class Street extends Phaser.Scene {
   }
 
   /** The kind of morning it is: its weather, what stands in the fields and which festival is on. */
-  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean, town: CityId = 'lalamusa', evening = false): void {
-    const same = weather === this.weather && field === this.field && festival === this.festival && town === this.town && evening === this.evening;
+  setDay(weather: Weather, field: Field, festival: FestivalId | null, prepared: boolean, town: CityId = 'lalamusa', evening = false, event: EventId | null = null): void {
+    const same = weather === this.weather && field === this.field && festival === this.festival && town === this.town && evening === this.evening && event === this.event;
     if (same && prepared === this.prepared) return;
     this.weather = weather;
     this.field = field;
@@ -149,6 +152,7 @@ export class Street extends Phaser.Scene {
     this.prepared = prepared;
     this.town = town;
     this.evening = evening;
+    this.event = event;
     if (!this.ready) return;
     if (same) this.paintScene(); else this.rebuild();
   }
@@ -323,7 +327,7 @@ export class Street extends Phaser.Scene {
   private scenery(focus: Focus): Piece[] {
     const l = this.place, w = this.weather, d = this.scaleFor(focus).fine, crop = this.cropFor(focus);
     const piece = (name: string, depth: number, paint: (c: Ctx, d: number) => void): Piece => ({
-      key: `${name}-${w}-${this.field}-${this.festival}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
+      key: `${name}-${w}-${this.field}-${this.festival}-${this.event}-${this.town}-${this.night}-${l.w}x${l.h}-${crop.x},${crop.y},${crop.w}x${crop.h}-${d}`,
       depth,
       x: crop.x,
       y: crop.y,
@@ -356,6 +360,9 @@ export class Street extends Phaser.Scene {
     const fest = this.festival;
     if (fest) list.push(piece('bunting', l.stall.base + 6, (c) => paintFineBunting(c, l, d, fest)));
     if (fest && this.prepared) list.push(piece('prep', l.stall.base + 6, (c) => paintFinePrep(c, l, d, fest)));
+    const event = this.event;
+    if (event === 'shaadi') list.push(piece('shamiana', l.stall.base - 14, (c) => paintFineShamiana(c, l, d)));
+    else if (event && event !== 'convoy') list.push(piece('happening', l.stall.base + 6, (c) => paintFineHappening(c, l, d, event)));
     if (fest === 'azha') list.push(piece('goat', l.stall.base + 9, (c) => paintFineGoat(c, l, d)));
     // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
     for (const cot of COTS) if (this.things.includes(cot.thing)) { const front = l.stall.base + 21; list.push(piece(cot.thing, front - 0.5, (c) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d))); }
@@ -793,7 +800,9 @@ export class Street extends Phaser.Scene {
     for (const lane of ['far', 'near'] as const) {
       if ((this.nextRide[lane] -= dt) > 0 || this.vehicles.some((v) => (v.dir > 0) === (lane === 'far'))) continue;
       // trucks pass now and then, not one after another: they cross in front of the customers
-      this.nextRide[lane] = lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14;
+      // a convoy brings truck upon truck, and dear petrol keeps them all at home
+      const spaced = this.event === 'convoy' && lane === 'near' ? 0.25 : this.event === 'petrol' ? 2.5 : 1;
+      this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced;
       // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
       const ride: Ride = lane === 'far' ? (Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);

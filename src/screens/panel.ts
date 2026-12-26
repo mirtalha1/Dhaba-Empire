@@ -5,8 +5,9 @@ import { SPICE_IDS, perksOf, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
+import { eventHelp } from '../rules/events.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
-import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
+import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, cupCostOf, cupsReady, likelyCups, needsUdhaar, pricesOf, topUpCost, weatherOf, type Game } from '../rules/game.ts';
 import { GOOD_IDS, amount, type Good } from '../rules/stock.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -147,6 +148,14 @@ const clock = (t: number, night: boolean): string => {
 /** A day's trading is a morning, except in Ramzan and among the cinemas. */
 const morningOf = (g: Game, day: number): string => (eveningOf(g, day) ? 'Evening' : 'Morning');
 
+/** A morning that is not like the others, and what it asks for. */
+function townDay(g: Game): string {
+  const event = eventOf(g);
+  if (!event) return '';
+  const help = eventHelp(event, g.things);
+  return `<div class="note town"><h3>${event.name}</h3><p>${event.hint}</p>${help ? `<p class="soft">${help}</p>` : ''}</div>`;
+}
+
 /** The festival that is on, with what can be got ready for it, or the one that is near. */
 function festive(g: Game): string {
   const on = festivalOn(g.day);
@@ -212,6 +221,7 @@ export function panelHtml(v: View): string {
     const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
     return `${away(g)}${news}${ripe(g) ? climb(g) : ''}${cards(v)}<h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
       <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p>
+      ${townDay(g)}
       ${festive(g)}
       ${known(g)}
       ${first ? thingRow(g, first) : ''}
@@ -254,6 +264,7 @@ export function panelHtml(v: View): string {
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
     ${cards(v)}
     <p><b>Tomorrow:</b> ${r.advice}</p>
+    ${eventOf(g, r.day + 1) ? `<p>Word on the road is that tomorrow brings <b>${eventOf(g, r.day + 1)!.name.toLowerCase()}</b>.</p>` : ''}
     ${soon ? `<p>New for your stall tomorrow: <b>${soon.name}</b>, ${rupees(priceOfThing(g, soon.id))}.</p>` : ''}
     <p class="soft">${r.soured ? `${amount('milk', r.soured)} of milk will have turned by morning. ` : ''}Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>
     <button class="go" data-do="next">Set up ${morningOf(g, g.day + 1).toLowerCase()} ${g.day + 1}</button>`;

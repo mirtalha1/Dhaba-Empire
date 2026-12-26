@@ -120,6 +120,8 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 @media (max-height: 660px) and (max-width: 819px) { .pot button { min-height: 34px; min-width: 52px; } }
 
 /* a festival is marked off from an ordinary day */
+.note.town { border-color: #3fbcae; }
+.note.town h3, .note.town p { margin: 0; }
 .note.fest { border-color: #d98a0b; }
 .note.fest h3 { margin: 0 0 2px; }
 .note.fest .shelf { margin: 6px 0 0; }
