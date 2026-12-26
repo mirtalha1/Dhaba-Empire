@@ -5,9 +5,13 @@
 const SA = 293.66, NOTE: Record<string, number> = { S: 0, r: 1, R: 2, g: 3, G: 4, m: 5, M: 6, P: 7, d: 8, D: 9, n: 10, N: 11 }, STEPS = 16;
 // Sixteen steps a line, two rounds of the eight-beat keherwa. ' is the octave above and , the octave below; - holds the note and . rests.
 // key: how many semitones above or below SA the tune sits. form: who plays each line: r rubab, b bansuri, t santoor, s shehnai, . only the beat
-export type Mood = 'day' | 'night' | 'rain' | 'mela';
+export type Mood = 'dawn' | 'day' | 'noon' | 'night' | 'rain' | 'mela';
 interface Tune { bpm: number; key: number; beat: string; drone: number; form: string; lines: string[]; steps?: number; drops?: number; swing?: number }
 export const TUNES: Record<Mood, Tune> = {
+  // first light: a bansuri in the morning raga, unhurried
+  dawn: { bpm: 66, key: -3, beat: 'hush', drone: .16, form: 'bb.bbb.', lines: ["d - P - m G r - G m d - P - - -", "S - r - G - m - P - d - P m G r", "G m d - N - S' - d - P m G r S -", "S - - ,d - ,N S - r - G m r - S -"] },
+  // the sun overhead: the rubab slow and lazy, with room between the notes
+  noon: { bpm: 74, key: 2, beat: 'keherwa', drone: .12, form: 'rr.rbr.', lines: ["R - m - P - - m R - S - - - - -", "m P n - P - m R - m R - S - - -", "S' - n P - - m P R - m R S - - -", ",n - S - R - - - P m R - S - - -"] },
   // an easy hill tune for the road, on the rubab
   day: { bpm: 100, key: 0, beat: 'keherwa', drone: .08, form: 'rrrr.rrrrr.', lines: ["P - D S' D P G - G P G R S - - .", "S R G - P - G R S ,D S R S - - .", "G P D - D S' D P G R G P R - - .", "S' - S' R' S' D P - G P D P G R S -", ",D S R - G - R S R G P G R - S -"] },
   // for the evening, once the lamps are lit: a bansuri and hardly anything else

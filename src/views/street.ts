@@ -10,11 +10,12 @@ import type { EventId } from '../rules/events.ts';
 import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFineHanging, paintFinePrep } from './paint/fine/festive.ts';
+import { daylight, roadGap, schoolAt, trainAt, type Light } from './daylight.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/people.ts';
 import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from './paint/fine/ground.ts';
-import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson } from './paint/fine/people.ts';
+import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson, paintFineScholar } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
 import { paintFineCharpai, paintFineCup, paintFineDari, paintFineJhandi, paintFineMilkCan, paintFineRoof, paintFineSlate, paintFineStall, paintFineTub, paintFineUmbrella } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
@@ -22,6 +23,12 @@ import { paintFloor, paintKeepsake, paintRoofPiece } from './paint/fine/decor.ts
 import type { DecorKind } from '../content/decor.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
+
+/** One colour part of the way to another. */
+const blend = (a: number, b: number, t: number): number => {
+  const part = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t) << shift;
+  return part(16) | part(8) | part(0);
+};
 
 /** The children at their lesson: where each sits from the left edge and the line, their shirt, skin, and whether a girl. */
 const CLASS = [[10, 0, '#7fa6c9', '#c98a5b', false], [19, 3, '#d9738d', '#dda873', true], [28, -1, '#e2a23b', '#a96c42', false], [15, 8, '#5d8a62', '#c98a5b', false], [27, 9, '#e9e2cf', '#dda873', true]] as const;
@@ -118,6 +125,15 @@ export class Street extends Phaser.Scene {
   private dress: Partial<Record<DecorKind, string>> = {};
   private sun: Phaser.GameObjects.Image | null = null;
   private tint!: Phaser.GameObjects.Graphics;
+  /** The passing of the day: the sky's colour, the shade over everything, lamps, the glare, and what goes by. */
+  private wash!: Phaser.GameObjects.Graphics;
+  private shade!: Phaser.GameObjects.Graphics;
+  private glow!: Phaser.GameObjects.Graphics;
+  private airs!: Phaser.GameObjects.Graphics;
+  private far!: Phaser.GameObjects.Graphics;
+  private scholars: Phaser.GameObjects.Image[] = [];
+  /** Set while the stall's look is being chosen, so that the colours are seen as they are. */
+  plain = false;
   private focus: Focus = 'road';
   private lesson = false;
   private lessonMilk = false;
@@ -454,24 +470,34 @@ export class Street extends Phaser.Scene {
     this.kites = this.add.graphics().setDepth(1.5);
     this.tint?.destroy();
     this.tint = this.add.graphics().setDepth(10000);
+    for (const o of [this.wash, this.shade, this.glow, this.airs, this.far, ...this.scholars]) o?.destroy();
+    this.scholars = [];
+    // over the painted sky and under the sun; then the shade over the street, with the lamps shining through it
+    this.wash = this.add.graphics().setDepth(0.5);
+    this.far = this.add.graphics().setDepth(2.2);
+    this.shade = this.add.graphics().setDepth(9990).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.glow = this.add.graphics().setDepth(9995).setBlendMode(Phaser.BlendModes.ADD);
+    this.airs = this.add.graphics().setDepth(10001);
   }
 
-  /** Dawn to noon, fog that lifts a little, rain that does not: drawn over everything, so it is the same from near and far. */
+  /** How far through the day it is: 0 while setting up, 1 once the last cup has gone. */
+  private get passed(): number { return this.plain ? 0.46 : this.morning ? Math.min(1, this.morning.time / MORNING.seconds) : 0; }
+
+  /** The day going by, drawn over everything, so that it is the same from near and far. */
   private sky(): void {
-    const l = this.place, k = this.morning ? Math.min(1, this.morning.time / MORNING.seconds) : 0;
-    const dawn = Math.max(0, 1 - k / 0.35);
-    this.sun?.setPosition(this.snap(l.w * 0.14), this.snap(l.horizon * (0.82 - 0.45 * k)));
+    const l = this.place, k = this.passed, light = daylight(k, this.weather, this.night);
+    if (this.sun) this.sun.setPosition(this.snap(l.w * light.sun.x), this.snap(l.horizon * (0.12 + 0.86 * light.sun.y))).setTint(light.sun.colour);
+    const wash = this.wash.clear(), bands = 18, bh = l.horizon / bands;
+    for (let i = 0; i < bands && light.wash > 0.01; i++) wash.fillStyle(blend(light.top, light.low, (i / (bands - 1)) ** 1.15), light.wash).fillRect(0, i * bh, l.w, bh + 0.5);
+    const shade = this.shade.clear();
+    if (light.tint !== 0xffffff) shade.fillStyle(light.tint, 1).fillRect(0, 0, l.w, l.h);
+    this.lamps(light);
+    this.distance(k, light);
+    this.overhead(k);
+    this.walkToSchool(k);
     const g = this.tint.clear();
-    if (this.night) {
-      // sunset, then lamplight in the dark
-      g.fillStyle(0xff7a3a, 0.16 * dawn).fillRect(0, 0, l.w, l.h);
-      g.fillStyle(0x0c1140, 0.16 + 0.2 * (1 - dawn)).fillRect(0, 0, l.w, l.h);
-      const cx = l.stall.x + l.stall.width / 2, cy = l.stall.base - 14;
-      for (let i = 0; i < 6; i++) g.fillStyle(0xffb24a, 0.035).fillEllipse(cx, cy, 130 - i * 18, 74 - i * 10);
-    } else {
-      g.fillStyle(0x241a4a, 0.2 * dawn).fillRect(0, 0, l.w, l.h);
-      g.fillStyle(0xff8a3a, 0.14 * dawn).fillRect(0, 0, l.w, l.h);
-    }
+    if (light.glare > 0) g.fillStyle(0xfff8dc, light.glare).fillRect(0, 0, l.w, l.h);
+    if (light.mist > 0.01) for (let i = 0; i < 6; i++) g.fillStyle(0xf4eee6, light.mist * (0.42 - i * 0.05)).fillRect(0, l.horizon - 20 + i * 5, l.w, 9);
     // the coloured bulbs shine, and show best after dark
     if (this.things.includes('bulbs')) {
       const { x: x0, width: w, base: b } = l.stall, span = (w + 33) / 4;
@@ -492,7 +518,7 @@ export class Street extends Phaser.Scene {
       for (let i = 0; i < (l.w * l.h) / 700; i++) g.fillRect(this.snap((i * 53 + i * i + this.clock * 90) % l.w), this.snap((i * 37 + Math.sin(this.clock * 2 + i) * 4 + l.h) % l.h), this.snap(2 + (i % 3)), 1 / this.fine);
     }
     if (this.weather === 'fog') {
-      g.fillStyle(0xf1f0ea, 0.24 - 0.16 * k).fillRect(0, 0, l.w, l.h);
+      g.fillStyle(0xf1f0ea, 0.24 - 0.2 * k).fillRect(0, 0, l.w, l.h);
       // thickest far off
       for (let i = 0; i < 5; i++) g.fillStyle(0xf1f0ea, 0.12 * (1 - 0.6 * k)).fillRect(0, l.horizon - 34 + i * 4, l.w, 40 - i * 8);
     }
@@ -501,6 +527,80 @@ export class Street extends Phaser.Scene {
       g.fillStyle(0xcfe0f5, 0.55);
       // each drop one drawn pixel wide
       for (let i = 0; i < (l.w * l.h) / 420; i++) g.fillRect(this.snap((i * 37 + this.clock * 30) % l.w), this.snap((i * 53 + i * i + this.clock * 190) % l.h), 1 / this.fine, this.snap(4));
+    }
+  }
+
+  /** Lamps and lit windows before the sun is up, and after it is down: the stove, the village and the road. */
+  private lamps(light: Light): void {
+    const g = this.glow.clear(), l = this.place, on = light.lamps;
+    if (on < 0.03) return;
+    const halo = (x: number, y: number, r: number, strength: number, colour = 0xffa53a) => {
+      for (let i = 0; i < 6; i++) g.fillStyle(colour, strength * on * 0.05).fillCircle(x, y, r * (1 - i * 0.15));
+    };
+    const { x, width, base } = l.stall;
+    // the fire under the kettle never stands still
+    halo(x + 25, base - 8, 30 + Math.sin(this.clock * 9) * 1.2, 1.5);
+    halo(x + width / 2, base - 14, 66, 0.55);
+    if (this.town === 'lalamusa') for (let i = 0; i < l.w / 17; i++) {
+      const wx = this.snap((i * 47 + i * i * 3) % l.w), wy = this.snap(l.horizon - 13 - ((i * 13) % 5));
+      g.fillStyle(0xffc25a, 0.85 * on).fillRect(wx, wy, 1.4, 1.6);
+      halo(wx + 0.7, wy + 0.8, 4, 1);
+    }
+    if (this.focus === 'road') for (const v of this.vehicles) {
+      const front = v.dir > 0 ? v.x + RIDES[v.ride].w : v.x, y = (v.dir > 0 ? l.farLane : l.nearLane) - 7;
+      halo(front, y, 4, 3, 0xfff0b0);
+      // the beam, fading as it reaches down the road
+      for (const [long, wide] of [[30, 9], [20, 6], [11, 4]]) g.fillStyle(0xfff0b0, on * 0.06).fillTriangle(front, y, front + v.dir * long, y + 7 - wide, front + v.dir * long, y + 7 + wide / 2);
+    }
+  }
+
+  /** A train far off across the fields, on its way through Lalamusa junction. */
+  private distance(k: number, light: Light): void {
+    const g = this.far.clear(), l = this.place, at = this.town === 'lalamusa' ? trainAt(k) : null;
+    if (at === null || !this.morning) return;
+    const car = 15, cars = 6, y = l.horizon - 1, head = this.snap(-4 + at * (l.w + car * (cars + 1) + 8));
+    for (let i = 0; i <= cars; i++) {
+      const x = head - (i + 1) * car;
+      g.fillStyle(i ? 0x8c2f2c : 0x1f5c46, 1).fillRect(x, y - (i ? 6 : 8), car - 1, i ? 5 : 7);
+      g.fillStyle(0xf2c53c, 1).fillRect(x, y - (i ? 3 : 4), car - 1, 0.8);
+      g.fillStyle(light.lamps > 0.2 ? 0xffd97a : 0xcfe6f2, 1);
+      for (let j = 1; j < car - 3 && i; j += 3) g.fillRect(x + j, y - 5.2, 1.8, 1.8);
+      g.fillStyle(0x1b1820, 1).fillRect(x + 1.5, y - 1, 2.4, 1.6).fillRect(x + car - 5, y - 1, 2.4, 1.6);
+    }
+    g.fillStyle(0x1f5c46, 1).fillRect(head - 5, y - 11, 2.4, 3.4);
+    for (let i = 0; i < 7; i++) g.fillStyle(0xf4f1ea, 0.75 - i * 0.09).fillCircle(head - 4 - i * 6, y - 14 - i * 1.6 + Math.sin(this.clock * 3 + i) * 1.2, 2.2 + i * 0.6);
+  }
+
+  /** Birds off to the fields at dawn and home again at dusk, and a kite turning over the road at noon. */
+  private overhead(k: number): void {
+    const g = this.airs.clear(), l = this.place;
+    if (this.weather === 'rain' || this.weather === 'dust') return;
+    const px = 1 / this.fine;
+    const bird = (x: number, y: number, span: number, flap: number) => {
+      g.lineStyle(Math.max(px, span / 6), 0x2b2038, 0.9).lineBetween(x - span, y - flap, x, y).lineBetween(x, y, x + span, y - flap);
+    };
+    const out = this.night ? k < 0.3 : k < 0.24;
+    if (out) for (let i = 0; i < 9; i++) {
+      const way = this.night ? -1 : 1, x = (((this.clock * (11 + (i % 3)) - i * 9) % (l.w + 90)) + l.w + 90) % (l.w + 90) - 45;
+      bird(way > 0 ? x : l.w - x, l.horizon - 58 + (i % 4) * 5 + Math.abs(i - 4) * 2, 2.6, Math.sin(this.clock * 9 + i) * 1.8);
+    }
+    if (!this.night && k > 0.7) {
+      const a = this.clock * 0.5;
+      bird(l.w * 0.66 + Math.cos(a) * 24, l.horizon - 56 + Math.sin(a) * 8, 5.5, 1 + Math.sin(this.clock * 1.7));
+    }
+  }
+
+  /** The children on the village path on their way to school. */
+  private walkToSchool(k: number): void {
+    const holiday = this.festival === 'eid' || this.festival === 'azha' || this.festival === 'azadi';
+    const at = this.morning ? schoolAt(k, this.weather, holiday, this.night) : null, l = this.place, d = this.fine;
+    if (at === null) { for (const o of this.scholars) o.setVisible(false); return; }
+    for (let i = 0; i < 6; i++) {
+      const girl = i % 3 === 1, step = (Math.floor(this.clock * 4 + i) % 2) as 0 | 1;
+      const key = this.texture(`scholar-${i}-${step}-${d}`, () => paintFineScholar(['#c98a5b', '#dda873', '#a96c42'][i % 3], girl, step, d));
+      const x = this.snap(-10 + at * (l.w + 90) - i * 11 - (i > 2 ? 14 : 0)), y = l.yard + 3 + (i % 2) * 2;
+      this.scholars[i] ??= this.add.image(x, y, key);
+      this.scholars[i].setTexture(key).setOrigin(CHILD.footX / CHILD.w, CHILD.footY / CHILD.h).setScale(1 / d).setPosition(x, y).setDepth(y).setVisible(true);
     }
   }
 
@@ -821,7 +921,7 @@ export class Street extends Phaser.Scene {
       // trucks pass now and then, not one after another: they cross in front of the customers
       // a convoy brings truck upon truck, and dear petrol keeps them all at home
       const spaced = this.event === 'convoy' && lane === 'near' ? 0.25 : this.event === 'petrol' ? 2.5 : 1;
-      this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced;
+      this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced * roadGap(this.passed, this.night);
       // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
       const ride: Ride = lane === 'far' ? (Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);

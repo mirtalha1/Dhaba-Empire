@@ -45,6 +45,21 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
     });
     if (name === 'wide' ? r.across < 0.99 || r.card > 0.15 : r.down < 0.5) problems.push(`${name} ${s}: the picture has too little room while the stall is open: ${JSON.stringify(r)}`);
   };
+  /** The colour of the sky and of the whole picture, each averaged, to see that the day really does pass. */
+  const tone = async () => {
+    const shot = (await page.locator('#scene').screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const c = document.createElement('canvas');
+      c.width = image.width; c.height = image.height;
+      const x = c.getContext('2d');
+      x.drawImage(image, 0, 0);
+      const mean = (tall) => { const d = x.getImageData(0, 0, c.width, Math.max(1, Math.round(c.height * tall))).data; const sum = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) sum[j] += d[i + j]; return sum.map((v) => v / (d.length / 4)); };
+      return { sky: mean(0.2), all: mean(1) };
+    }, shot);
+  };
   // tap the way a player would
   await page.click('[data-do="market"]');
   await page.waitForTimeout(600);
@@ -63,6 +78,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(9000);
   await shot('2-first-customers');
   await room('open');
+  const dawn = await tone();
   await page.evaluate(() => window.chaiCheck.skip(45));
   // watched all through a busy stretch: nobody's way goes through the table or behind it
   let through = 0;
@@ -112,6 +128,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.evaluate(() => window.chaiCheck.skip(320));
   await page.waitForTimeout(800);
   await shot('5-done');
+  const noon = await tone(), apart = (a, b) => Math.round(Math.hypot(...a.map((v, i) => v - b[i])));
+  if (apart(dawn.sky, noon.sky) < 90 || apart(dawn.all, noon.all) < 60) problems.push(`${name}: six o'clock and noon look too alike: sky ${apart(dawn.sky, noon.sky)}, all ${apart(dawn.all, noon.all)}`);
+  console.log(name, 'dawn to noon: sky', apart(dawn.sky, noon.sky), 'all', apart(dawn.all, noon.all));
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
   const r = s.game.report;

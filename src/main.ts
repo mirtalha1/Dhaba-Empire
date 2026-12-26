@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './screens/style.css';
-import { PRICE } from './content/economy.ts';
+import { MORNING, PRICE } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
 import { buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
@@ -21,6 +21,7 @@ import { looks, putUp } from './rules/decor.ts';
 import { openParcel, readLetter, writePage } from './rules/dada.ts';
 import { LETTER, PAGES } from './content/dada.ts';
 import { paintCopy } from './views/paint/copy.js';
+import { calls, trainAt } from './views/daylight.ts';
 import type { DecorKind } from './content/decor.ts';
 import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
@@ -53,13 +54,29 @@ comeBack(g, Date.now());
 
 // ---- what is heard. It is a choice of this device, kept apart from the stall
 const sound = new Sound(localStorage.getItem(SOUND_KEY), (text) => localStorage.setItem(SOUND_KEY, text));
+/** How far through the day it is: 0 while setting up, 1 once it is over. */
+const passed = (): number => (g.morning ? Math.min(1, g.morning.time / MORNING.seconds) : 0);
+let trainHeard = false;
+/** The tune and the sounds from round about move on with the hours. */
+function hear(): void {
+  sound.follow(mood());
+  if (visiting) return;
+  const k = passed();
+  sound.around(calls(k, weatherOf(g), eveningOf(g)));
+  const train = g.phase === 'open' && !g.city && trainAt(k) !== null;
+  if (train && !trainHeard) sound.whistle();
+  trainHeard = train;
+}
 /** The tune for what is going on: a fair, rain on the roof, lamps lit, or an ordinary morning. */
 function mood(): Mood {
   const sky = weatherOf(g), on = festivalOn(g.day), event = eventOf(g)?.id;
   const fair = (on && on.festival.id !== 'ramzan') || (on?.festival.id === 'ramzan' && on.n === 6) || event === 'cricket' || event === 'shaadi' || event === 'convoy';
   if (!visiting && g.phase === 'open' && fair) return 'mela';
   if (sky === 'rain') return 'rain';
-  return !visiting && eveningOf(g) ? 'night' : 'day';
+  if (!visiting && eveningOf(g)) return 'night';
+  // the tune turns over with the hours: first light, the busy middle and the heat of noon
+  const k = passed();
+  return visiting ? 'day' : k < 0.24 ? 'dawn' : k < 0.66 ? 'day' : 'noon';
 }
 function soundBox(): void {
   document.getElementById('soundbox')?.remove();
@@ -153,6 +170,7 @@ function homeMorning(): Morning {
 function showHome(): void {
   const home = g.home!, fest = festivalOn(g.day)?.festival.id ?? null;
   street.morning = visiting;
+  street.plain = true;
   street.setDay(weatherOf(g), seasonOf(g.day).crop, fest, false, 'lalamusa', fest === 'ramzan', null, home.pet ? ['goat'] : []);
   street.setThings(home.things, looks(home));
   if (headroom() !== tallest) fit();
@@ -173,6 +191,7 @@ function show(): void {
     feasts.done.flag ? `flag-${feasts.done.flag}` : '',
   ].filter(Boolean);
   street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props);
+  street.plain = decorating;
   street.setThings(g.things, looks(g));
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
@@ -555,6 +574,7 @@ function frame(): void {
     }
   }
   speak();
+  hear();
   if (g.phase === 'open') {
     updateLive(panel, g);
     hud();

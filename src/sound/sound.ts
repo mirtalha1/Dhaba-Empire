@@ -1,12 +1,15 @@
 // What is heard: the tune that suits the scene, and the small noises of the stall. Browsers allow no sound until the
 // page has been touched, so nothing starts before the first tap.
 import { line, type Mood } from './music.ts';
+import type { Call } from '../views/daylight.ts';
 
 export interface Wishes { music: boolean; effects: boolean; /** A tune picked on the radio; none follows the day. */ tune: Mood | null }
 export type Noise = 'tap' | 'coin' | 'buy' | 'open' | 'close' | 'win' | 'dhol' | 'bleat' | 'salute';
 
 export const SOUND_KEY = 'chai-dhaba-2-sound';
 export const TUNE_NAMES: readonly { id: Mood; name: string; says: string }[] = [
+  { id: 'dawn', name: 'Subah', says: 'A bansuri, for first light' },
+  { id: 'noon', name: 'Dopehar', says: 'A lazy rubab, for the heat of the day' },
   { id: 'day', name: 'GT Road', says: 'Rubab and tabla, for a clear morning' },
   { id: 'night', name: 'Laltain', says: 'A slow bansuri, for the evening' },
   { id: 'rain', name: 'Tin ki chhat', says: 'Santoor and raindrops' },
@@ -34,6 +37,9 @@ export class Sound {
   private mood: Mood = 'day';
   private scene: Mood = 'day';
 
+  /** When each of the sounds from round about is next due, on the audio clock. */
+  private due = new Map<Call, number>();
+  private hiss: AudioBuffer | null = null;
   private keep: (text: string) => void;
   constructor(saved: string | null, keep: (text: string) => void) {
     this.wishes = readWishes(saved);
@@ -104,6 +110,93 @@ export class Sound {
     o.connect(g).connect(ac.destination);
     o.start(t);
     o.stop(t + long);
+  }
+
+  /** What is heard from round about: each in its own time, so that no two mornings sound quite alike. */
+  around(list: readonly (readonly [Call, number])[]): void {
+    const ac = this.ac;
+    if (!ac || ac.state !== 'running' || !this.wishes.effects || document.hidden) return;
+    const now = ac.currentTime;
+    for (const [call, every] of list) {
+      const at = this.due.get(call);
+      // the first of each comes soon after its hour begins
+      if (at === undefined) { this.due.set(call, now + 0.3 + Math.random() * Math.min(3, every)); continue; }
+      if (now < at) continue;
+      this.due.set(call, now + every * (0.7 + Math.random() * 0.7));
+      this.call(call, every);
+    }
+    for (const call of this.due.keys()) if (!list.some(([c]) => c === call)) this.due.delete(call);
+  }
+
+  /** A note that may slide, with a soft start. */
+  private voice(from: number, to: number, long: number, at: number, loud: number, type: OscillatorType = 'sine', through?: number): void {
+    const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + long);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(loud, t + Math.min(0.04, long / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    let end: AudioNode = o;
+    if (through) {
+      const f = ac.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = through;
+      f.Q.value = 2;
+      end = o.connect(f);
+    }
+    end.connect(g).connect(ac.destination);
+    o.start(t);
+    o.stop(t + long + 0.02);
+  }
+
+  /** A breath of noise through a filter: rain on the road. */
+  private wash(long: number, freq: number, loud: number): void {
+    const ac = this.ac!;
+    if (!this.hiss) {
+      this.hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = this.hiss.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+    s.buffer = this.hiss;
+    s.loop = true;
+    f.type = 'lowpass';
+    f.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(loud, t + long * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long * 1.6);
+    s.connect(f).connect(g).connect(ac.destination);
+    s.start(t);
+    s.stop(t + long * 1.6);
+  }
+
+  private call(call: Call, every: number): void {
+    const many = (n: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) f(i); };
+    if (call === 'rooster') {
+      // kuk-ru-koo, and the last drawn out
+      this.voice(520, 700, 0.14, 0, 0.09, 'sawtooth', 1300);
+      this.voice(640, 820, 0.14, 0.2, 0.09, 'sawtooth', 1400);
+      this.voice(900, 940, 0.3, 0.4, 0.12, 'sawtooth', 1500);
+      this.voice(940, 520, 0.55, 0.7, 0.11, 'sawtooth', 1300);
+    } else if (call === 'sparrows') many(3 + Math.floor(Math.random() * 4), (i) => this.voice(3200 + Math.random() * 1400, 2600 + Math.random() * 800, 0.06, i * 0.11 + Math.random() * 0.05, 0.022));
+    else if (call === 'crow') many(2 + Math.floor(Math.random() * 2), (i) => this.voice(760, 560, 0.2, i * 0.34, 0.07, 'sawtooth', 1100));
+    else if (call === 'bell') many(2, (i) => { this.voice(2350, 2340, 0.35, i * 0.16, 0.025); this.voice(3520, 3500, 0.25, i * 0.16, 0.012); });
+    // the school gong: a length of rail, struck
+    else if (call === 'school') many(3, (i) => { this.voice(880, 874, 0.8, i * 0.42, 0.05, 'triangle'); this.voice(2110, 2095, 0.4, i * 0.42, 0.015); });
+    else if (call === 'horn') many(Math.random() < 0.5 ? 1 : 2, (i) => { this.voice(370, 368, 0.28, i * 0.36, 0.035, 'square', 700); this.voice(466, 462, 0.28, i * 0.36, 0.03, 'square', 900); });
+    else if (call === 'putter') many(14, (i) => this.voice(85, 60, 0.07, i * 0.085, 0.09 * Math.sin((i + 1) / 15 * Math.PI), 'sawtooth', 220));
+    else if (call === 'koel') many(3, (i) => { this.voice(900 + i * 110, 960 + i * 110, 0.14, i * 0.55, 0.045); this.voice(1180 + i * 150, 1500 + i * 150, 0.24, i * 0.55 + 0.17, 0.05); });
+    else if (call === 'kite') { this.voice(2600, 1900, 0.5, 0, 0.03, 'triangle'); this.voice(2400, 1700, 0.7, 0.55, 0.022, 'triangle'); }
+    else if (call === 'crickets') many(9, (i) => this.voice(4400, 4380, 0.03, i * 0.055, 0.016));
+    else if (call === 'cicada') this.voice(5200, 5000, every * 1.2, 0, 0.008, 'sawtooth', 5200);
+    else this.wash(every * 1.2, 2600, 0.05);
+  }
+
+  /** A train at the junction, heard across the fields. */
+  whistle(): void {
+    if (!this.ac || this.ac.state !== 'running' || !this.wishes.effects || document.hidden) return;
+    for (const [f, t, long] of [[311, 0, 0.9], [370, 0, 0.9], [311, 1.1, 1.6], [370, 1.1, 1.6]]) this.voice(f, f * 0.985, long, t, 0.04, 'sawtooth', 900);
   }
 
   play(noise: Noise): void {

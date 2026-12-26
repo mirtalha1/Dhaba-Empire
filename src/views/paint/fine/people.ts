@@ -358,6 +358,24 @@ export function paintFineChild(top: string, skin: string, girl: boolean, up: boo
   return out;
 }
 
+/** A child on the way to school, in uniform with a satchel, walking right. The box and feet are as for a sitting child. */
+export function paintFineScholar(skin: string, girl: boolean, step: 0 | 1, d: number): HTMLCanvasElement {
+  const out = sheet(CHILD.w * d, CHILD.h * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    const trousers = girl ? '#f4f1e8' : '#3f4a63';
+    for (const [x, lift] of [[-1.6, step ? 1.6 : -1.6], [1, step ? -1.6 : 1.6]] as const) p.line([[x * 0.5, -3.6], [x + lift * 0.6, -0.6]], 1.3, trousers).rect(x + lift * 0.6 - 0.7, -0.8, 1.8, 0.9, '#2b1b23');
+    // the shirt, or the kameez with its sash, and the satchel on the back
+    p.poly([[-2, -8.4], [2, -8.4], [girl ? 3 : 2.2, -3.2], [girl ? -3 : -2.2, -3.2]], girl ? '#4f7fb8' : '#f4f1e8');
+    if (girl) p.line([[-1.8, -8], [1.8, -4.6]], 0.8, '#f4f1e8');
+    p.rect(-4.2, -7.8, 2.6, 3.6, '#8a4a2a').rect(-4.2, -7.8, 2.6, 0.9, '#b98a50');
+    p.oval(0, -10.4, 2.5, 2.5, skin);
+    p.poly([[-2.6, -10.4], [-2.4, -12.4], [0, -13.4], [2.2, -12.4], [2.6, -11.2], [0.2, -12], [-1.6, -11], [-2, -9]], '#2b1b23');
+    if (girl) p.line([[-2, -9.6], [-3.2, -7]], 1.1, '#2b1b23').rect(-4, -7.2, 1.4, 1, '#d1384a');
+    p.rect(0.6, -10.6, 0.7, 0.8, '#2a1a1c');
+  }, CHILD.footX, CHILD.footY);
+  return out;
+}
+
 /** The top of an umbrella. The box is 22 by 9; its handle meets it at (5.4, 7.4). */
 export const BROLLY = { w: 22, h: 9, handleX: 5.4, handleY: 7.4 } as const;
 export function paintFineBrolly(col: string, d: number): HTMLCanvasElement {
