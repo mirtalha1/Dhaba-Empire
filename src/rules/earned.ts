@@ -18,7 +18,7 @@ export interface Earned { id: ThingId | 'decor' | 'recipe'; name: string; rupees
 function takings(m: Morning): number {
   const t = m.tally, p = m.perks;
   const plates = [...new Set(['pakora', 'lassi', 'pink', 'naan', ...Object.keys(t.sides ?? {})])].reduce((a, id) => a + takenFor(t, id as DishId), 0);
-  return t.took + t.tips + (t.rusks ?? 0) * RUSK.price + (t.snacks ?? 0) * SNACK.price + plates - t.sold * p.gas - (t.spice ?? 0) - (p.pakora ? PAKORA.wage : 0) - (p.wage ?? 0);
+  return t.took + t.tips + (t.rusks ?? 0) * RUSK.price + (t.snacks ?? 0) * SNACK.price + plates - t.sold * p.gas - (t.spice ?? 0) - (p.pakora ? PAKORA.wage : 0) - (p.wage ?? 0) - (p.wire ?? 0);
 }
 
 function average(g: Game, seed: number): number {

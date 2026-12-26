@@ -39,6 +39,13 @@ export function paintFineRoom(c: Ctx, l: Layout, d: number, has: (id: string) =>
       p.rect(x, b - 21, 9, 20, '#e8f0f2').rect(x + 7, b - 21, 2, 20, '#b9c8ce').rect(x, b - 13.6, 9, 0.5, '#8697a2');
       p.rect(x + 1.4, b - 18.6, 0.8, 3.4, '#5d6b74').rect(x + 1.4, b - 11.6, 0.8, 4, '#5d6b74');
     }
+    if (has('freezer')) {
+      // the deep freezer stands where the little fridge did, taller, with the frost showing at the top
+      const x = x0 - 3;
+      p.rect(x, b - 26, 11, 25, '#f2f8fa').rect(x + 9, b - 26, 2, 25, '#b9c8ce').rect(x, b - 17.4, 11, 0.6, '#8697a2');
+      p.rect(x, b - 26, 11, 2, '#2456c7').rect(x + 1.6, b - 22.6, 0.8, 3.6, '#5d6b74').rect(x + 1.6, b - 14.6, 0.8, 5, '#5d6b74');
+      for (const [dx, dy] of [[5, -21], [7, -19.6], [6.2, -22.4]]) p.rect(x + dx, b + dy, 1, 1, '#7ec8ee');
+    }
     if (has('samovar')) {
       const x = x0 + 9;
       p.rect(x + 1.4, b - 23.4, 4.2, 1.4, '#8a5a1c');

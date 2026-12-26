@@ -16,6 +16,8 @@ export interface Perks {
   pour: number;
   /** The share of left-over milk that turns. */
   sours: number;
+  /** What the neighbour asks for the day's use of his wire. */
+  wire: number;
   gas: number;
   rusk: number;
   /** Snack packets are hung up to sell. */
@@ -55,7 +57,7 @@ export function peopleIn(weather: Weather, perks: Perks): number {
 }
 
 export function perksOf(owned: readonly ThingId[]): Perks {
-  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, sides: serves(owned), pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, tarp: owned.includes('tarp') };
+  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, sides: serves(owned), pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, tarp: owned.includes('tarp'), wire: 0 };
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
     const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; sours?: number; gas?: number; rusk?: number; snacks?: number; rain?: number; pakora?: number; lassi?: number; kashmiri?: number; naan?: number; wage?: number; cheaper?: number };

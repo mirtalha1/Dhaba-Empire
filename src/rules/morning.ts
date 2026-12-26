@@ -178,6 +178,8 @@ export interface Morning {
   /** Baba Karam Din's cart, when it is beside the stall: the chance a buyer takes his plate, and what it brings you. */
   baba?: { odds: number; share: number };
   visits?: Visit[];
+  /** Litres of the fridge given up for the night to a neighbour. */
+  lent?: number;
   /** The stall as the day began, to look back on. */
   opened?: { shelf: Stock; larder: Larder; things: ThingId[]; ice?: number };
   turns?: number;

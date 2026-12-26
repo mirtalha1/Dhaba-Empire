@@ -20,7 +20,7 @@ const trade = (g: Game) => {
 const balanced = (g: Game) => {
   const r = g.report!;
   const extra = (r.rusks ?? 0) + (r.snacks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) + (r.baba ?? 0) + Object.values(r.sides ?? {}).reduce((a, v) => a + v, 0) + (r.extra ?? 0) + (r.flags ?? 0) - (r.spice ?? 0) - (r.wage ?? 0);
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + extra - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) + extra - r.gas - r.lent, r.after);
 };
 
 test('an ordinary morning has nothing of this to decide', () => {

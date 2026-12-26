@@ -16,7 +16,7 @@ export const GROUPS = [
 export type Group = (typeof GROUPS)[number]['id'];
 
 const GROUP_OF: Record<string, Group> = {
-  rusks: 'kitchen', packets: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen', tawa: 'kitchen', nimbu: 'kitchen', qehwa: 'kitchen', samosa: 'kitchen', kabab: 'kitchen', kulfi: 'kitchen',
+  rusks: 'kitchen', packets: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen', freezer: 'kitchen', tawa: 'kitchen', nimbu: 'kitchen', qehwa: 'kitchen', samosa: 'kitchen', kabab: 'kitchen', kulfi: 'kitchen',
   matka: 'comfort', radio: 'comfort', charpai: 'comfort', charpai2: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
   nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers',
   chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
@@ -41,7 +41,7 @@ export interface Ware {
   from?: number;
 }
 
-const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first' };
+const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', fridge: 'Needs the fridge first' };
 
 /** When something that is not on sale yet will be, or what it waits for. */
 function waits(g: Game, p: { day?: number; ch?: 2 | 3; after?: number }): { lock?: string; from?: number } {

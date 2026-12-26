@@ -68,7 +68,7 @@ test('in Lahore the share from home is counted in the box, prices are dearer and
   finish(g);
   const r = g.report!;
   assert.equal(r.home, g.home!.sends);
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + r.home! - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) + r.home! - r.gas - r.lent, r.after);
 });
 
 test('every place in Lahore can be opened and survives a week, and keeps after a save', () => {

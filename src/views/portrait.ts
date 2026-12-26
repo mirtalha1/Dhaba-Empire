@@ -51,7 +51,8 @@ function paint(id: string): HTMLCanvasElement | null {
   const thing = THINGS.find((t) => t.id === id) as { needs?: string } | undefined, piece = PIECES.find((p) => p.id === id);
   // what has to be there first for this one to be seen at all
   const needs = thing?.needs ?? (piece && { seat: 'charpai', wall: 'pakka', roof: 'roof', hang: 'roof', cloth: '', floor: '', keep: '', pic: '' }[piece.kind]);
-  const first = needs === 'roof' ? ['chhappar'] : needs ? [needs] : [];
+  const under = (id: string): string[] => { const before = (THINGS.find((t) => t.id === id) as { needs?: string } | undefined)?.needs; return id === 'roof' ? ['chhappar'] : before ? [...under(before), id] : [id]; };
+  const first = needs ? under(needs) : [];
   const without = picture(first, {});
   const with_ = piece ? picture(first, { [piece.kind]: id }) : picture([...first, id], {});
   const box = changed(without, with_);

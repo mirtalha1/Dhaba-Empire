@@ -245,7 +245,7 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 /* the shop: a group at a time, each thing with its picture */
 .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--well); padding: 4px; position: sticky; top: -10px; z-index: 1; }
 .groups button { min-height: 38px; font: 400 19px/1 "Jersey 15", Mukta, system-ui, sans-serif; color: var(--soft); position: relative; }
-.groups button[aria-pressed="true"] { background: var(--gold); color: var(--dink); }
+.groups button[aria-pressed="true"], .shelf .pack[aria-pressed="true"] { background: var(--gold); color: var(--dink); }
 /* a dot where something is within the money */
 .groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
 .ware { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); padding: 5px; }

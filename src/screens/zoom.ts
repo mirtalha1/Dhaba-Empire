@@ -1,4 +1,5 @@
 // The things on the stall that come up close when tapped: the price slate, the matka and the rest.
+import { roomOf, wireOf } from '../rules/power.ts';
 import { babaWords } from './baba.ts';
 import { tvHtml } from './tv.ts';
 import { EXTRAS, GOODS, PRICE, RUSK, SNACK } from '../content/economy.ts';
@@ -42,9 +43,9 @@ export function zoomHtml(g: Game, what: Thing): string {
   if (what === 'rusks') return `<h2>Cake rusk</h2><p>${rupees(RUSK.price)} each, and about one buyer in four takes one. There ${larderNow(g).rusk === 1 ? 'is' : 'are'} ${servings('rusk', larderNow(g).rusk ?? 0)} in the jar. The market sells ${EXTRAS.rusk.pack} for ${rupees(EXTRAS.rusk.rupees)}.</p>${shut}`;
   if (what === 'mitthu') return `<h2>Mitthu</h2><p class="say">“${['Mithu ko chai do!', 'Chai! Chai!', 'Khush aamdeed!'][g.saves % 3]}”</p>${shut}`;
   if (what === 'thela') return `<div class="note story">${babaWords(g)}</div>${shut}`;
-  if (what === 'tv') return `${tvHtml()}${shut}`;
+  if (what === 'tv') return wireOf(g.things, g.wire).resting === 'tv' ? `<h2>The TV is off</h2><p>The neighbour’s wire is carrying your bulbs. It runs only two things at once: choose on Plan, or buy your own meter.</p>${shut}` : `${tvHtml()}${shut}`;
   const left = cupsFrom(shelfNow(g), g.settings.recipe, g.settings.sweet), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
-  const about = what === 'fridge' ? 'No milk ever turns in here. ' : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';
+  const about = what === 'fridge' ? `It keeps ${roomOf(g.things)} litres of anything cold fresh overnight. ` : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';
   const jars = keeps(g.things).map((id) => `${EXTRAS[id].name}: ${larderNow(g)[id] ? servings(id, larderNow(g)[id]!) : 'none'}.`).join(' ');
   const goods = GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur')).map((id) => `${GOODS[id].name}: ${amount(id, shelfNow(g)[id])}.`).join(' ');
   return `<h2>${title}</h2>${picture('shelf')}<p>${about}There is enough for ${left} ${left === 1 ? 'cup' : 'cups'}.</p><p class="soft">${goods} ${jars}</p>${shut}`;

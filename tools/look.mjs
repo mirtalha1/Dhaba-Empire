@@ -270,7 +270,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
   const r = s.game.report;
-  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) + (r.baba ?? 0) + Object.values(r.sides ?? {}).reduce((a, v) => a + v, 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
+  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) + (r.baba ?? 0) + Object.values(r.sides ?? {}).reduce((a, v) => a + v, 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
   await page.click('[data-do="next"]');
   await page.waitForTimeout(800);
   await shot('6-next');

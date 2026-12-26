@@ -18,6 +18,13 @@ export const FIRST_SHELF = { milk: 50, patti: 50, sugar: 80, gur: 0 } as const;
 /** What share of the milk left over has turned by the next morning. */
 export const SOURS = 0.5;
 
+/** The neighbour's wire, before you have a meter: Rs `each` a day for every thing on it, and it carries `holds`. */
+export const WIRE = { each: 50, holds: 2 } as const;
+/** What a fridge and a deep freezer hold overnight, in litres, and how much of that one serving of each takes. */
+export const COLD = { small: 10, big: 30, of: { dahi: 0.25, qeema: 0.15, kulfi: 0.1, lemon: 0.1 } } as const;
+/** Blocks of ice a deep freezer makes for the matka each night. */
+export const FREEZER_ICE = 2;
+
 /** When the money will not stretch to this many cups, the shopkeeper lends the rest. */
 export const UDHAAR_CUPS = 10;
 
@@ -65,7 +72,7 @@ export const THINGS = [
   { id: 'plant', day: 26, rupees: 500, name: 'Money plant in a bottle', does: 'For barkat, as everyone says. People tip for it.', tip: 0.03, needs: 'roof' },
   { id: 'diya', day: 27, rupees: 400, name: 'Clay lamps', does: 'Little lamps along the front, lit at dusk. It looks cared for, and people tip.', tip: 0.02 },
   { id: 'pudina', day: 28, rupees: 500, name: 'A bunch of pudina', does: 'Mint for the pot. It is what people want in the heat.' },
-  { id: 'bulbs', day: 29, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, especially at night.', more: 1.04, needs: 'roof' },
+  { id: 'bulbs', day: 29, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, especially at night. It runs off a wire.', more: 1.04, needs: 'roof' },
   { id: 'aina', day: 30, rupees: 700, name: 'A truck-art mirror', does: 'For a man to set his turban, or a woman her dupatta. A few more stop.', more: 1.03, needs: 'roof' },
   { id: 'lassi', day: 31, rupees: 2000, name: 'A lassi matka and dahi', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
   // the second part of the climb: `after` is how many mornings into the chapter it comes on offer
@@ -76,11 +83,12 @@ export const THINGS = [
   { id: 'malai', ch: 2, after: 5, rupees: 4000, name: 'A pan of malai', does: 'A spoon of cream on top of the cup, over whatever is in the pot. Rich, but heavy in the heat.' },
   { id: 'guddu', ch: 2, after: 6, rupees: 4000, name: 'Hire Guddu', does: 'A quick boy to carry the glasses round. People wait happily and tip more, for Rs 250 a day.', patience: 8, tip: 0.04, wage: 250 },
   { id: 'samovar', ch: 2, after: 9, rupees: 7000, name: 'A samovar', does: 'Pink Kashmiri chai with cream and nuts, for cold mornings and weddings.', kashmiri: 1, needs: 'pakka' },
-  { id: 'tv', ch: 2, after: 12, rupees: 9000, name: 'A TV', does: 'For cricket and the news. People stop, and stay.', more: 1.06, patience: 4, needs: 'pakka' },
+  { id: 'tv', ch: 2, after: 12, rupees: 9000, name: 'A TV', does: 'For cricket and the news. People stop, and stay. It runs off a wire.', more: 1.06, patience: 4, needs: 'pakka' },
   { id: 'store', ch: 2, after: 15, rupees: 6000, name: 'A pantry', does: 'Room to buy wholesale: doodh, patti and cheeni cost a tenth less.', cheaper: 0.1, needs: 'pakka' },
   { id: 'tandoor', ch: 2, after: 18, rupees: 20000, name: 'A clay tandoor', does: 'Hot naan from your own oven. The smell does half the selling.', naan: 1, more: 1.02, needs: 'pakka' },
   { id: 'meter', ch: 2, after: 21, rupees: 10000, name: 'An electricity meter', does: 'Your own line and lamps over the yard, so you stay open till eleven at night. The bill is Rs 150 a day.', more: 1.04, needs: 'pakka' },
-  { id: 'fridge', ch: 2, after: 24, rupees: 14000, name: 'A fridge', does: 'No milk ever turns again.', sours: 0, needs: 'pakka' },
+  { id: 'fridge', ch: 2, after: 24, rupees: 14000, name: 'A fridge', does: 'Keeps 10 litres of milk, or that much of anything cold, fresh overnight. It runs off a wire.', sours: 0, needs: 'pakka' },
+  { id: 'freezer', ch: 2, after: 27, rupees: 8000, name: 'A deep freezer', does: 'Holds three times as much as the fridge, and makes two blocks of ice for the matka every night.', needs: 'fridge' },
   { id: 'kabab', ch: 2, after: 8, rupees: 5000, name: 'A flat pan for chapli kabab', does: 'Peshawar style, big as a plate, and the priciest thing on the road. Meat does not keep without a fridge.', serves: 'kabab', needs: 'nasreen' },
   { id: 'kulfi', ch: 2, after: 11, rupees: 4500, name: 'A matka of kulfi', does: 'Milk cooked down and frozen on a stick, for hot days. It melts overnight without a fridge.', serves: 'kulfi' },
   // and the third

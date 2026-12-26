@@ -1,4 +1,6 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { FREEZER_ICE } from '../content/economy.ts';
+import { roomOf, wireOf, type Wired } from '../rules/power.ts';
 import type { Earned } from '../rules/earned.ts';
 import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
@@ -320,6 +322,20 @@ function potRow(g: Game): string {
   return `<div class="pot many"><span>In the pot</span><div>${chip('', 'Nothing', !pot.length)}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`, pot.includes(id))).join('')}</div></div>${note ? `<p class="soft">${note}</p>` : ''}`;
 }
 
+/** Before the meter the neighbour's wire carries two things, and with three the player says which is left dark. */
+function wireRow(g: Game): string {
+  const wire = wireOf(g.things, g.wire);
+  if (!wire.fee) return '';
+  const what = `${rupees(wire.fee)} a day to the neighbour for his wire, until you have a meter.`;
+  if (!wire.resting) return `<p class="soft">${what}</p>`;
+  const chip = (id: Wired, name: string) => `<button class="pack" data-do="wire.${id}" aria-pressed="${wire.resting !== id}"${g.phase === 'before' ? '' : ' disabled'}>${name}</button>`;
+  return `<div class="shelf"><span>The borrowed wire<small>It carries the fridge and one more. ${what}</small></span><span class="pair">${chip('tv', 'TV')}${chip('bulbs', 'Bulbs')}</span></div>`;
+}
+
+/** What is said about tonight: what turns, and what the fridge holds back from turning. */
+const overnight = (g: Game): string => (roomOf(g.things) ? `The fridge keeps ${roomOf(g.things)} litres of anything cold fresh. What will not go in starts to turn.`
+  : `${perksOf(g.things).sours === 0.5 ? 'Half' : 'Some'} of any ${turning(g)} left over turns overnight. The rest keeps.`);
+
 /** What goes off overnight here: the milk, and whatever else does as milk does. */
 const turning = (g: Game): string => {
   const all = ['milk', ...keeps(g.things).filter((id) => EXTRAS[id].sours).map((id) => EXTRAS[id].name.toLowerCase())];
@@ -427,8 +443,8 @@ function next(g: Game, good: Good): string {
 /** Ice for the matka, on the mornings when it is worth anything. */
 export function iceRow(g: Game): string {
   if (!iceDay(g)) return '';
-  const n = g.ice ?? 0;
-  return `<div class="shelf ice"><span>Ice for the matka${n ? `: <b>${n} ${n === 1 ? 'block' : 'blocks'}</b>` : ''}<small>${n ? `Cold water for ${n * ICE.cups} who would leave in this heat.` : `Many leave in this heat. A block keeps water cold for ${ICE.cups} of them.`} What is not used melts.</small></span><span class="pair">${n ? '<button class="pack" data-do="ice-less" aria-label="One block of ice less">−</button>' : ''}<button class="pack" data-do="ice" aria-label="Buy a block of ice"${g.cash >= ICE.rupees && n < ICE.most ? '' : ' disabled'}>+ ice<small>${rupees(ICE.rupees)}</small></button></span></div>`;
+  const n = g.ice ?? 0, made = g.things.includes('freezer') ? `<p class="soft">Your freezer made ${FREEZER_ICE} blocks overnight.</p>` : '';
+  return `${made}<div class="shelf ice"><span>Ice for the matka${n ? `: <b>${n} ${n === 1 ? 'block' : 'blocks'}</b>` : ''}<small>${n ? `Cold water for ${n * ICE.cups} who would leave in this heat.` : `Many leave in this heat. A block keeps water cold for ${ICE.cups} of them.`} What is not used melts.</small></span><span class="pair">${n ? '<button class="pack" data-do="ice-less" aria-label="One block of ice less">−</button>' : ''}<button class="pack" data-do="ice" aria-label="Buy a block of ice"${g.cash >= ICE.rupees && n < ICE.most ? '' : ' disabled'}>+ ice<small>${rupees(ICE.rupees)}</small></button></span></div>`;
 }
 
 /** Why there is no ice to buy, for someone who has a matka and looks for it in the market. */
@@ -475,7 +491,7 @@ function market(v: View): string {
     <p class="soft">${open ? 'The stall is open: what you buy now goes straight on the shelf.' : `Enough to make <b>${cups(cupsReady(g))}</b> your way. About ${likely} may want one today.`}</p>
     ${rows}${moreRows(g)}${top}${lend}
     ${iceRow(g)}${iceLater(g)}
-    <p class="soft">${spent}${perksOf(g.things).sours === 0.5 ? 'Half' : 'Some'} of any ${turning(g)} left over turns overnight. The rest keeps.</p>`;
+    <p class="soft">${spent}${overnight(g)}</p>`;
 }
 
 /** What is on the shelf against what the morning may ask for, with the quick way to make up the difference. */
@@ -543,7 +559,7 @@ function plan(v: View): string {
     ${savingRow(g)}
     ${first && first.id !== g.saving ? thingRow(g, first) : ''}
     ${controls(g)}
-    ${iceRow(g)}
+    ${iceRow(g)}${wireRow(g)}
     ${stockRow(g, ready)}
     ${known(g)}
     ${bus(g)}`;
@@ -593,6 +609,7 @@ function result(v: View): string {
       ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
       ${r.other ? row('Today’s choices', `${r.other > 0 ? '+' : '−'} ${rupees(Math.abs(r.other))}`) : ''}
       ${r.power ? row('Electricity', `− ${rupees(r.power)}`) : ''}
+      ${r.wire ? row('The neighbour’s wire', `− ${rupees(r.wire)}`) : ''}
       ${r.wage ? row(g.things.includes('bashir') || g.things.includes('guddu') ? 'Wages' : 'Nasreen Apa', `− ${rupees(r.wage)}`) : ''}
       ${row('Gas', `− ${rupees(r.gas)}`)}
       ${r.lent ? row('Udhaar paid back', `− ${rupees(r.lent)}`) : ''}

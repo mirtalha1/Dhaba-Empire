@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { answerBaba, answerSacks, babaStage } from './rules/baba.ts';
 import { earnedToday } from './rules/earned.ts';
+import { wireOf } from './rules/power.ts';
 import { WORDS } from './content/baba.ts';
 import { BABA_LOOK } from './views/street.ts';
 import { paintTv } from './screens/tv.ts';
@@ -252,6 +253,7 @@ function show(): void {
   // the colours are seen as they are while the stall is being chosen for, and a thing tried on stands there for now
   const choosing = tab === 'grow' && g.phase === 'before';
   street.plain = choosing;
+  street.dark = wireOf(g.things, g.wire).resting === 'bulbs';
   const tried = choosing && trying ? wares(g).find((w) => w.id === trying) : undefined;
   street.setThings(withCart(tried?.of === 'thing' ? [...g.things, tried.id] : g.things), tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
   if (headroom() !== tallest || carted() !== madeWay) fit();
@@ -568,7 +570,9 @@ function press(e: Event): void {
       const asked = cardOf(about, g.people[about])?.ask;
       if (answer(g, about, reply) && asked && reply !== 'ok') said = { who: about, text: asked.said[reply] };
     } else if (act === 'heard') said = null;
-    else if (act === 'earned') {
+    else if (act === 'wire') {
+      if (g.phase === 'before') g.wire = (about as string) === 'tv' ? 'tv' : 'bulbs';
+    } else if (act === 'earned') {
       const day = g.day, stall = g;
       worked = { day, list: 'counting' };
       void earnedToday(stall, () => new Promise((ok) => setTimeout(ok, 20))).then((list) => {

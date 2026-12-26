@@ -263,6 +263,9 @@ export class Street extends Phaser.Scene {
     if (this.ready) this.hangSlate();
   }
 
+  /** The coloured bulbs are unlit, the neighbour's wire being busy with the TV. */
+  dark = false;
+
   setIce(ice: boolean): void {
     if (ice === this.ice) return;
     this.ice = ice;
@@ -581,7 +584,7 @@ export class Street extends Phaser.Scene {
     if (light.glare > 0) g.fillStyle(0xfff8dc, light.glare).fillRect(0, 0, l.w, l.h);
     if (light.mist > 0.01) for (let i = 0; i < 6; i++) g.fillStyle(0xf4eee6, light.mist * (0.42 - i * 0.05)).fillRect(0, l.horizon - 20 + i * 5, l.w, 9);
     // the coloured bulbs shine, and show best after dark
-    if (this.things.includes('bulbs')) {
+    if (this.things.includes('bulbs') && !this.dark) {
       const { x: x0, width: w, base: b } = l.stall, span = (w + 33) / 4;
       for (let i = 0; i < 16; i++) {
         const t = ((i % 4) + 0.5) / 4, on = (Math.floor(this.clock * 2) + i) % 3;

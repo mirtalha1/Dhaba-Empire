@@ -31,7 +31,7 @@ test('his share comes into the box, and adds up', () => {
   const r = g.report!;
   assert.ok((r.baba ?? 0) > 0);
   assert.equal(r.baba! % babaDish(26).share, 0);
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) + r.baba! - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) + (r.rusks ?? 0) + r.baba! - r.gas - r.lent, r.after);
 });
 
 test('going halves on a season’s sacks costs money and makes his share bigger until the season turns', () => {

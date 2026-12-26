@@ -9,7 +9,7 @@ import { spanOf } from './day.ts';
 
 export type VisitId = 'faqir' | 'milkman' | 'bus' | 'credit' | 'family' | 'friend' | 'inspector' | 'sipahi' | 'wallet' | 'kettle' | 'vlogger' | 'qawwal' | 'rival' | Festive;
 /** The ones who only come on their own day of the year. */
-export type Festive = 'bikers' | 'dor' | 'salis';
+export type Festive = 'bikers' | 'dor' | 'salis' | 'gosht';
 export interface Visit {
   id: VisitId;
   /** When in the day it comes up, and until when it waits for an answer. */
@@ -79,6 +79,8 @@ export interface Outcome {
   debt?: Debt;
   /** One more cup between you and someone. */
   friend?: Who;
+  /** Litres of the fridge lent for the night. */
+  lend?: number;
   /** Word goes round, and tomorrow's road is busier. */
   buzz?: boolean;
   said: string;
@@ -128,6 +130,7 @@ export function offer(v: Visit, m: Morning, c: Ctx): Offer {
   if (v.id === 'bikers') { const n = party(c, 0.06, 6, 16); return { ask: `Boys on motorcycles with no silencers: “Azadi Mubarak, ustaad! ${n} of us. Zara wheelie dikhayein?”`, yes: 'Bikes off, chai on us', no: 'Let them ride', cant: lacks(m, n) }; }
   if (v.id === 'dor') return { ask: `A man with a carton of chemical kite string: “Shaam tak counter ke neeche rakh lo? Rs ${carton(price)} for you.”`, yes: 'Not under my roof', no: 'Take the money' };
   if (v.id === 'salis') { const q = quarrel(c); return { ask: `From the mandi: “Faisla aap karein! He wants Rs ${q.ask.toLocaleString('en-US')} for ${q.what}, I say Rs ${q.bid.toLocaleString('en-US')}.”`, yes: 'The trader is nearer', no: 'The buyer is nearer' }; }
+  if (v.id === 'gosht') return { ask: 'Apa from next door: “Hamara fridge bhar gaya hai. Kal tak chaar kilo gosht rakh lein?”', yes: 'Make room for it', no: 'There is no room' };
   return { ask: 'The kettle has sprung a leak. A man who mends pots is passing and wants Rs 120.', yes: 'Have it fixed', no: 'Leave it', cant: short(c, 120) };
 }
 
@@ -196,6 +199,7 @@ export function outcome(v: Visit, yes: boolean, m: Morning, c: Ctx): Outcome {
   if (v.id === 'salis') {
     return quarrel(c).right === (yes ? 0 : 1) ? { nudge: 0.03, said: `A fair word. They shook hands on it, and both had chai. ${stars(0.03)}` } : { nudge: -0.01, said: `A man behind them said that was not worth half of it. ${stars(-0.01)}` };
   }
+  if (v.id === 'gosht') return yes ? { lend: 4, nudge: 0.03, said: `Your fridge holds 4 litres less tonight. She has told the whole street how kind you are. ${stars(0.03)}` } : { said: 'She tried the bakery next. Everybody’s fridge is full today.' };
   if (yes) return { money: -120, nudge: 0.01, said: `The kettle works again. Rs 120 paid. ${stars(0.01)}` };
   return dice(c, 9) < 0.5 ? { nudge: -0.04, said: `It dripped soot into a cup, and people talked. ${stars(-0.04)}` } : { said: 'A dab of dough held it for the day.' };
 }
@@ -210,6 +214,7 @@ export function apply(m: Morning, o: Outcome): void {
     t.sold += o.sell;
     t.took += o.sell * price;
   }
+  if (o.lend) m.lent = o.lend;
   if (o.money) t.other = (t.other ?? 0) + o.money;
   if (o.milk) {
     m.shelf.milk += o.milk;

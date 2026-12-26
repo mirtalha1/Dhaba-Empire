@@ -54,7 +54,7 @@ test('a day with the new food on the stall adds up, and no buyer takes two plate
   const plates = (r.pakora ?? 0) / 80 + (sides.samosa ?? 0) / 70 + (sides.kabab ?? 0) / 240 + (sides.paratha ?? 0) / 95;
   assert.ok(plates <= r.sold, 'one plate each at the most');
   const more = (r.rusks ?? 0) + (r.pakora ?? 0) + Object.values(sides).reduce((a, v) => a + v, 0);
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + more - (r.spice ?? 0) - (r.wage ?? 0) - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) + more - (r.spice ?? 0) - (r.wage ?? 0) - r.gas - r.lent, r.after);
 });
 
 test('the notebook keeps which paratha went down well', () => {

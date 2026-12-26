@@ -21,7 +21,7 @@ test('the cash box adds up, line by line, every morning', () => {
     morning(g);
     const r = g.report!;
     assert.equal(r.before, had);
-    assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - r.gas - r.lent, r.after);
+    assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) - r.gas - r.lent, r.after);
     assert.equal(r.after, g.cash);
     nextDay(g);
   }
@@ -199,8 +199,8 @@ test('the things on the stall each do something, and are bought once, from the m
   const none = perksOf([]), all = perksOf(THINGS.map((t) => t.id));
   for (const k of ['more', 'patience', 'tip', 'rusk'] as const) assert.ok(all[k] > none[k], k);
   for (const k of ['pour', 'sours', 'gas'] as const) assert.ok(all[k] < none[k], k);
-  // what goes in the pot does its work through the cup, not the stall
-  for (const thing of THINGS) if (!(thing.id in SPICES) && thing.id !== 'gur') assert.notDeepEqual(perksOf([thing.id]), none, thing.id);
+  // what goes in the pot does its work through the cup, and a deep freezer through what keeps overnight
+  for (const thing of THINGS) if (!(thing.id in SPICES) && thing.id !== 'gur' && thing.id !== 'freezer') assert.notDeepEqual(perksOf([thing.id]), none, thing.id);
 
   const g = newGame(1, 0);
   assert.equal(buyThing(g, 'rusks'), false, 'not on offer on the first morning');
@@ -233,7 +233,7 @@ test('what goes in the pot costs a little, lifts the cup in its weather, and is 
   // the jar is bought at the market: a pack comes with the basket, and topping up pays for the next
   assert.ok(r.sold > 0);
   assert.equal(spiced.larder!.adrak, Math.max(0, EXTRAS.adrak.pack + (r.bought >= EXTRAS.adrak.rupees ? EXTRAS.adrak.pack : 0) - r.sold));
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) - r.gas - r.lent, r.after);
   // on a foggy morning more pay the same price for it
   assert.ok(r.sold >= plain.report!.sold, `${r.sold} against ${plain.report!.sold}`);
 });
@@ -255,7 +255,7 @@ test('a shelf that runs out can be filled again while the stall is open, and ser
   assert.ok(m.tally.sold > sold + 3, `served ${m.tally.sold} after ${sold}`);
   run(g, 400);
   const r = g.report!;
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) - r.gas - r.lent, r.after);
   assert.match(r.advice, /ran out|good morning|said|walked|went/i);
 });
 
@@ -308,7 +308,7 @@ test('ice in the matka keeps people who would walk on in the heat, and melts by 
   assert.equal(two.ice, 200);
   assert.ok(two.drank! > 8 && two.drank! <= 16, `${two.drank} drank`);
   assert.ok(two.sold > none.sold + 5, `${two.sold} against ${none.sold}`);
-  assert.equal(two.before - two.bought - two.ice! + two.took + two.tips + (two.reward ?? 0) + (two.other ?? 0) + (two.repaid ?? 0) - (two.power ?? 0) + (two.rusks ?? 0) + (two.snacks ?? 0) + (two.pakora ?? 0) - two.gas - (two.spice ?? 0) - (two.wage ?? 0), two.after);
+  assert.equal(two.before - two.bought - two.ice! + two.took + two.tips + (two.reward ?? 0) + (two.other ?? 0) + (two.repaid ?? 0) - (two.power ?? 0) - (two.wire ?? 0) + (two.rusks ?? 0) + (two.snacks ?? 0) + (two.pakora ?? 0) - two.gas - (two.spice ?? 0) - (two.wage ?? 0), two.after);
 });
 
 test('more ice can be sent for once the matka goes warm, at half as much again', () => {
@@ -393,7 +393,7 @@ test('the market can be visited while the stall is open', () => {
   assert.equal(buy(g, 'milk', -1), false);
   run(g, 1000);
   const r = g.report!;
-  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - r.gas - r.lent, r.after);
+  assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) - r.gas - r.lent, r.after);
 });
 
 test('a purchase that would leave too little for stock is asked about first', () => {
