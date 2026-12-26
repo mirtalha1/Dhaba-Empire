@@ -37,6 +37,14 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   };
   await shot('1-before');
   await fits('before');
+  // while the stall is open the picture has the screen: all of its width on a computer, most of its height on a phone
+  const room = async (s) => {
+    const r = await page.evaluate(() => {
+      const scene = document.getElementById('scene').getBoundingClientRect(), panel = document.getElementById('panel').getBoundingClientRect();
+      return { across: scene.width / innerWidth, down: scene.height / innerHeight, card: (panel.width * panel.height) / (innerWidth * innerHeight) };
+    });
+    if (name === 'wide' ? r.across < 0.99 || r.card > 0.15 : r.down < 0.5) problems.push(`${name} ${s}: the picture has too little room while the stall is open: ${JSON.stringify(r)}`);
+  };
   // tap the way a player would
   await page.click('[data-do="market"]');
   await page.waitForTimeout(600);
@@ -54,6 +62,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-do="open"]');
   await page.waitForTimeout(9000);
   await shot('2-first-customers');
+  await room('open');
   await page.evaluate(() => window.chaiCheck.skip(45));
   // watched all through a busy stretch: nobody's way goes through the table or behind it
   let through = 0;

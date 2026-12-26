@@ -67,6 +67,11 @@ button:disabled { opacity: .35; cursor: default; }
   #app { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); }
   #hud { grid-column: 1 / -1; }
   #panel { max-height: none; align-content: start; }
+  /* While a morning runs, the street has the whole window and what little there is to do sits on it as a card. */
+  #app[data-phase="open"] { --card: min(320px, 40vw); grid-template-columns: minmax(0, 1fr); }
+  #app[data-phase="open"] #scene { grid-area: 2 / 1; }
+  #app[data-phase="open"] #panel { grid-area: 2 / 1; justify-self: end; align-self: start; width: var(--card); max-height: calc(100% - 16px); margin: 8px; background: var(--ground); box-shadow: 0 3px 0 #1c122655; z-index: 2; }
+  #app[data-phase="open"] #closer { right: calc(var(--card) + 16px); }
 }
 
 /* The shelf, the market and notes. */
