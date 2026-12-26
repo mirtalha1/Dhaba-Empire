@@ -141,6 +141,8 @@ export interface Game {
   decor?: Decor;
   /** Dada's school copy, once it has come. It goes where you go. */
   dada?: Copy;
+  /** The channel left on the TV; none goes by the hour. */
+  channel?: string;
   /** The recipe notebook. */
   book?: Notebook;
   /** The town this stall stands in, and the morning it opened there; neither for Lalamusa. */

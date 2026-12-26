@@ -1,9 +1,10 @@
 // The things on the stall that come up close when tapped: the price slate, the matka and the rest.
+import { tvHtml } from './tv.ts';
 import { EXTRAS, GOODS, LASSI, PAKORA, PRICE, RUSK, SNACK } from '../content/economy.ts';
 import { keeps, servings } from '../rules/larder.ts';
-import { cupCostOf, eventOf, iceDay, larderNow, shelfNow, weatherOf, type Game } from '../rules/game.ts';
+import { cupCostOf, iceDay, larderNow, shelfNow, type Game } from '../rules/game.ts';
 import { amount, cupsFrom, GOOD_IDS } from '../rules/stock.ts';
-import { picture, iceLive, iceLater, iceRow, TODAY } from './panel.ts';
+import { picture, iceLive, iceLater, iceRow } from './panel.ts';
 
 /** What can be tapped, apart from the stall itself and the milestone. The radio opens the sound box instead. */
 export type Thing = 'slate' | 'matka' | 'rusks' | 'packets' | 'radio' | 'mitthu' | 'tv' | 'fridge' | 'store' | 'shelf';
@@ -39,10 +40,7 @@ export function zoomHtml(g: Game, what: Thing): string {
   if (what === 'packets') return `<h2>Nimko, paapar and biscuits</h2><p>${rupees(SNACK.price)} a packet, printed on each one. About one buyer in four takes one, and they never spoil. There ${larderNow(g).packet === 1 ? 'is' : 'are'} ${servings('packet', larderNow(g).packet ?? 0)} on the strips. The market sells ${EXTRAS.packet.pack} for ${rupees(EXTRAS.packet.rupees)}.</p>${shut}`;
   if (what === 'rusks') return `<h2>Cake rusk</h2><p>${rupees(RUSK.price)} each, and about one buyer in four takes one. There ${larderNow(g).rusk === 1 ? 'is' : 'are'} ${servings('rusk', larderNow(g).rusk ?? 0)} in the jar. The market sells ${EXTRAS.rusk.pack} for ${rupees(EXTRAS.rusk.rupees)}.</p>${shut}`;
   if (what === 'mitthu') return `<h2>Mitthu</h2><p class="say">“${['Mithu ko chai do!', 'Chai! Chai!', 'Khush aamdeed!'][g.saves % 3]}”</p>${shut}`;
-  if (what === 'tv') {
-    const event = eventOf(g);
-    return `<h2>Khabrain, the news</h2><div class="screen"><p>${TODAY[weatherOf(g)][1]}</p>${event ? `<p>${event.name}.</p>` : ''}</div><p class="soft">The dramas and matches of the first game are not on this TV yet.</p>${shut}`;
-  }
+  if (what === 'tv') return `${tvHtml()}${shut}`;
   const left = cupsFrom(shelfNow(g), g.settings.recipe, g.settings.sweet), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
   const about = what === 'fridge' ? 'No milk ever turns in here. ' : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';
   const jars = keeps(g.things).map((id) => `${EXTRAS[id].name}: ${larderNow(g)[id] ? servings(id, larderNow(g)[id]!) : 'none'}.`).join(' ');

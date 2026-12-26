@@ -203,6 +203,10 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 #zoom h2, #zoom p { margin: 0; }
 #zoom .screen { border: 8px solid #241a26; background: #1d4f86; color: #fff8ec; padding: 12px; display: grid; gap: 6px; }
 /* the slate: black, framed in wood, written in chalk */
+#zoom .sheet.tv canvas { width: 100%; height: auto; image-rendering: pixelated; }
+.tv-words p { min-height: 2.6em; margin: 0; }
+#zoom .sheet.tv .pot > div { justify-content: center; }
+.tv-words p[lang] { font-weight: 600; min-height: 1.3em; }
 #zoom .sheet.slate { border: 12px solid #a8713c; border-radius: 4px; box-shadow: inset 0 0 0 3px #4a2a14, 0 0 0 3px #4a2a14, 0 12px 24px #0008; color: #f4f4ee; background: repeating-linear-gradient(100deg, #ffffff06 0 9px, transparent 9px 31px), #14171a; padding: 16px 18px; }
 .sheet.slate h2 { font-family: 'Jersey 15', sans-serif; font-weight: 400; font-size: 38px; text-align: center; border-bottom: 3px dashed #f4f4ee66; padding-bottom: 6px; color: #f4f4ee; }
 .sheet.slate .ln { display: flex; align-items: center; gap: 12px; font-family: 'Jersey 15', sans-serif; font-size: 30px; }

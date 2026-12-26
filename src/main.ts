@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { paintTv } from './screens/tv.ts';
 import { fromPage } from './rules/notebook.ts';
 import './screens/style.css';
 import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
@@ -376,7 +377,7 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, lassi: lassiKind, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, lassi: lassiKind, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
@@ -419,6 +420,11 @@ function press(e: Event): void {
     // "pakora.1.4" is the second part of the pakoray, set to four
     const [id, part, level] = dish.split('.');
     change(g, { ...g.settings, dishes: dishWith(id as DishId, g.settings, Number(part), Number(level)) });
+  } else if (chan !== undefined) {
+    g.channel = chan || undefined;
+    sound.play('tap');
+    save();
+    drawZoom();
   } else if (lassiKind) {
     change(g, { ...g.settings, lassi: lassiKind === 'meethi' ? null : (lassiKind as LassiKind) });
   } else if (brewed) {
@@ -636,7 +642,15 @@ function drawZoom(): void {
   if (!zoomed) return;
   card.innerHTML = `<div class="sheet ${zoomed}" role="dialog" aria-label="${zoomed === 'slate' ? 'Price slate' : 'A closer look'}">${zoomHtml(g, zoomed)}</div>`;
   card.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
+  if (zoomed === 'tv') showTv();
   if (g.phase === 'open') updateLive(card, g);
+}
+/** The TV moves while it is being watched, unless the player has asked for stillness. */
+let shown = 0;
+function showTv(): void {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  shown = performance.now();
+  paintTv(card, g, still ? 0 : shown / 1000, !still);
 }
 function zoomIn(what: Thing): void {
   if (what === 'radio') { sound.wake(); soundBox(); return; }
@@ -865,6 +879,7 @@ function frame(): void {
   speak();
   hear();
   finished();
+  if (zoomed === 'tv' && now - shown > 140) showTv();
   if (g.phase === 'open') {
     updateLive(panel, g);
     if (zoomed) updateLive(card, g);
