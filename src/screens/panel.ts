@@ -548,6 +548,7 @@ function result(v: View): string {
       ${row('Taken for chai', `+ ${rupees(r.took)}`)}
       ${r.tips ? row('Tips', `+ ${rupees(r.tips)}`) : ''}
       ${r.rusks ? row('Rusks sold', `+ ${rupees(r.rusks)}`) : ''}
+      ${r.snacks ? row('Snack packets sold', `+ ${rupees(r.snacks)}`) : ''}
       ${r.spice ? row('For the pot', `− ${rupees(r.spice)}`) : ''}
       ${r.pakora ? row('Pakoray sold', `+ ${rupees(r.pakora)}`) : ''}
       ${r.lassi ? row('Lassi sold', `+ ${rupees(r.lassi)}`) : ''}

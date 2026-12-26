@@ -33,6 +33,7 @@ export const TARP = { full: 1.02, back: 0.75, shade: 1.12 } as const;
 export const THINGS = [
   { id: 'garland', day: 1, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.03 },
   { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai. It comes full, and the market sells more.', rusk: 0.25 },
+  { id: 'packets', day: 2, rupees: 300, name: 'Strips of nimko and biscuits', does: 'Hung up as at any khokha. Some buyers take a packet with their chai, and packets never spoil. It comes with 12.', snacks: 1 },
   { id: 'slate', day: 3, rupees: 500, name: 'Price slate', does: 'People see the price as they come up, so more stop.', more: 1.05 },
   { id: 'matka', day: 4, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line. On hot days you can buy ice for it.', patience: 6 },
   { id: 'sacking', day: 5, rupees: 500, name: 'Wet sacking for the milk', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
@@ -137,12 +138,16 @@ export const ICE = { cups: 8, rupees: 100, later: 1.5, most: 8 } as const;
 /** A rusk is sold for this. */
 export const RUSK = { price: 15 } as const;
 
+/** A packet off the strips is sold for this, its price printed on it, and this share of buyers take one. */
+export const SNACK = { price: 30, odds: { clear: 0.26, rain: 0.3, fog: 0.26, heat: 0.18, dust: 0.2 } } as const;
+
 /**
  * What the things on the stall are filled with. A thing comes filled with one pack; after that it is bought at the
  * market, so many servings at a time. `thing` is what it fills, and `sours` marks what goes off overnight as milk does.
  */
 export const EXTRAS = {
   rusk: { name: 'Cake rusk', thing: 'rusks', pack: 10, rupees: 80, unit: 'rusk', units: 'rusks', sours: false },
+  packet: { name: 'Snack packets', thing: 'packets', pack: 12, rupees: 216, unit: 'packet', units: 'packets', sours: false },
   besan: { name: 'Besan and oil', thing: 'nasreen', pack: 10, rupees: 350, unit: 'plate', units: 'plates', sours: false },
   dahi: { name: 'Dahi', thing: 'lassi', pack: 10, rupees: 400, unit: 'glass', units: 'glasses', sours: true },
   mewa: { name: 'Cream and nuts', thing: 'samovar', pack: 10, rupees: 200, unit: 'cup of pink chai', units: 'cups of pink chai', sours: false },

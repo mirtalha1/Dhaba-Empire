@@ -4,7 +4,7 @@ import { FAME, note, type Notebook } from './notebook.ts';
 import { dishPull, type DishId } from './dishes.ts';
 import { LASSI_KINDS } from '../content/dishes.ts';
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
-import { AWAY, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
+import { AWAY, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, SNACK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
 import { comingNext, inUse, offered, peopleIn, perksOf, spiceCost, type Spice, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
@@ -61,6 +61,8 @@ export interface Report {
   tips: number;
   /** Taken for rusks. */
   rusks?: number;
+  /** Taken for snack packets. */
+  snacks?: number;
   gas: number;
   spice?: number;
   /** Taken for pakoray, and what the cook was paid. */
@@ -232,7 +234,7 @@ export function buyMore(g: Game, id: Extra, packs: 1 | -1): boolean {
 function wanted(g: Game): Larder {
   const cups = likelyCups(g), sky = weatherOf(g), rusk = perksOf(g.things).rusk, pot = g.settings.masala ?? [];
   const takes = (id: DishId, odds: number) => cups * odds * dishPull(id, g.settings, sky, eventOf(g)?.id ?? null);
-  return { rusk: takes('rusk', rusk), besan: takes('pakora', PAKORA.odds[sky]), dahi: takes('lassi', LASSI.odds[sky]), mewa: takes('pink', KASHMIRI.odds[sky]), atta: takes('naan', NAAN.odds[sky]), ...Object.fromEntries(pot.map((id) => [id, cups])) };
+  return { rusk: takes('rusk', rusk), packet: perksOf(g.things).snacks ? cups * SNACK.odds[sky] : 0, besan: takes('pakora', PAKORA.odds[sky]), dahi: takes('lassi', LASSI.odds[sky]), mewa: takes('pink', KASHMIRI.odds[sky]), atta: takes('naan', NAAN.odds[sky]), ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
 
 /** The packs that would see the jars through today, as far as this much money goes. */
@@ -559,6 +561,7 @@ export const spare = (g: Game): number => (g.phase === 'open' && g.morning ? cas
 function close(g: Game): void {
   const m = g.morning!, t = m.tally;
   const gas = t.sold * m.perks.gas, rusks = (t.rusks ?? 0) * RUSK.price, bought = basketCost(g), lent = g.lent, spice = t.spice ?? 0;
+  const snacks = (t.snacks ?? 0) * SNACK.price;
   const lassi = (t.lassis ?? 0) * LASSI.price + (t.aam ?? 0) * LASSI_KINDS.aam.extra, extra = m.festival ? (t.extras ?? 0) * (festivalById(m.festival).prep?.gain ?? 0) : 0;
   const flags = m.festival === 'azadi' ? flagsSold(g, t.sold, m.weather) * JHANDI.sell : 0;
   // the goal is judged, debts fall due and a night's trading pays for its light
@@ -572,7 +575,7 @@ function close(g: Game): void {
   const pink = (t.pinks ?? 0) * KASHMIRI.price, naan = (t.naans ?? 0) * NAAN.price;
   // the shopkeeper is paid first, out of what came in; the box never goes below nothing
   const due = g.owed + lent;
-  const box = g.cash + t.took + t.tips + rusks + pakora + lassi + pink + naan + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other - gas - spice - wage - power;
+  const box = g.cash + t.took + t.tips + rusks + snacks + pakora + lassi + pink + naan + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other - gas - spice - wage - power;
   const paid = Math.min(due, Math.max(0, box));
   const ice = (g.ice ?? 0) * ICE.rupees + (m.iceSent ?? 0);
   const before = g.cash + bought - lent + ice;
@@ -592,7 +595,7 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * m.perks.sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;

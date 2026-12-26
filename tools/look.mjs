@@ -336,7 +336,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
-  if (has.length !== 32) problems.push(`${name}: not everything could be bought: ${has.join()}`);
+  if (has.length !== 33) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
   await page.click('[data-masala="adrak"]');
   await shot('9-things');

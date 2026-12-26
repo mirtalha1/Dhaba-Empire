@@ -23,6 +23,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | Brewing time: quick, normal or slow dum | tests/brew.test.ts |
 | Two spices in the pot at once, named pairs, and dalcheeni, malai and zafran | tests/brew.test.ts |
 | How to make pakoray, lassi (three kinds), pink chai, naan and cake rusk, and what the day wants of each | tests/dishes.test.ts, filmed by hand |
+| Strips of snack packets to sell | tests/game.test.ts, filmed by hand |
 | The tarpaulin over the charpais | tests/rain.test.ts, filmed by hand |
 | The recipe notebook, "use it" for a day like this, and famous blends | tests/notebook.test.ts, filmed by hand |
 | A warning when a purchase leaves too little for stock | tests/game.test.ts |
@@ -33,7 +34,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Baba Karam Din's cart, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), snack packet strips, visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, "what earned it".
+Baba Karam Din's cart, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, "what earned it".
 
 ## Different on purpose
 

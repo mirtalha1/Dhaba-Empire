@@ -182,6 +182,26 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
     });
   }
 
+  // strips of nimko, paapar and biscuits, hung where they can be seen from the road
+  if (has('packets') && !(wet && !roofed)) {
+    edged(c, d, (p) => {
+      // with no roof to tie them to, a bamboo with a crosspiece holds them
+      if (!roofed) p.rect(x0 - 12.6, b - 37, 1, 37, '#c9a15a');
+      p.rect(x0 - 12.4, b - 37.4, 12.6, 0.8, roofed ? C.dwood : '#c9a15a');
+      const kinds = [[C.red, C.gold], ['#2f7d4f', C.gold], ['#e8a020', C.red]];
+      for (let s = 0; s < 3; s++) {
+        const x = x0 - 10.8 + s * 4;
+        p.rect(x + 1.4, b - 36.8, 0.3, 14, '#d9d9d9');
+        for (let i = 0; i < 4; i++) {
+          const y = b - 35.6 + i * 3.5 + (s % 2) * 0.8, [bag, mark] = kinds[(s + i) % 3];
+          p.rect(x, y, 3.2, 2.9, bag);
+          p.rect(x, y, 3.2, 0.6, '#f1e9da');
+          p.rect(x + 0.8, y + 1.2, 1.6, 1, mark);
+        }
+      }
+    });
+  }
+
   // cake rusk in a big glass jar on a stool
   if (has('rusks')) {
     shade(x0 + w + 5, 4.6);

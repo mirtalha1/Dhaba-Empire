@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
+import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, SNACK, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
 import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, buyMore, pricesOf, leavesTooLittle, topUpCost, type Game } from '../src/rules/game.ts';
 import { comingNext, cupLift, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
@@ -308,7 +308,7 @@ test('ice in the matka keeps people who would walk on in the heat, and melts by 
   assert.equal(two.ice, 200);
   assert.ok(two.drank! > 8 && two.drank! <= 16, `${two.drank} drank`);
   assert.ok(two.sold > none.sold + 5, `${two.sold} against ${none.sold}`);
-  assert.equal(two.before - two.bought - two.ice! + two.took + two.tips + (two.reward ?? 0) + (two.other ?? 0) + (two.repaid ?? 0) - (two.power ?? 0) + (two.rusks ?? 0) + (two.pakora ?? 0) - two.gas - (two.spice ?? 0) - (two.wage ?? 0), two.after);
+  assert.equal(two.before - two.bought - two.ice! + two.took + two.tips + (two.reward ?? 0) + (two.other ?? 0) + (two.repaid ?? 0) - (two.power ?? 0) + (two.rusks ?? 0) + (two.snacks ?? 0) + (two.pakora ?? 0) - two.gas - (two.spice ?? 0) - (two.wage ?? 0), two.after);
 });
 
 test('more ice can be sent for once the matka goes warm, at half as much again', () => {
@@ -423,4 +423,17 @@ test('a tapped customer says something, and one who has sipped a good cup may ti
   }
   assert.ok(said > 0, 'somebody answered');
   assert.ok(tipped > 0, 'somebody tipped');
+});
+
+test('snack packets come with the strips, sell at the printed price and run out', () => {
+  const g = newGame(5, 0);
+  g.day = 2;
+  g.cash = 5000;
+  g.things = ['packets'];
+  assert.ok(buy(g, 'milk', 1) && buy(g, 'milk', 1) && buy(g, 'patti', 1) && buy(g, 'sugar', 1));
+  g.larder = { packet: 1 };
+  open(g);
+  run(g, 1000);
+  assert.equal(g.report!.snacks, SNACK.price);
+  assert.equal(g.larder!.packet, 0);
 });

@@ -334,7 +334,7 @@ export class Street extends Phaser.Scene {
   private boxOf(what: OnStreet): readonly [number, number, number, number] {
     const { x, width, base } = this.place.stall;
     const at: Record<OnStreet, readonly [number, number, number, number]> = {
-      slate: [x + 19, base - 11, 10, 8], matka: [x - 12, base - 19, 9, 20], rusks: [x + width + 1, base - 16, 9, 16], radio: [x + width + 10, base - 17, 10, 17],
+      slate: [x + 19, base - 11, 10, 8], matka: [x - 12, base - 19, 9, 20], rusks: [x + width + 1, base - 16, 9, 16], packets: [x - 12, base - 38, 12, 17], radio: [x + width + 10, base - 17, 10, 17],
       mitthu: [x + width + 5, base - 38, 10, 10], tv: [x + 21, base - 38, 14, 10], fridge: [x - 2, base - 21, 9, 20], store: [x - 12, base - 30, 9, 29],
     };
     return at[what];
@@ -345,7 +345,7 @@ export class Street extends Phaser.Scene {
     // a finger is wider than these look from the road
     const room = this.focus === 'road' ? 2 : 1;
     if (this.focus === 'stone') return null;
-    return (['slate', 'matka', 'radio', 'rusks', 'mitthu', 'tv', 'fridge', 'store'] as const).find((what) => {
+    return (['slate', 'matka', 'radio', 'rusks', 'packets', 'mitthu', 'tv', 'fridge', 'store'] as const).find((what) => {
       if (!this.things.includes(what)) return false;
       const [left, top, w, h] = this.boxOf(what);
       return at.x > left - room && at.x < left + w + room && at.y > top - room && at.y < top + h + room;

@@ -68,7 +68,7 @@ test('a player who keeps buying has a whole year without going broke, and lassi 
     const year = week(seed, { recipe: [3, 4, 3], price: 55 }, 62);
     for (const d of year.days) {
       assert.ok(d.after >= 0, `day ${d.day}`);
-      const extra = (d.rusks ?? 0) + (d.pakora ?? 0) + (d.lassi ?? 0) + (d.pink ?? 0) + (d.naan ?? 0) + (d.extra ?? 0) - (d.spice ?? 0) - (d.wage ?? 0);
+      const extra = (d.rusks ?? 0) + (d.snacks ?? 0) + (d.pakora ?? 0) + (d.lassi ?? 0) + (d.pink ?? 0) + (d.naan ?? 0) + (d.extra ?? 0) - (d.spice ?? 0) - (d.wage ?? 0);
       assert.equal(d.before - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) - (d.power ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
     }
     assert.ok(year.things.includes('lassi'));

@@ -3,7 +3,7 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, BREWS } from '../content/economy.ts';
+import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
@@ -93,6 +93,8 @@ export interface Tally {
   guests?: GuestCup[];
   /** Buyers who added a rusk. */
   rusks?: number;
+  /** Snack packets taken off the strips. */
+  snacks?: number;
   /** Plates of pakoray sold, glasses of lassi, and of whatever was made ready for the festival. */
   pakoras?: number;
   lassis?: number;
@@ -423,6 +425,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   };
   let aside: readonly string[] | null = null;
   if (m.perks.rusk && eats('rusk', m.perks.rusk, 'rusk')) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
+  if (m.perks.snacks && throwDie(m) < SNACK.odds[m.weather] && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
   if (m.perks.pakora && eats('pakora', PAKORA.odds[m.weather], 'besan')) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
   if (m.perks.lassi && eats('lassi', LASSI.odds[m.weather], 'dahi')) {
     const kind = LASSI_KINDS[kindOf(m.settings)];

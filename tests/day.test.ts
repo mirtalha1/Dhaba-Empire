@@ -11,7 +11,7 @@ import { planVisits, type VisitId } from '../src/rules/visits.ts';
 const stall = (seed = 1): Game => ({ ...newGame(seed, 0), settings: { recipe: [3, 4, 3], price: PRICE.start } });
 const start = (g: Game) => { topUp(g, likelyCups(g) + 20); assert.ok(open(g)); };
 const finish = (g: Game) => { while (g.phase === 'open') run(g, 10); };
-const sums = (g: Game) => { const r = g.report!; assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) - r.gas - r.lent, r.after, `day ${r.day}`); assert.equal(r.after, g.cash); };
+const sums = (g: Game) => { const r = g.report!; assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) + (r.snacks ?? 0) - r.gas - r.lent, r.after, `day ${r.day}`); assert.equal(r.after, g.cash); };
 /** Runs until this choice is at the counter. */
 const until = (g: Game, id: VisitId) => { while (g.phase === 'open' && asked(g)?.id !== id) run(g, 1); assert.equal(asked(g)?.id, id); };
 
