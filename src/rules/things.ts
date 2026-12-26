@@ -1,5 +1,5 @@
 // What the small things on the stall add up to.
-import { BLENDS, BLEND_LIFT, BREWS, GAS, GUR, IN_POT, MOOD, ON_TOP, MORNING, SOURS, SPICES, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { BLENDS, BLEND_LIFT, BREWS, GAS, GUR, IN_POT, MOOD, ON_TOP, MORNING, SOURS, SPICES, TARP, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
 import type { Weather } from './weather.ts';
 
 export type ThingId = (typeof THINGS)[number]['id'];
@@ -29,13 +29,27 @@ export interface Perks {
   wage: number;
   /** What is taken off the price of the market's goods. */
   cheaper: number;
+  /** A tarpaulin is stretched over the charpais. */
+  tarp: boolean;
 }
 
-/** What is of use in this weather: in the rain the charpais are stood up out of the wet, so they bring nobody in. */
-export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai' && id !== 'charpai2'));
+/**
+ * What is of use in this weather: in the rain the charpais are stood up out of the wet, so they bring nobody in,
+ * unless the tarpaulin is over them.
+ */
+export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'));
+
+/** How many of the usual come out in this weather. */
+export function peopleIn(weather: Weather, perks: Perks): number {
+  let many = weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather];
+  // a cover wins back most of those the rain or the dust would have kept at home, and gives shade in the heat
+  if (perks.tarp && (weather === 'rain' || weather === 'dust') && many < TARP.full) many += (TARP.full - many) * TARP.back;
+  if (perks.tarp && weather === 'heat') many *= TARP.shade;
+  return many;
+}
 
 export function perksOf(owned: readonly ThingId[]): Perks {
-  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, rain: WEATHER_PEOPLE.rain, pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0 };
+  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, rain: WEATHER_PEOPLE.rain, pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, tarp: owned.includes('tarp') };
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
     const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; sours?: number; gas?: number; rusk?: number; rain?: number; pakora?: number; lassi?: number; kashmiri?: number; naan?: number; wage?: number; cheaper?: number };

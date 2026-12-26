@@ -7,7 +7,7 @@ import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineStall, paintFineStoodCot, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineStall, paintFineStoodCot, paintFineTarp, paintFineUmbrella } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -47,7 +47,8 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   // rain they are stood on end against the table: the first at its right end, the second at its left
   COTS.filter((cot) => has(cot.thing)).forEach((cot, i) => {
     const front = b + 21;
-    if (rain) add(`${cot.thing}-stood`, b + 3, (c, d) => paintFineStoodCot(c, i ? l.stall.x - 14.5 : l.stall.x + l.stall.width + 2, b + 2.5, d, dress.seat));
+    if (has('tarp')) add(`${cot.thing}-tarp`, front + 1, (c, d) => paintFineTarp(c, l.stall.x + cot.from, cot.to - cot.from, front, d));
+    if (rain && !has('tarp')) add(`${cot.thing}-stood`, b + 3, (c, d) => paintFineStoodCot(c, i ? l.stall.x - 14.5 : l.stall.x + l.stall.width + 2, b + 2.5, d, dress.seat));
     else add(cot.thing, front - 0.5, (c, d) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, dress.seat));
   });
   return list;

@@ -53,6 +53,8 @@ h3 { font-family: "Jersey 15", Mukta, system-ui, sans-serif; font-weight: 400; f
 .step button { height: 42px; background: var(--well); font-size: 24px; line-height: 1; }
 .step output { text-align: center; font-size: 22px; font-family: "Jersey 15", system-ui, sans-serif; }
 .steps { display: grid; gap: 4px; }
+.rec span small { display: block; font-weight: 400; opacity: .8; }
+.pot button:disabled { opacity: .5; }
 .rec { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--card); padding: 1px 2px 1px 10px; font-weight: 600; }
 .pips { display: flex; }
 .pips button { width: 38px; height: 44px; display: grid; place-items: center; }

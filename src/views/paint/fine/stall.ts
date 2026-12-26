@@ -490,6 +490,28 @@ export function paintFineCharpai(c: Ctx, x: number, width: number, front: number
   });
 }
 
+/** A tarpaulin over a charpai, on two bamboos that stand at its front corners, high enough to clear a sitter's head. */
+export function paintFineTarp(c: Ctx, x: number, width: number, front: number, d: number): void {
+  const top = front - 40;
+  edged(c, d, (p) => {
+    for (const at of [x - 2, x + width + 0.6]) {
+      p.rect(at, top + 6, 1.4, front - top - 6, '#c9a15a');
+      p.rect(at, top + 6, 0.4, front - top - 6, '#e8c987');
+      for (let y = top + 12; y < front - 2; y += 9) p.rect(at - 0.1, y, 1.6, 0.6, '#8a6a34');
+    }
+    // the cloth seen a little from above, sagging between the poles, with a patch and a hanging edge
+    p.poly([[x, top], [x + width, top], [x + width + 4, top + 6], [x + width / 2, top + 7.4], [x - 4, top + 6]], '#2456a8');
+    p.line([[x, top + 0.3], [x + width, top + 0.3]], 0.6, '#5b8bd8');
+    for (const k of [0.3, 0.68]) p.line([[x + width * k, top + 0.6], [x + width * k + (k - 0.5) * 3, top + 6.6]], 0.4, '#1b417f');
+    p.rect(x + width * 0.74, top + 2.4, 3.4, 2.6, '#2f7d4f');
+    const n = Math.round((width + 8) / 5);
+    for (let i = 0; i < n; i++) {
+      const w = (width + 8) / n, at = x - 4 + i * w, sag = 1.4 * Math.sin(Math.PI * ((i + 0.5) / n));
+      p.poly([[at, top + 6 + sag], [at + w, top + 6 + sag], [at + w / 2, top + 8.6 + sag]], i % 2 ? '#1b417f' : '#2456a8');
+    }
+  });
+}
+
 /** A roof on four posts over the table: thatch, or tin sheets. */
 export function paintFineRoof(c: Ctx, l: Layout, d: number, tin: boolean): void {
   const { x: x0, width: w, base: b } = l.stall;

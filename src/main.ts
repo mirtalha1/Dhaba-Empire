@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fromPage } from './rules/notebook.ts';
 import './screens/style.css';
 import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
 import { PARTS } from './rules/cup.ts';
@@ -35,7 +36,8 @@ import { paintPlace } from './views/paint/place.js';
 import { CREW_LINES } from './content/lines.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
-import { TODAY, actHtml, panelHtml, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
+import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
+import { dishWith, type DishId, type LassiKind } from './rules/dishes.ts';
 import { ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
 import { zoomHtml, type Thing, type OnStreet } from './screens/zoom.ts';
@@ -374,7 +376,7 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, lassi: lassiKind, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
@@ -411,6 +413,14 @@ function press(e: Event): void {
     moving = { spot: (spot as Spot) ?? moving.spot, manager: (manager as Manager) ?? moving.manager, take: take ? Number(take) : moving.take };
   } else if (masala !== undefined) {
     change(g, { ...g.settings, masala: masala ? potWith(g.settings.masala ?? [], masala as Spice) : [] });
+  } else if (cook) {
+    setCooking(cook as DishId | 'chai');
+  } else if (dish) {
+    // "pakora.1.4" is the second part of the pakoray, set to four
+    const [id, part, level] = dish.split('.');
+    change(g, { ...g.settings, dishes: dishWith(id as DishId, g.settings, Number(part), Number(level)) });
+  } else if (lassiKind) {
+    change(g, { ...g.settings, lassi: lassiKind === 'meethi' ? null : (lassiKind as LassiKind) });
   } else if (brewed) {
     change(g, { ...g.settings, brew: brewed === 'normal' ? null : (brewed as BrewId) });
   } else if (sweet !== undefined) {
@@ -497,6 +507,9 @@ function press(e: Event): void {
       // his chai for this weather, or your own, set on the stall
       const brew = act === 'mine' ? g.dada?.mine : g.dada?.done.includes(weatherOf(g)) ? PAGES[weatherOf(g)] : undefined;
       if (brew && canMake(g.things, brew)) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: [...(brew.masala ?? [])], sweet: brew.sweet ?? null, ...(act === 'mine' && { brew: g.dada?.mine?.brew ?? null }) }); sound.play('tap'); reading = false; }
+    } else if (act === 'recall') {
+      const page = g.book?.pages[weatherOf(g)];
+      if (page) { change(g, fromPage(g.settings, page, (x) => (g.things as readonly string[]).includes(x))); sound.play('tap'); }
     } else if (act === 'write') { if (writePage(g, panel.querySelector<HTMLInputElement>('#pagename')?.value ?? '')) sound.play('win'); }
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);

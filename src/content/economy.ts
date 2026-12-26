@@ -27,6 +27,9 @@ export const UDHAAR_CUPS = 10;
  * patience in the line (seconds), more tips (added chance), a quicker pour (seconds it takes), less milk turning
  * (the share that still does), less gas a cup (rupees), and buyers who add a rusk (chance).
  */
+/** The tarpaulin: the share of rain's and dust's stay-aways it wins back, up to `full`, and what its shade is worth in heat. */
+export const TARP = { full: 1.02, back: 0.75, shade: 1.12 } as const;
+
 export const THINGS = [
   { id: 'garland', day: 1, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.03 },
   { id: 'rusks', day: 2, rupees: 350, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai. It comes full, and the market sells more.', rusk: 0.25 },
@@ -43,11 +46,12 @@ export const THINGS = [
   { id: 'elaichi', day: 13, rupees: 300, name: 'Jar of elaichi', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
   { id: 'adrak', day: 14, rupees: 500, name: 'Basket of adrak', does: 'Ginger for the pot. It warms people up in fog and rain.' },
   { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery to sweeten with, in place of cheeni. Best on foggy mornings, and it costs twice as much. Comes with 500 g.' },
-  { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest. Stood up out of the wet when it rains.', more: 1.06, tip: 0.04 },
+  { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest. Stood up out of the wet when it rains, unless a tarpaulin is over it.', more: 1.06, tip: 0.04 },
   { id: 'chhappar', day: 17, rupees: 2500, name: 'Thatch roof on four posts', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
   { id: 'nasreen', day: 18, rupees: 1500, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 200 a day. They sell best in rain and fog.', pakora: 1, more: 1.03 },
   { id: 'laltain', day: 19, rupees: 900, name: 'A laltain on a stick', does: 'Lit before sunrise, so the early ones see you. More stop.', more: 1.03 },
   { id: 'charpai2', day: 20, rupees: 1500, name: 'A second charpai', does: 'Room for two more to sit, and more stop.', more: 1.05, tip: 0.04 },
+  { id: 'tarp', day: 21, rupees: 2200, name: 'A tarpaulin over the charpais', does: 'Stretched on two bamboos. People stay seated under it in the rain, and fewer stay away in rain, dust or heat.', needs: 'charpai' },
   { id: 'dari', day: 21, rupees: 600, name: 'A striped dari', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
   { id: 'tin', day: 22, rupees: 8000, name: 'Tin roof', does: 'Tin sheets in place of the thatch, worth saving for. Nothing drips, and more people stop.', rain: 1, more: 1.05 },
   { id: 'mitthu', day: 23, rupees: 800, name: 'Mitthu in a cage', does: 'A green parrot who has learned to say chai. People stop to hear him.', more: 1.04, needs: 'roof' },

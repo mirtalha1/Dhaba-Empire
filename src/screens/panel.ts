@@ -1,4 +1,7 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { sameAsPage } from '../rules/notebook.ts';
+import { DISHES, LASSI_KINDS } from '../content/dishes.ts';
+import { DISH_IDS, kindOf, kindSuits, levelsOf, partsOf, type DishId, type LassiKind } from '../rules/dishes.ts';
 import { goalSoFar, goalText } from '../rules/goals.ts';
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
@@ -294,6 +297,28 @@ function potRow(g: Game): string {
   return `<div class="pot many"><span>In the pot</span><div>${chip('', 'Nothing', !pot.length)}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`, pot.includes(id))).join('')}</div></div>${note ? `<p class="soft">${note}</p>` : ''}`;
 }
 
+/** Which recipe the card shows: the chai, or one of the sides. */
+let cooking: DishId | 'chai' = 'chai';
+export const setCooking = (id: DishId | 'chai'): void => { cooking = id; };
+
+/** What the stall sells beside the chai, so far. */
+const sides = (g: Game): DishId[] => DISH_IDS.filter((id) => g.things.includes(DISHES[id].thing));
+
+function whose(have: readonly DishId[]): string {
+  const chip = (id: DishId | 'chai', name: string) => `<button data-cook="${id}" class="${cooking === id ? 'on' : ''}" aria-pressed="${cooking === id}">${name}</button>`;
+  return `<div class="pot many"><span>Recipe for</span><div>${chip('chai', 'Chai')}${have.map((id) => chip(id, DISHES[id].name)).join('')}</div></div>`;
+}
+
+function dishControls(g: Game, id: DishId): string {
+  const s = g.settings, levels = levelsOf(id, s);
+  const rows = partsOf(id, s).map((part, i) => `<div class="rec"><span>${part.name}<small>${part.words[levels[i] - 1]}</small></span><div class="pips" role="group" aria-label="${part.name}">${[1, 2, 3, 4, 5].map((v) => `<button data-dish="${id}.${i}.${v}" class="${v <= levels[i] ? 'on' : ''}" aria-pressed="${v === levels[i]}" aria-label="${part.name} ${v} of 5"></button>`).join('')}</div></div>`).join('');
+  const kinds = id === 'lassi' ? `<div class="pot"><span>Kind</span><div>${(Object.keys(LASSI_KINDS) as LassiKind[]).map((k) => {
+    const needs = LASSI_KINDS[k].needs, ok = !needs || g.things.includes(needs);
+    return `<button data-lassi="${k}" class="${kindOf(s) === k ? 'on' : ''}" aria-pressed="${kindOf(s) === k}"${ok ? '' : ' disabled'}>${LASSI_KINDS[k].name}${ok ? '' : ' (needs a fridge)'}</button>`;
+  }).join('')}</div></div>${kindSuits(kindOf(s), weatherOf(g), eventOf(g)?.id ?? null) ? '<p class="soft">This kind suits today.</p>' : ''}` : '';
+  return `<div class="steps">${kinds}${rows}</div><p class="soft">${DISHES[id].tip} The closer to what today wants, the more people take it.</p>`;
+}
+
 /** How long it is left to brew. */
 function brewRow(g: Game): string {
   const now = g.settings.brew ?? 'normal';
@@ -303,8 +328,12 @@ function brewRow(g: Game): string {
 }
 
 function controls(g: Game): string {
+  const have = sides(g);
+  if (cooking !== 'chai' && !have.includes(cooking)) cooking = 'chai';
+  const top = `${recallRow(g)}${have.length ? `<div class="steps">${whose(have)}</div>` : ''}`;
+  if (cooking !== 'chai') return `${top}${dishControls(g, cooking)}`;
   const cup = cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
-  return `<div class="steps">${cup}${sweetRow(g)}${potRow(g)}${brewRow(g)}${priceRow(g.settings.price)}</div>
+  return `${top}<div class="steps">${cup}${sweetRow(g)}${potRow(g)}${brewRow(g)}${priceRow(g.settings.price)}</div>
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
 
@@ -441,7 +470,24 @@ function goalTab(g: Game): string {
     <div><h2>${n === 3 && !g.city ? 'The road to Lahore' : `Chapter ${n} · ${c.name}`}</h2><p class="soft">${text}</p></div>
     ${climb(g)}
     ${savingRow(g)}
-    ${copyRow(g)}`;
+    ${copyRow(g)}
+    ${notebookRow(g)}`;
+}
+
+/** What the notebook holds: the best recipe served in each kind of weather, and the blends with a name. */
+function notebookRow(g: Game): string {
+  const pages = WEATHERS.flatMap((sky) => { const p = g.book?.pages[sky]; return p ? [[sky, p] as const] : []; });
+  if (!pages.length) return '<div class="note"><h3>Recipe notebook</h3><p class="soft">Serve ten cups and what you made goes in here, a page for each kind of weather.</p></div>';
+  const rows = pages.map(([sky, p]) => `<p><b>${TODAY[sky][0]}.</b> ${cupWords(p)}</p>`).join('');
+  const famous = g.book!.famous.length ? `<p><b>Asked for by name:</b> ${g.book!.famous.join(', ')}.</p>` : '<p class="soft">Some pairs of spices have a name. Serve one and see who asks for it.</p>';
+  return `<div class="note"><h3>Recipe notebook</h3>${rows}${famous}</div>`;
+}
+
+/** The way back to the best recipe for a day like this one, where the plan is not already it. */
+function recallRow(g: Game): string {
+  const page = g.book?.pages[weatherOf(g)];
+  if (!page || sameAsPage(g.settings, page, (x) => (g.things as readonly string[]).includes(x))) return '';
+  return '<button class="ripe-row" data-do="recall">Your notebook has a recipe for a day like this. <b>Use it</b></button>';
 }
 
 /** The morning's plan: the sky, the goal, and the cup to be made. */

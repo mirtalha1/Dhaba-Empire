@@ -824,8 +824,8 @@ export class Street extends Phaser.Scene {
 
   /** Which cot the person in this place sits on, if there is one there. */
   private cotFor(c: Customer): (typeof COTS)[number] | null {
-    // stood up out of the rain, a cot is nobody's seat: people stand where it was
-    if (c.place?.kind !== 'stand' || this.weather === 'rain') return null;
+    // stood up out of the rain, a cot is nobody's seat: people stand where it was. Under the tarpaulin it stays out
+    if (c.place?.kind !== 'stand' || (this.weather === 'rain' && !this.things.includes('tarp'))) return null;
     return COTS.find((cot) => this.things.includes(cot.thing) && (cot.spots as readonly number[]).includes(c.place!.index)) ?? null;
   }
 
@@ -1000,7 +1000,10 @@ export class Street extends Phaser.Scene {
     this.show(a, pose);
     a.sprite.setDepth(Math.round(a.y));
     a.shadow.setDepth(Math.round(a.y) - 0.5);
-    if (a.look.rain === 'umbrella') {
+    // nobody holds an umbrella up under the tarpaulin
+    const covered = !!a.cot && this.things.includes('tarp');
+    a.brolly?.setVisible(!covered);
+    if (a.look.rain === 'umbrella' && !covered) {
       // its top goes where the handle in their hand ends
       const d = this.fine, col = a.look.wet!;
       const key = this.texture(`brolly-${col}-${d}`, () => paintFineBrolly(col, d));

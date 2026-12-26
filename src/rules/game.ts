@@ -1,8 +1,11 @@
 // Everything the player has, and what may be done with it from one morning to the next. Plain data, so it can be
 // saved as it stands. No drawing and no page code.
+import { FAME, note, type Notebook } from './notebook.ts';
+import { dishPull, type DishId } from './dishes.ts';
+import { LASSI_KINDS } from '../content/dishes.ts';
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
 import { AWAY, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
-import { comingNext, inUse, offered, perksOf, spiceCost, type Spice, type ThingId } from './things.ts';
+import { comingNext, inUse, offered, peopleIn, perksOf, spiceCost, type Spice, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
 import { PAGES } from '../content/dada.ts';
@@ -136,6 +139,8 @@ export interface Game {
   decor?: Decor;
   /** Dada's school copy, once it has come. It goes where you go. */
   dada?: Copy;
+  /** The recipe notebook. */
+  book?: Notebook;
   /** The town this stall stands in, and the morning it opened there; neither for Lalamusa. */
   city?: CityId;
   arrived?: number;
@@ -226,7 +231,8 @@ export function buyMore(g: Game, id: Extra, packs: 1 | -1): boolean {
 /** How many of each the day may ask for. */
 function wanted(g: Game): Larder {
   const cups = likelyCups(g), sky = weatherOf(g), rusk = perksOf(g.things).rusk, pot = g.settings.masala ?? [];
-  return { rusk: cups * rusk, besan: cups * PAKORA.odds[sky], dahi: cups * LASSI.odds[sky], mewa: cups * KASHMIRI.odds[sky], atta: cups * NAAN.odds[sky], ...Object.fromEntries(pot.map((id) => [id, cups])) };
+  const takes = (id: DishId, odds: number) => cups * odds * dishPull(id, g.settings, sky, eventOf(g)?.id ?? null);
+  return { rusk: takes('rusk', rusk), besan: takes('pakora', PAKORA.odds[sky]), dahi: takes('lassi', LASSI.odds[sky]), mewa: takes('pink', KASHMIRI.odds[sky]), atta: takes('naan', NAAN.odds[sky]), ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
 
 /** The packs that would see the jars through today, as far as this much money goes. */
@@ -245,7 +251,7 @@ export function moreToBuy(g: Game, money: number): { packs: Larder; cost: number
 function crowd(g: Game, day: number): number {
   const sky = weatherFor(day, g.seed), perks = perksOf(g.things), event = eventOf(g, day);
   const day0 = dayShape(day, chapterOf(g), g.things.includes('meter'), eveningOf(g, day));
-  return day0.crowd * (event ? eventPeople(event, g.things) : 1) * (sky === 'rain' ? perks.rain : sky === 'heat' ? perks.heat : WEATHER_PEOPLE[sky]) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
+  return day0.crowd * (event ? eventPeople(event, g.things) : 1) * peopleIn(sky, perks) * (festivalOn(day)?.festival.people ?? 1) * townOf(g).crowd;
 }
 
 /** Whether ice is any use this morning: hot, a matka to put it in, and no lassi to sell. */
@@ -553,7 +559,7 @@ export const spare = (g: Game): number => (g.phase === 'open' && g.morning ? cas
 function close(g: Game): void {
   const m = g.morning!, t = m.tally;
   const gas = t.sold * m.perks.gas, rusks = (t.rusks ?? 0) * RUSK.price, bought = basketCost(g), lent = g.lent, spice = t.spice ?? 0;
-  const lassi = (t.lassis ?? 0) * LASSI.price, extra = m.festival ? (t.extras ?? 0) * (festivalById(m.festival).prep?.gain ?? 0) : 0;
+  const lassi = (t.lassis ?? 0) * LASSI.price + (t.aam ?? 0) * LASSI_KINDS.aam.extra, extra = m.festival ? (t.extras ?? 0) * (festivalById(m.festival).prep?.gain ?? 0) : 0;
   const flags = m.festival === 'azadi' ? flagsSold(g, t.sold, m.weather) * JHANDI.sell : 0;
   // the goal is judged, debts fall due and a night's trading pays for its light
   watchGoal(m);
@@ -590,7 +596,10 @@ function close(g: Game): void {
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
-  g.stars = m.stars;
+  const famous = note((g.book ??= { pages: {}, famous: [] }), m);
+  if (famous) (g.report.choices ??= []).push(`People are asking for your ${famous} by name. It is in your notebook.`);
+  g.stars = famous ? Math.min(5, m.stars + FAME) : m.stars;
+  g.report.stars = g.stars;
   g.served = (g.served ?? 0) + t.sold;
   // the last few days' earnings, to say how long saving for something will take
   g.takings = [...(g.takings ?? []), g.cash - before].slice(-3);

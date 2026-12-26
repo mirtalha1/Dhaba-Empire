@@ -17,7 +17,7 @@ export type Group = (typeof GROUPS)[number]['id'];
 
 const GROUP_OF: Record<string, Group> = {
   rusks: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen',
-  matka: 'comfort', radio: 'comfort', charpai: 'comfort', charpai2: 'comfort', dari: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
+  matka: 'comfort', radio: 'comfort', charpai: 'comfort', charpai2: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
   nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers',
   chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
 };

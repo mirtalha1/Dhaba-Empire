@@ -3,11 +3,13 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE, BREWS } from '../content/economy.ts';
+import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, BREWS } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
-import { cupLift, perksOf, spiceCost, type BrewId, type Perks, type Spice } from './things.ts';
+import { dishComplaint, dishPull, kindOf, type DishId, type LassiKind } from './dishes.ts';
+import { DISH_PULL, LASSI_KINDS } from '../content/dishes.ts';
+import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
 import { MATCH_RUSH } from '../content/events.ts';
 import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, BREW_LINES, GUR_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
@@ -68,6 +70,9 @@ export interface Settings {
   brew?: BrewId | null;
   /** What sweetens the cup: cheeni unless this says gur. */
   sweet?: Sweet | null;
+  /** How each side is made, part by part, and which lassi: the plain middle step unless set. */
+  dishes?: Partial<Record<DishId, readonly number[]>>;
+  lassi?: LassiKind | null;
 }
 
 export interface Tally {
@@ -91,6 +96,8 @@ export interface Tally {
   /** Plates of pakoray sold, glasses of lassi, and of whatever was made ready for the festival. */
   pakoras?: number;
   lassis?: number;
+  /** Those of them that had mango in, which sell for more. */
+  aam?: number;
   extras?: number;
   /** Cups of pink chai, and naan. */
   pinks?: number;
@@ -194,7 +201,7 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
   const whole = shape && town === 'lalamusa' ? (shape.until === 23 ? [...DAY_RUSH, ...NIGHT_RUSH] : DAY_RUSH) : null;
   const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1) * (shape?.crowd ?? 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : whole ?? TOWNS[town].rush;
   const span = shape?.seconds ?? MORNING.seconds;
-  const luck = 0.92 + random() * 0.16, sky = weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather];
+  const luck = 0.92 + random() * 0.16, sky = peopleIn(weather, perks);
   const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * luck * sky * crowd);
   const total = rush.reduce((a, b) => a + b, 0);
   const slice = span / rush.length;
@@ -361,6 +368,10 @@ function todays(m: Morning) {
   return { likes: likesOn(town.likes, event), fair: town.fair * (event?.fair ?? 1), tips: event?.tips ?? 0 };
 }
 
+/** How near the chai on the stall comes to what people like this morning, spice and brew counted. */
+export const tasteToday = (m: Morning): number =>
+  tasteOf(m.settings.recipe, todays(m).likes) + cupLift({ masala: potOf(m), sweet: m.settings.sweet, brew: m.settings.brew }, m.weather);
+
 /** Takes one serving, if there is one. Asked for after it is gone, it is counted as missed. */
 function take(m: Morning, id: Extra): boolean {
   if (!m.larder) return true;
@@ -402,12 +413,24 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
-  // the dice are only thrown for a rusk when there is a jar to sell from
-  if (m.perks.rusk && throwDie(m) < m.perks.rusk && take(m, 'rusk')) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
-  if (m.perks.pakora && throwDie(m) < PAKORA.odds[m.weather] && take(m, 'besan')) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
-  if (m.perks.lassi && throwDie(m) < LASSI.odds[m.weather] && take(m, 'dahi')) m.tally.lassis = (m.tally.lassis ?? 0) + 1;
-  if (m.perks.kashmiri && throwDie(m) < KASHMIRI.odds[m.weather] && take(m, 'mewa')) m.tally.pinks = (m.tally.pinks ?? 0) + 1;
-  if (m.perks.naan && throwDie(m) < NAAN.odds[m.weather] && take(m, 'atta')) m.tally.naans = (m.tally.naans ?? 0) + 1;
+  // the dice are only thrown for a rusk when there is a jar to sell from. A side made the way the day wants is taken
+  // by more, and one made badly is grumbled about
+  const eats = (id: DishId, odds: number, good: Extra): boolean => {
+    if (!(throwDie(m) < odds * dishPull(id, m.settings, m.weather, m.event ?? null) && take(m, good))) return false;
+    const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
+    if (grumble && throwDie(m) < DISH_PULL.grumble) aside = [grumble];
+    return true;
+  };
+  let aside: readonly string[] | null = null;
+  if (m.perks.rusk && eats('rusk', m.perks.rusk, 'rusk')) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
+  if (m.perks.pakora && eats('pakora', PAKORA.odds[m.weather], 'besan')) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
+  if (m.perks.lassi && eats('lassi', LASSI.odds[m.weather], 'dahi')) {
+    const kind = LASSI_KINDS[kindOf(m.settings)];
+    m.tally.lassis = (m.tally.lassis ?? 0) + 1;
+    if (kind.extra) m.tally.aam = (m.tally.aam ?? 0) + 1;
+  }
+  if (m.perks.kashmiri && eats('pink', KASHMIRI.odds[m.weather], 'mewa')) m.tally.pinks = (m.tally.pinks ?? 0) + 1;
+  if (m.perks.naan && eats('naan', NAAN.odds[m.weather], 'atta')) m.tally.naans = (m.tally.naans ?? 0) + 1;
   if (m.festival && m.ready && throwDie(m) < (festivalById(m.festival).prep?.odds ?? 0)) m.tally.extras = (m.tally.extras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];
@@ -425,6 +448,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   } else if (m.heir && m.heir.recipe.every((v, i) => v === m.settings.recipe[i]) && samePot(m.heir.masala, pot) && (m.heir.sweet ?? null) === (sweet ?? null) && throwDie(m) < MOOD.praise) c.verdict = REMEMBERED;
   else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = flavours.length && throwDie(m) < 0.5 ? SPICE_LINES[flavours[Math.floor(throwDie(m) * flavours.length)]] : brew && throwDie(m) < 0.3 ? BREW_LINES[brew as 'quick' | 'dum'] : m.festival && throwDie(m) < 0.5 ? FESTIVAL_LINES[m.festival] : HAPPY_LINES;
   else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
+  // what was wrong with the side is said only when there was nothing to say of the cup
+  if (aside && !c.verdict && !c.takeaway) c.verdict = aside;
 }
 
 /** Something has run out: nobody gets a cup until more is fetched, and those who come find it finished. */
