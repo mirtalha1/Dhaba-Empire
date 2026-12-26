@@ -65,8 +65,17 @@ export const SPICE_LINES = {
   elaichi: ['Elaichi ki khushbu!', 'Wah, elaichi wali.', 'Elaichi daali hai, haan?', 'Khushbu door tak aati hai.'],
   adrak: ['Adrak wali! Wah.', 'Gala khul gaya.', 'Sardi bhaag gayi.', 'Adrak ne jaan daal di.'],
   pudina: ['Pudina! Taazgi aa gayi.', 'Thandak si par gayi.', 'Garmi mein yahi theek hai.', 'Wah, pudinay wali.'],
+  dalcheeni: ['Dalcheeni wali! Wah.', 'Khushbu se hi garmi aa gayi.', 'Yeh meethi si khushbu kis ki hai?', 'Dalcheeni, kya baat hai.'],
+  malai: ['Malai maar ke! Wah.', 'Upar malai, maza aa gaya.', 'Yeh to shahi cup hai.', 'Malai wali, ek aur!'],
+  zafran: ['Zafran! Shaadi ka maza.', 'Rang dekho zara is ka.', 'Kesar wali chai, wah ustaad.', 'Aisi chai Lahore mein bhi nahi.'],
   gur: ['Gur wali chai, gaon yaad aa gaya.', 'Gur ka apna maza hai.', 'Nani aise banati thin.', 'Gur ne garam kar diya.'],
 } as const;
+/** Said of a cup that was hurried, or one that was left to sit. */
+export const BREW_LINES = {
+  quick: ['Jaldi mein banayi hai, haan?', 'Kachi si lagti hai.', 'Jaldi mili, yeh achi baat hai.', 'Dum thora aur dete.'],
+  dum: ['Dum wali chai! Wah.', 'Intezar ka phal meetha.', 'Kya dum diya hai, ustaad.', 'Yeh hoti hai chai.'],
+} as const;
+
 /** Said on a festival. */
 export const FESTIVAL_LINES = {
   basant: ['Bo kata!', 'Aaj to asmaan bhara hua hai.', 'Basant mubarak, ustaad!', 'Meri guddi dekhi?', 'Chai pi ke chhat pe jaana hai.', 'Peela rang har taraf.'],

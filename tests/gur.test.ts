@@ -72,7 +72,7 @@ test('a stall saved with gur in the pot now sweetens with it instead', () => {
   const back = parse(JSON.stringify(g)) as Game;
   assert.equal(back.v, VERSION);
   assert.equal(back.settings.sweet, 'gur');
-  assert.equal(back.settings.masala, null);
+  assert.deepEqual(back.settings.masala, []);
   assert.equal(back.shelf.gur, 36);
   assert.equal(back.basket.gur, 0);
   assert.equal((back.larder as Record<string, number>).gur, undefined);
@@ -84,9 +84,9 @@ test('a stall without gur is left as it was', () => {
   const g = stall();
   (g as { v: number }).v = 3;
   delete (g.shelf as Record<string, number>).gur;
-  g.settings.masala = 'adrak';
+  g.settings.masala = ['adrak'];
   const back = parse(JSON.stringify(g)) as Game;
-  assert.deepEqual([back.shelf.gur, back.settings.masala, back.settings.sweet], [0, 'adrak', undefined]);
+  assert.deepEqual([back.shelf.gur, back.settings.masala, back.settings.sweet], [0, ['adrak'], undefined]);
 });
 
 test('the dusty day page is answered with gur and no cheeni', () => {

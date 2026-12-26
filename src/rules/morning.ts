@@ -3,14 +3,14 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE } from '../content/economy.ts';
+import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, WEATHER_PEOPLE, BREWS } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
-import { gurLift, liftOf, perksOf, spiceCost, type Perks, type Spice } from './things.ts';
+import { cupLift, perksOf, spiceCost, type BrewId, type Perks, type Spice } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
 import { MATCH_RUSH } from '../content/events.ts';
-import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, GUR_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, BREW_LINES, GUR_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { TOWNS, type CityId } from '../content/cities.ts';
 import { REMEMBERED } from '../content/dada.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
@@ -56,11 +56,16 @@ export interface Customer {
   friend?: boolean;
 }
 
+/** Whether two pots hold the same, in any order. */
+export const samePot = (a: readonly Spice[] | null | undefined, b: readonly Spice[] | null | undefined): boolean => [...(a ?? [])].sort().join() === [...(b ?? [])].sort().join();
+
 export interface Settings {
   recipe: Recipe;
   price: number;
   /** What goes in the pot, if anything. */
-  masala?: Spice | null;
+  masala?: Spice[] | null;
+  /** How long it brews: the usual time unless this says otherwise. */
+  brew?: BrewId | null;
   /** What sweetens the cup: cheeni unless this says gur. */
   sweet?: Sweet | null;
 }
@@ -365,20 +370,19 @@ function take(m: Morning, id: Extra): boolean {
   return false;
 }
 
-/** What goes in the pot just now: nothing, once its jar is empty. */
-const potOf = (m: Morning): Spice | null => {
-  const masala = m.settings.masala;
-  return masala && (m.larder?.[masala] ?? 1) > 0 ? masala : null;
-};
+/** What goes in the pot just now: whatever of it there is still some of. */
+const potOf = (m: Morning): Spice[] => (m.settings.masala ?? []).filter((id) => (m.larder?.[id] ?? 1) > 0);
+/** Seconds to pour a cup: the hands at the kettle, and how long it is left to brew. */
+export const pourOf = (m: Morning): number => m.perks.pour / BREWS[m.settings.brew ?? 'normal'].speed;
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
-  const { price, sweet } = m.settings, masala = potOf(m), lift = liftOf(masala, m.weather) + gurLift(sweet, m.weather);
-  if (masala) take(m, masala);
+  const { price, sweet, brew } = m.settings, pot = potOf(m), lift = cupLift({ masala: pot, sweet, brew }, m.weather);
+  for (const id of pot) take(m, id);
   // the one with a name gets the cup set on their page, when the shelf can still make it
   const own = c.who ? guestOf(m, c)?.cup : null;
   const recipe = own && cupsFrom(m.shelf, own, sweet) >= 1 ? own : m.settings.recipe;
-  const day = todays(m);
+  const day = todays(m), flavours = [...pot, ...(sweet ? [sweet] : [])];
   const fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair;
   const wrong = worstPart(recipe, day.likes);
   const off = wrong ? Math.abs(recipe[wrong.part] - day.likes[wrong.part]) : 0;
@@ -390,7 +394,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   m.tally.sold++;
   m.tally.took += price;
   m.tally.cost += Math.round(costOfGoods(recipe, m.step, sweet) + m.perks.gas);
-  if (masala) m.tally.cost += spiceCost(masala);
+  m.tally.cost += spiceCost(pot);
   useCup(m.shelf, recipe, sweet);
   // a cup near what they like, at a price that feels fair, is what builds a name
   const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe, day.likes) + lift);
@@ -418,8 +422,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   } else if (wrong && throwDie(m) < MOOD.grumble + off * MOOD.grumblePerStep) {
     m.tally.grumbles[wrong.part][wrong.way < 0 ? 0 : 1]++;
     c.verdict = sweet && wrong.part === 2 ? GUR_LINES[wrong.way < 0 ? 0 : 1] : CUP_LINES[wrong.part][wrong.way < 0 ? 0 : 1];
-  } else if (m.heir && m.heir.recipe.every((v, i) => v === m.settings.recipe[i]) && (m.heir.masala ?? null) === (masala ?? null) && (m.heir.sweet ?? null) === (sweet ?? null) && throwDie(m) < MOOD.praise) c.verdict = REMEMBERED;
-  else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = (masala || sweet) && throwDie(m) < 0.5 ? SPICE_LINES[masala && sweet ? (throwDie(m) < 0.5 ? masala : sweet) : masala ?? sweet!] : m.festival && throwDie(m) < 0.5 ? FESTIVAL_LINES[m.festival] : HAPPY_LINES;
+  } else if (m.heir && m.heir.recipe.every((v, i) => v === m.settings.recipe[i]) && samePot(m.heir.masala, pot) && (m.heir.sweet ?? null) === (sweet ?? null) && throwDie(m) < MOOD.praise) c.verdict = REMEMBERED;
+  else if (!wrong && throwDie(m) < MOOD.praise) c.verdict = flavours.length && throwDie(m) < 0.5 ? SPICE_LINES[flavours[Math.floor(throwDie(m) * flavours.length)]] : brew && throwDie(m) < 0.3 ? BREW_LINES[brew as 'quick' | 'dum'] : m.festival && throwDie(m) < 0.5 ? FESTIVAL_LINES[m.festival] : HAPPY_LINES;
   else if (throwDie(m) < MOOD.remark) c.verdict = talk(m, FINE_LINES);
 }
 
@@ -483,7 +487,7 @@ function stepOne(m: Morning, out: Happening[]): void {
     if (c.says && m.time >= c.says.until) c.says = null;
     if (c.stage === 'coming' && c.t >= MORNING.walkIn) move(c, 'thinking');
     else if (c.stage === 'thinking' && c.t >= MORNING.think) {
-      const { recipe, price } = m.settings, lifted = 1 + liftOf(potOf(m), m.weather) + gurLift(m.settings.sweet, m.weather);
+      const { recipe, price } = m.settings, lifted = 1 + cupLift({ ...m.settings, masala: potOf(m) }, m.weather);
       // whoever arrives while the shelf is empty is told so, and goes
       if (m.soldOut) {
         m.tally.missed++;
@@ -526,7 +530,7 @@ function stepOne(m: Morning, out: Happening[]): void {
         if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
         leave(c);
       }
-    } else if (c.stage === 'pouring' && c.t >= m.perks.pour) {
+    } else if (c.stage === 'pouring' && c.t >= pourOf(m)) {
       serve(m, c, out);
       m.pouringId = null;
       move(c, c.takeaway ? 'leaving' : 'drinking');

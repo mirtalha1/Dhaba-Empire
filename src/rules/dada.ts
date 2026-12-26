@@ -3,13 +3,14 @@ import { CHOICE, CUPS, HEIRLOOM, LETTER, PAGES, PARCEL } from '../content/dada.t
 import { keepsake, type Decor } from './decor.ts';
 import type { Recipe } from './cup.ts';
 import type { Weather } from './weather.ts';
-import type { Spice } from './things.ts';
+import type { BrewId, Spice } from './things.ts';
+import { samePot } from './morning.ts';
 import type { Sweet } from './stock.ts';
 
 /** A cup as it is made: what goes in, and what goes in the pot. */
-export interface Brew { recipe: Recipe; masala?: Spice | null; sweet?: Sweet | null }
+export interface Brew { recipe: Recipe; masala?: Spice[] | null; sweet?: Sweet | null; /** How long it brews, kept with your own page. */ brew?: BrewId | null }
 /** Whether the stall owns what this cup calls for. */
-export const canMake = (things: readonly string[], b: Brew): boolean => [b.masala, b.sweet].every((x) => !x || things.includes(x));
+export const canMake = (things: readonly string[], b: Brew): boolean => [...(b.masala ?? []), b.sweet].every((x) => !x || things.includes(x));
 /** How close the last try at a page was: whether the pot had his flavour, and if so which part of the cup was out. */
 export interface Near { flavour: boolean; /** Only the sweetening was wrong. */ sweet?: boolean; part?: 0 | 1 | 2; way?: -1 | 1 }
 
@@ -45,7 +46,7 @@ export function openParcel(g: Heir): boolean {
 /** The page that has come loose this morning and is still to be answered. */
 export const loose = (g: Heir, weather: Weather): Weather | null => (g.dada?.opened && !g.dada.done.includes(weather) ? weather : null);
 
-export const sameBrew = (a: Brew, b: Brew): boolean => a.recipe.every((v, i) => v === b.recipe[i]) && (a.masala ?? null) === (b.masala ?? null) && (a.sweet ?? null) === (b.sweet ?? null);
+export const sameBrew = (a: Brew, b: Brew): boolean => a.recipe.every((v, i) => v === b.recipe[i]) && samePot(a.masala, b.masala) && (a.sweet ?? null) === (b.sweet ?? null);
 
 /** Whether this cup is his, on a day of its page, once the page is answered; or your own. */
 export function heirloom(g: Heir, weather: Weather, brew: Brew = g.settings): 'his' | 'mine' | null {
@@ -58,7 +59,7 @@ export function bookCopy(g: Heir, weather: Weather, sold: number): string {
   const d = g.dada, page = PAGES[weather];
   if (!d?.opened || d.done.includes(weather)) return '';
   if (!d.seen.includes(weather)) d.seen.push(weather);
-  const pot = (g.settings.masala ?? null) === page.masala, flavour = pot && (g.settings.sweet ?? null) === (page.sweet ?? null);
+  const pot = samePot(g.settings.masala, page.masala), flavour = pot && (g.settings.sweet ?? null) === (page.sweet ?? null);
   const off = g.settings.recipe.map((v, i) => v - page.recipe[i]);
   if (flavour && off.every((v) => !v)) {
     if (sold < CUPS) return `That is how he made it, but too few drank it for the page to come loose. It takes ${CUPS} cups.`;
@@ -97,7 +98,7 @@ export const canWrite = (g: Heir): boolean => g.dada?.n === LETTER.length;
 export function writePage(g: Heir, name: string): boolean {
   const clean = name.replace(/[<>&"]/g, '').trim().slice(0, 18);
   if (!canWrite(g) || !clean) return false;
-  g.dada!.mine = { name: clean, recipe: [...g.settings.recipe] as Recipe, masala: g.settings.masala ?? null, sweet: g.settings.sweet ?? null };
+  g.dada!.mine = { name: clean, recipe: [...g.settings.recipe] as Recipe, masala: [...(g.settings.masala ?? [])], sweet: g.settings.sweet ?? null, brew: g.settings.brew ?? null };
   return true;
 }
 

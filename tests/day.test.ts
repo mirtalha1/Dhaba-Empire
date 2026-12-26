@@ -150,7 +150,7 @@ test('a richer cup, a lower price or a missing spice says what will run short', 
   assert.ok(likelyCups(g) < usual, 'fewer want a dearer one');
   g.settings.price -= 20;
   g.things.push('adrak');
-  g.settings.masala = 'adrak';
+  g.settings.masala = ['adrak'];
   g.larder = { adrak: 4 };
   assert.equal(shortages(g)!.extras[0].id, 'adrak');
 });

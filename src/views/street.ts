@@ -824,7 +824,8 @@ export class Street extends Phaser.Scene {
 
   /** Which cot the person in this place sits on, if there is one there. */
   private cotFor(c: Customer): (typeof COTS)[number] | null {
-    if (c.place?.kind !== 'stand') return null;
+    // stood up out of the rain, a cot is nobody's seat: people stand where it was
+    if (c.place?.kind !== 'stand' || this.weather === 'rain') return null;
     return COTS.find((cot) => this.things.includes(cot.thing) && (cot.spots as readonly number[]).includes(c.place!.index)) ?? null;
   }
 
@@ -980,8 +981,7 @@ export class Street extends Phaser.Scene {
         const at = friend ? spotFor(l, friend.place!).x : l.keeper.x;
         a.dir = a.x < at ? 1 : -1;
         const sipping = MORNING.sips.some((at) => c.t >= at && c.t < at + MORNING.sip);
-        // nobody sits on a wet charpai: in the rain they stand by it
-        pose = cot && this.weather !== 'rain' ? (sipping ? 'sitsip' : 'sithold') : sipping ? 'sip' : 'hold';
+        pose = cot ? (sipping ? 'sitsip' : 'sithold') : sipping ? 'sip' : 'hold';
       }
     } else if (c.stage === 'leaving' && a.glass) {
       // the empty one first: into the tub from the left, or down on the right-hand end of the table, from in front

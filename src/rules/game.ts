@@ -2,7 +2,7 @@
 // saved as it stands. No drawing and no page code.
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
 import { AWAY, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, KASHMIRI, LASSI, NAAN, NAME, PAKORA, PRICE, RUSK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
-import { comingNext, offered, perksOf, spiceCost, type ThingId } from './things.ts';
+import { comingNext, inUse, offered, perksOf, spiceCost, type Spice, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
 import { PAGES } from '../content/dada.ts';
@@ -23,7 +23,7 @@ import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupGoods, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
 import { weatherFor, type Weather } from './weather.ts';
 
-export const VERSION = 4;
+export const VERSION = 5;
 
 export type Manager = 'bashir' | 'nasreen' | 'cousin';
 export interface Home {
@@ -225,8 +225,8 @@ export function buyMore(g: Game, id: Extra, packs: 1 | -1): boolean {
 
 /** How many of each the day may ask for. */
 function wanted(g: Game): Larder {
-  const cups = likelyCups(g), sky = weatherOf(g), rusk = perksOf(g.things).rusk, pot = g.settings.masala;
-  return { rusk: cups * rusk, besan: cups * PAKORA.odds[sky], dahi: cups * LASSI.odds[sky], mewa: cups * KASHMIRI.odds[sky], atta: cups * NAAN.odds[sky], ...(pot && { [pot]: cups }) };
+  const cups = likelyCups(g), sky = weatherOf(g), rusk = perksOf(g.things).rusk, pot = g.settings.masala ?? [];
+  return { rusk: cups * rusk, besan: cups * PAKORA.odds[sky], dahi: cups * LASSI.odds[sky], mewa: cups * KASHMIRI.odds[sky], atta: cups * NAAN.odds[sky], ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
 
 /** The packs that would see the jars through today, as far as this much money goes. */
@@ -315,8 +315,8 @@ export function shortages(g: Game): { need: number; goods: { good: Good; for: nu
   const goods = cupGoods(g.settings.sweet).map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need);
   // spices go in every cup; the rest only some people take, so a little under is nothing to fuss about
   const extras = keeps(g.things).flatMap((id) => {
-    const of = id === g.settings.masala ? need : Math.round((want[id] ?? 0) * share), have = Math.floor(jar[id] ?? 0);
-    return of >= 3 && have < of * (id === g.settings.masala ? 1 : 0.6) ? [{ id, have, of }] : [];
+    const potted = (g.settings.masala ?? []).includes(id as Spice), of = potted ? need : Math.round((want[id] ?? 0) * share), have = Math.floor(jar[id] ?? 0);
+    return of >= 3 && have < of * (potted ? 1 : 0.6) ? [{ id, have, of }] : [];
   });
   return goods.length || extras.length ? { need, goods, extras } : null;
 }
@@ -423,12 +423,12 @@ export function getReady(g: Game): boolean {
 /** The cup people here remember today: Dada's for this weather once its page is answered, or else your own page. */
 function remembered(g: Game): Settings | null {
   const sky = weatherOf(g), brew = g.dada?.done.includes(sky) ? PAGES[sky] : g.dada?.mine;
-  return brew ? { price: g.settings.price, recipe: brew.recipe, masala: brew.masala ?? null, sweet: brew.sweet ?? null } : null;
+  return brew ? { price: g.settings.price, recipe: brew.recipe, masala: brew.masala ?? [], sweet: brew.sweet ?? null } : null;
 }
 
 /** What the things do today, with the good word of friends added. */
 function todaysPerks(g: Game) {
-  const perks = perksOf(g.things), event = eventOf(g), feast = feastPerks(g);
+  const perks = perksOf(inUse(g.things, weatherOf(g))), event = eventOf(g), feast = feastPerks(g);
   const more = perks.more * drawOf(g) * copyPeople(g, weatherOf(g)) * wordFactor(g.people) * lahoreFactor(g.people) * (event ? eventPeople(event, g.things) : 1) * feast.people;
   return { ...perks, more, tip: perks.tip + feast.tips, pour: perks.pour * (event ? eventSlow(event, g.things) : 1) * feast.slow };
 }
@@ -497,7 +497,7 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   delete g.more;
   delete g.feasts;
   // nothing of the old pot or the gur came along
-  g.settings.masala = null;
+  g.settings.masala = [];
   delete g.settings.sweet;
   return true;
 }
@@ -539,7 +539,7 @@ export function advice(m: Morning, soured: number): string {
   // some always walk on; it is worth a word only when they are many
   if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} found your price too expensive. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
   if (soured * GOODS.milk.step >= 500) return `${amount('milk', soured)} of milk turned overnight. Buy less of it.`;
-  if (t.gaveUp >= 8) return `${t.gaveUp} left because the line was slow. There is only one pair of hands for now.`;
+  if (t.gaveUp >= 8) return `${t.gaveUp} left because the line was slow. ${m.settings.brew === 'quick' ? 'There is only one pair of hands for now.' : 'Quick brewing would shorten it.'}`;
   if (!t.tooDear && t.sold > 15 && m.settings.price < PRICE.max) return 'Nobody minded the price. You could ask for a little more.';
   return t.sold ? 'A good day. Nobody had much to complain about.' : 'Nobody bought a cup.';
 }

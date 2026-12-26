@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
 import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, buyMore, pricesOf, leavesTooLittle, topUpCost, type Game } from '../src/rules/game.ts';
-import { comingNext, liftOf, perksOf } from '../src/rules/things.ts';
+import { comingNext, cupLift, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
 import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
 import { greet, type Settings } from '../src/rules/morning.ts';
@@ -221,12 +221,12 @@ test('a stall saved when the slate was the only thing to buy keeps it', () => {
 });
 
 test('what goes in the pot costs a little, lifts the cup in its weather, and is paid for out of the takings', () => {
-  assert.ok(liftOf('adrak', 'rain') > liftOf('adrak', 'clear'));
-  assert.ok(liftOf('elaichi', 'clear') > liftOf('adrak', 'clear'));
-  assert.equal(liftOf(null, 'rain'), 0);
+  assert.ok(cupLift({ masala: ['adrak'] }, 'rain') > cupLift({ masala: ['adrak'] }, 'clear'));
+  assert.ok(cupLift({ masala: ['elaichi'] }, 'clear') > cupLift({ masala: ['adrak'] }, 'clear'));
+  assert.equal(cupLift({}, 'rain'), 0);
   const plain = newGame(5, 0), spiced = newGame(5, 0);
   spiced.things = ['adrak'];
-  spiced.settings.masala = 'adrak';
+  spiced.settings.masala = ['adrak'];
   assert.equal(cupCostOf(spiced), cupCostOf(plain) + SPICES.adrak.cup);
   for (const g of [plain, spiced]) { g.day = 2; topUp(g, 40); open(g); while (g.phase === 'open') run(g, 10); }
   const r = spiced.report!;
@@ -361,7 +361,7 @@ test('what fills the things on the stall is bought at the market and can run out
   g.day = 2;
   g.cash = 5000;
   g.things = ['rusks', 'adrak'];
-  g.settings.masala = 'adrak';
+  g.settings.masala = ['adrak'];
   g.larder = { rusk: 2, adrak: 3 };
   topUp(g, 0);
   assert.ok(buy(g, 'milk', 1) && buy(g, 'milk', 1) && buy(g, 'patti', 1) && buy(g, 'sugar', 1));

@@ -54,3 +54,5 @@ How we work: one thread changes the code at a time. No review agents unless Mir 
 | A card floating over the picture hid the right side of the stall and its queue | Whatever lies over the picture is told to the layout, which sets the stall in the space left | tools/look.mjs: stall and line clear of the card at three window widths |
 | "Close up" (shut for the day) was read as a close-up view | A button names what it does in words that cannot mean something else on the same screen | By hand |
 | Gur was built as something for the pot, on top of the cheeni, though it replaces cheeni (and did in the first game) | Things that stand in for one another are one choice on screen, on the shelf and in the save | tests/gur.test.ts |
+| The old-against-new list was called complete, but brewing time had no row and rain was ticked because nobody sat on a wet charpai | Compare screen by screen and control by control, with both games running, and tick only what was seen working | docs/old-game.md |
+| Things were left standing out in the rain | A change of weather is checked for every thing outdoors: what an owner would do with it | tests/rain.test.ts, film a wet morning |

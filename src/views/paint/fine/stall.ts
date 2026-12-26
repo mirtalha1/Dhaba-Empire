@@ -6,7 +6,7 @@ import { paintCloth, paintSeatCloth } from './decor.ts';
 
 const STEEL = '#c3d0d6', STEEL_D = '#8697a2', STEEL_L = '#f2f8fa';
 
-export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly string[] = [], cloth?: string): void {
+export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly string[] = [], cloth?: string, wet = false): void {
   const has = (id: string): boolean => things.includes(id), painted = has('paint');
   // the steel kettle, or the brass one
   const [KET, KET_D, KET_L] = has('kettle') ? ['#dca63e', '#a5701c', '#ffe6a8'] : [STEEL, STEEL_D, STEEL_L];
@@ -117,7 +117,7 @@ export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly st
     for (let i = 0; i < 4; i++) p.rect(x0 + 36 + i * 2, top - 0.9, 0.5, 0.9, C.white);
   });
 
-  paintThings(c, x0, w, b, d, has);
+  paintThings(c, x0, w, b, d, has, wet);
 }
 
 // each letter as three across and five down
@@ -125,10 +125,11 @@ const LETTERS: Record<string, string> = { C: '111100100100111', H: '101101111101
 
 /**
  * The small things as they are bought. Those on the ground stand beside the table and behind its line, where nobody
- * walks: customers are always in front of it.
+ * walks: customers are always in front of it. When it rains, what the wet would spoil and no roof covers goes under a
+ * plastic sheet, and the clay lamps are taken in.
  */
-function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (id: string) => boolean): void {
-  const top = b - 12;
+function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (id: string) => boolean, wet: boolean): void {
+  const top = b - 12, roofed = has('chhappar') || has('tin') || has('pakka');
   const shade = (x: number, rx: number) => new Pen(c, d).oval(x, b - 0.6, rx, 1.3, 'rgba(42,20,48,.28)');
 
   // wet jute wrapped round the milk can
@@ -195,7 +196,8 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
   }
 
   // the radio on an upturned crate
-  if (has('radio')) {
+  if (has('radio') && wet && !roofed) paintFineCover(c, x0 + w + 9.6, b, 10, 12, d);
+  else if (has('radio')) {
     shade(x0 + w + 14, 5);
     edged(c, d, (p) => {
       p.rect(x0 + w + 10, b - 5, 9, 5, C.wood);
@@ -212,14 +214,39 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
   }
 
   // a low stand past the signpost for what goes in the pot: each jar as it is bought
-  if (has('elaichi') || has('adrak') || has('gur') || has('pudina')) {
+  // the dearer things go on a second board above the first
+  const upper = has('dalcheeni') || has('malai') || has('zafran');
+  const jars = upper || has('elaichi') || has('adrak') || has('gur') || has('pudina');
+  const long = has('pudina') || upper ? 18 : 14;
+  if (jars && wet) paintFineCover(c, x0 + w + 28, b, long, upper ? 20 : 13, d);
+  else if (jars) {
     const x = x0 + w + 28;
-    const long = has('pudina') ? 18 : 14;
     shade(x + long / 2, long / 2 + 1);
     edged(c, d, (p) => {
       for (const leg of [x + 1, x + long - 2]) p.rect(leg, b - 5, 1, 5, C.dwood);
       p.rect(x, b - 6.2, long, 1.4, C.wood);
       p.rect(x, b - 6.2, long, 0.4, C.lwood);
+      if (upper) {
+        for (const post of [x + 0.2, x + long - 1]) p.rect(post, b - 14.6, 0.8, 8.4, C.dwood);
+        p.rect(x, b - 14.6, long, 1.2, C.wood);
+        p.rect(x, b - 14.6, long, 0.35, C.lwood);
+      }
+      if (has('malai')) {
+        p.poly([[x + 1.6, b - 16.8], [x + 7.4, b - 16.8], [x + 6.4, b - 14.6], [x + 2.6, b - 14.6]], '#cf6b3c');
+        p.rect(x + 1.4, b - 17.3, 6.2, 0.8, '#e58a5c');
+        p.oval(x + 4.5, b - 17.6, 2.6, 0.9, '#fffdf4');
+        p.oval(x + 3.8, b - 18.2, 1.1, 0.6, '#fff8e6');
+      }
+      if (has('dalcheeni')) {
+        for (const [px, tall] of [[9.6, 6.4], [10.7, 7.4], [11.8, 6], [12.6, 6.8]]) p.rect(x + px, b - 14.6 - tall, 0.8, tall, px % 2 > 1 ? '#7f3f1e' : '#a0522d');
+        p.poly([[x + 9, b - 18], [x + 13.8, b - 18], [x + 13.3, b - 14.6], [x + 9.5, b - 14.6]], 'rgba(217,238,242,.6)');
+        p.line([[x + 9, b - 18], [x + 13.8, b - 18]], 0.35, '#ffffff');
+      }
+      if (has('zafran')) {
+        p.rect(x + 14.6, b - 17.6, 3, 3, C.red);
+        p.rect(x + 14.6, b - 17.6, 3, 0.7, C.gold);
+        p.oval(x + 16.1, b - 16.1, 0.6, 0.6, '#e8601c');
+      }
       if (has('pudina')) {
         for (const [px, py] of [[14.8, 11], [16.4, 12], [17.6, 10.8], [15.6, 12.8], [17, 13], [16, 10.4]]) p.oval(x + px, b - py, 1.1, 0.8, py > 12 ? '#5ac46a' : '#2f9a48');
         p.poly([[x + 14.6, b - 9.6], [x + 17.8, b - 9.6], [x + 17.2, b - 6.2], [x + 15.2, b - 6.2]], '#d9eef2');
@@ -243,7 +270,8 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
   }
 
   // the big lassi pot with the churning stick standing in it, and a tall steel glass
-  if (has('lassi')) {
+  if (has('lassi') && wet) paintFineCover(c, x0 + w + 43.4, b, 12, 14, d);
+  else if (has('lassi')) {
     const x = x0 + w + 47;
     shade(x + 4, 5);
     edged(c, d, (p) => {
@@ -259,7 +287,7 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
   }
 
   // clay lamps on the ground along the front, each with its flame
-  if (has('diya')) edged(c, d, (p) => {
+  if (has('diya') && !wet) edged(c, d, (p) => {
     for (const dx of [-1, 5.5, 12, w - 12, w - 5.5, w + 1]) {
       const x = x0 + dx;
       p.poly([[x - 1.8, b + 0.4], [x + 1.8, b + 0.4], [x + 1, b + 2], [x - 1, b + 2]], '#b5673c');
@@ -281,6 +309,14 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
       for (const [px, py] of [[1.6, 9.6], [3.6, 10], [5.8, 9.5], [7.6, 9.9]]) p.oval(x + px, b - py, 1, 0.75, '#e2a23b');
     });
   }
+
+  if (has('nasreen') && wet) edged(c, d, (p) => {
+    const left = x0 - 45, right = x0 - 20;
+    for (const x of [left + 1.5, right - 2]) p.rect(x, b - 36, 0.9, 36, '#8a5f2a');
+    p.poly([[left, b - 39], [right, b - 37], [right + 0.6, b - 34.6], [left - 0.6, b - 36.4]], '#2f6fc0');
+    p.line([[left + 0.4, b - 38.4], [right - 0.4, b - 36.5]], 0.5, '#6aa3ea');
+    for (let x = left + 4; x < right - 2; x += 6) p.line([[x, b - 38.4], [x - 0.6, b - 35.6]], 0.3, '#1f4d8a');
+  });
 
   // a lantern hung from a hook on a stick, past the end of the table
   if (has('laltain')) edged(c, d, (p) => {
@@ -490,3 +526,54 @@ export function paintFineDari(c: Ctx, l: Layout, d: number): void {
   });
 }
 
+
+/** A blue plastic sheet thrown over something standing on the ground, with half a brick to hold it down. */
+export function paintFineCover(c: Ctx, x: number, ground: number, wide: number, tall: number, d: number): void {
+  new Pen(c, d).oval(x + wide / 2, ground - 0.4, wide / 2 + 1.4, 1.4, 'rgba(42,20,48,.3)');
+  edged(c, d, (p) => {
+    p.poly([[x - 1.2, ground], [x, ground - tall * 0.72], [x + wide * 0.22, ground - tall], [x + wide * 0.74, ground - tall * 0.94], [x + wide, ground - tall * 0.66], [x + wide + 1.2, ground], [x + wide * 0.7, ground - 1], [x + wide * 0.45, ground], [x + wide * 0.2, ground - 1]], '#2f6fc0');
+    p.line([[x + 0.6, ground - tall * 0.66], [x + wide * 0.24, ground - tall * 0.92], [x + wide * 0.7, ground - tall * 0.87]], 0.8, '#6aa3ea');
+    p.line([[x + wide * 0.34, ground - tall * 0.8], [x + wide * 0.24, ground - 1.4]], 0.5, '#1f4d8a');
+    p.line([[x + wide * 0.7, ground - tall * 0.8], [x + wide * 0.8, ground - 1.6]], 0.5, '#1f4d8a');
+    p.line([[x + wide * 0.5, ground - tall * 0.55], [x + wide * 0.56, ground - 1]], 0.4, '#6aa3ea');
+    p.rect(x + wide * 0.36, ground - tall - 1.4, 3.6, 1.6, '#b5603c');
+  });
+}
+
+/** A charpai tipped up on its end, out of the wet: 14 wide and 29 tall, its legs sticking out towards the road. */
+export function paintFineStoodCot(c: Ctx, x: number, ground: number, d: number, cloth?: string): void {
+  new Pen(c, d).oval(x + 7, ground - 0.3, 9, 1.6, 'rgba(42,20,48,.3)');
+  edged(c, d, (p) => {
+    const top = ground - 29;
+    // the laced bed, seen flat on
+    p.rect(x + 1.4, top + 1, 11.2, 25, '#d9bd84');
+    for (let y = 0; y < 23; y += 2.4) {
+      p.line([[x + 2, top + 2 + y], [x + 12, top + 5 + y]], 0.3, '#a9854f');
+      p.line([[x + 12, top + 2 + y], [x + 2, top + 5 + y]], 0.3, '#f1dcab');
+    }
+    const cover = cloth === 'khes' ? ['#2456a8', '#eef4ff'] : cloth === 'ralli' ? [C.red, C.gold] : cloth ? ['#a01234', C.gold] : null;
+    if (cover) { p.rect(x + 2.6, top + 5, 8.8, 17, cover[0]); for (let y = 7; y < 21; y += 4) p.rect(x + 2.6, top + y, 8.8, 1.2, cover[1]); }
+    // the long rails up the sides and the short ones across
+    for (const at of [x, x + 12.2]) { p.rect(at, top, 1.8, 29, C.wood); p.rect(at, top, 0.6, 29, C.lwood); }
+    for (const y of [top, top + 25.4]) { p.rect(x + 1.8, y, 10.4, 1.6, C.lwood); p.rect(x + 1.8, y + 1.2, 10.4, 0.4, C.dwood); }
+    // the four turned legs with their painted rings
+    for (const [at, y] of [[x - 2.4, top + 0.4], [x + 13.4, top + 0.4], [x - 2.4, top + 24], [x + 13.4, top + 24]] as const) {
+      p.rect(at, y, 3, 2.6, C.wood);
+      p.rect(at + 0.6, y - 0.2, 0.8, 3, C.red);
+      p.rect(at + 1.8, y - 0.2, 0.5, 3, C.gold);
+    }
+  });
+}
+
+/** The dari rolled up and pushed under the table, clear of the wet ground. */
+export function paintFineRolledDari(c: Ctx, l: Layout, d: number): void {
+  const { x: x0, base: b } = l.stall;
+  const x = x0 + 18.6, y = b - 2.6;
+  edged(c, d, (p) => {
+    p.rect(x, y - 1.6, 12, 3.6, '#8e3b52');
+    for (const [at, col] of [[2, C.gold], [4.2, C.teal], [6.4, C.white], [8.6, C.gold]] as const) p.rect(x + at, y - 1.6, 1, 3.6, col);
+    p.oval(x + 12, y + 0.2, 1.3, 1.9, '#c96a80');
+    p.oval(x + 12, y + 0.2, 0.6, 0.9, '#8e3b52');
+    p.rect(x, y - 1.6, 12, 0.5, '#d27088');
+  });
+}

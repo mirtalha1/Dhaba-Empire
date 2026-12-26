@@ -67,7 +67,10 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   };
   /** The colour of the sky and of the whole picture, each averaged, to see that the day really does pass. */
   const tone = async () => {
+    // the card lies over the picture on a computer and grows with whatever turns up, so it is left out of the measure
+    const card = await page.addStyleTag({ content: '#panel { visibility: hidden }' });
     const shot = (await page.locator('#scene').screenshot()).toString('base64');
+    await card.evaluate((el) => el.remove());
     return page.evaluate(async (data) => {
       const image = new Image();
       image.src = `data:image/png;base64,${data}`;

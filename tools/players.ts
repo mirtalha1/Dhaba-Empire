@@ -3,7 +3,8 @@ import { PRICE, START_CASH, NAME } from '../src/content/economy.ts';
 import { advance, openMorning, usualStall, type Settings } from '../src/rules/morning.ts';
 import { advanceChapter, answer, borrow, buyThing, getReady, priceOfThing, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, topUpCost, type Game } from '../src/rules/game.ts';
 import { PEOPLE, WHO } from '../src/content/characters.ts';
-import { SPICE_IDS, gurLift, liftOf, type ThingId } from '../src/rules/things.ts';
+import { SPICE_IDS, potWith, type Spice, type ThingId } from '../src/rules/things.ts';
+import { GUR, SPICES } from '../src/content/economy.ts';
 import { offeredNow, weatherOf } from '../src/rules/game.ts';
 import { cardOf } from '../src/rules/people.ts';
 import { festivalOn } from '../src/rules/calendar.ts';
@@ -49,9 +50,9 @@ export function week(seed: number, settings: Settings, mornings = 7) {
     const on = festivalOn(g.day);
     if (on?.festival.prep && g.cash - on.festival.prep.cost >= topUpCost(g, likelyCups(g))) getReady(g);
     // whatever is on the shelf that suits the morning best goes in the pot
-    const have = SPICE_IDS.filter((id) => g.things.includes(id));
-    g.settings.masala = have.sort((a, b) => liftOf(b, weatherOf(g)) - liftOf(a, weatherOf(g)))[0] ?? null;
-    g.settings.sweet = g.things.includes('gur') && gurLift('gur', weatherOf(g)) >= 0.05 ? 'gur' : null;
+    const have = SPICE_IDS.filter((id) => g.things.includes(id) && SPICES[id].love[weatherOf(g)] > 0).sort((a, b) => SPICES[b].love[weatherOf(g)] - SPICES[a].love[weatherOf(g)]);
+    g.settings.masala = have.reduceRight<Spice[]>((pot, id) => potWith(pot, id), []);
+    g.settings.sweet = g.things.includes('gur') && GUR.love[weatherOf(g)] >= 0.05 ? 'gur' : null;
     if (needsUdhaar(g)) borrow(g);
     topUp(g, likelyCups(g));
     open(g);

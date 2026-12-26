@@ -7,7 +7,7 @@ import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineCharpai, paintFineDari, paintFineJhandi, paintFineRoof, paintFineStall, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineStall, paintFineStoodCot, paintFineUmbrella } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -17,7 +17,7 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   const list: Fixture[] = [];
   const add = (name: string, depth: number, paint: Fixture['paint']) => list.push({ name, depth, paint });
   // the stall sorts by the line it stands on, so people in front are drawn over it, and not behind
-  add(`stall-${things.join('+')}`, b + 2, (c, d) => paintFineStall(c, l, d, things, dress.cloth));
+  add(`stall-${rain ? 'wet-' : ''}${things.join('+')}`, b + 2, (c, d) => paintFineStall(c, l, d, things, dress.cloth, rain));
   // a brick room comes with a roof of its own, of tin
   const tin = has('tin') || has('pakka'), roof = has('chhappar') || tin;
   if (has('pakka')) {
@@ -31,16 +31,24 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   const { floor, roof: crest, keep, pic, hang } = dress;
   if (floor) add('floor', 2.6, (c, d) => paintFloor(c, l, d, floor));
   if (crest && roof) add('crest', b + 5.7, (c, d) => paintRoofPiece(c, l, d, b - (has('hall') ? 74.4 : 49), crest));
-  if (keep) add('keepsake', b - 2, (c, d) => paintKeepsake(c, l, d, keep));
-  if (pic) add('pic', b - 6, (c, d) => paintPictureStand(c, l, d, pic));
-  if (has('dari')) add('dari', 3, (c, d) => paintFineDari(c, l, d));
+  // rain takes in the paper kite, covers the picture and rolls up the mat
+  if (keep && !(rain && keep === 'guddi')) add('keepsake', b - 2, (c, d) => paintKeepsake(c, l, d, keep));
+  if (pic && rain) add('pic-covered', b - 6, (c, d) => paintFineCover(c, l.stall.x + l.stall.width + 39, b - 6, 14, 26, d));
+  else if (pic) add('pic', b - 6, (c, d) => paintPictureStand(c, l, d, pic));
+  if (has('dari') && rain) add('dari-rolled', b + 2.5, (c, d) => paintFineRolledDari(c, l, d));
+  else if (has('dari')) add('dari', 3, (c, d) => paintFineDari(c, l, d));
   if (roof) add(tin ? 'tin' : 'thatch', b + 5, (c, d) => paintFineRoof(c, l, d, tin));
   else if (rain) add('umbrella', b + 4, (c, d) => paintFineUmbrella(c, l, d));
   // the brick room leaves no space for the clock
   const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => has(id) && !(id === 'ghari' && has('pakka')));
   if (roof && hung.length) add(`hung-${hung.join('+')}`, b + 5.2, (c, d) => paintFineHanging(c, l, d, (id) => hung.includes(id)));
   if (roof && hang) add('hang', b + 5.3, (c, d) => paintHang(c, l, d, hang));
-  // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it
-  for (const cot of COTS) if (has(cot.thing)) { const front = b + 21; add(cot.thing, front - 0.5, (c, d) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, dress.seat)); }
+  // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it. In the
+  // rain they are stood on end against the table: the first at its right end, the second at its left
+  COTS.filter((cot) => has(cot.thing)).forEach((cot, i) => {
+    const front = b + 21;
+    if (rain) add(`${cot.thing}-stood`, b + 3, (c, d) => paintFineStoodCot(c, i ? l.stall.x - 14.5 : l.stall.x + l.stall.width + 2, b + 2.5, d, dress.seat));
+    else add(cot.thing, front - 0.5, (c, d) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, dress.seat));
+  });
   return list;
 }

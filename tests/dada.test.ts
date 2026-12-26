@@ -19,7 +19,7 @@ test('a try says how close it was, and the right cup answers the page', () => {
   openParcel(g);
   bookCopy(g, 'fog', 20);
   assert.match(nearText('fog', g.dada!.near.fog!), /not in yours/);
-  g.settings = { recipe: [3, 4, 3], masala: 'adrak' };
+  g.settings = { recipe: [3, 4, 3], masala: ['adrak'] };
   bookCopy(g, 'fog', 20);
   assert.match(nearText('fog', g.dada!.near.fog!), /too little patti/);
   g.settings = { recipe: [...PAGES.fog.recipe] as Recipe, masala: PAGES.fog.masala };

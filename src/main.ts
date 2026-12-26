@@ -10,7 +10,7 @@ import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
-import type { Spice, ThingId } from './rules/things.ts';
+import { potWith, type BrewId, type Spice, type ThingId } from './rules/things.ts';
 import { cardOf, lessonOn } from './rules/people.ts';
 import type { Recipe } from './rules/cup.ts';
 import { paintFinePerson } from './views/paint/fine/people.ts';
@@ -18,7 +18,7 @@ import { SPRITE } from './views/paint/people.ts';
 import { advance, fullShelf, greet, openMorning, type Happening, type Morning } from './rules/morning.ts';
 import { atHome, buyForHome, visit } from './rules/home.ts';
 import { guestsFor } from './rules/people.ts';
-import { perksOf } from './rules/things.ts';
+import { inUse, perksOf } from './rules/things.ts';
 import { packPrices, stepPrices, GOOD_IDS, amount, cupGoods, type Sweet } from './rules/stock.ts';
 import { looks, putUp } from './rules/decor.ts';
 import { openParcel, readLetter, writePage, canMake } from './rules/dada.ts';
@@ -196,7 +196,7 @@ function hud(): void {
 /** A morning at the old stall as it goes on without you: the same road and weather, its own things and friends. */
 function homeMorning(): Morning {
   const home = g.home!;
-  const m = openMorning(g.seed + g.day * 7 + 1, { stars: home.stars, weather: weatherOf(g), shelf: fullShelf(), step: stepPrices(packPrices(g.day, g.seed)), perks: perksOf(home.things) }, g.settings, [], guestsFor(home.people, g.day, g.seed, home.since));
+  const m = openMorning(g.seed + g.day * 7 + 1, { stars: home.stars, weather: weatherOf(g), shelf: fullShelf(), step: stepPrices(packPrices(g.day, g.seed)), perks: perksOf(inUse(home.things, weatherOf(g))) }, g.settings, [], guestsFor(home.people, g.day, g.seed, home.since));
   advance(m, 45);
   return m;
 }
@@ -269,7 +269,7 @@ function paintPicture(el: HTMLCanvasElement, what: string): void {
   }
   if (kind === 'page') {
     const sky = which as Weather;
-    paintCopy(c, { scene: sky, pair: [PAGES[sky].sweet ?? PAGES[sky].masala!], done: !!g.dada?.done.includes(sky) });
+    paintCopy(c, { scene: sky, pair: [PAGES[sky].sweet ?? PAGES[sky].masala[0]], done: !!g.dada?.done.includes(sky) });
   } else if (kind === 'letter') paintCopy(c, { scene: Number(which), t: 1 });
   else paintCopy(c, { scene: kind as 'parcel' | 'last' });
 }
@@ -374,7 +374,7 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, sweet, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
@@ -410,7 +410,9 @@ function press(e: Event): void {
   } else if (moving && (spot || manager || take)) {
     moving = { spot: (spot as Spot) ?? moving.spot, manager: (manager as Manager) ?? moving.manager, take: take ? Number(take) : moving.take };
   } else if (masala !== undefined) {
-    change(g, { ...g.settings, masala: (masala || null) as Spice | null });
+    change(g, { ...g.settings, masala: masala ? potWith(g.settings.masala ?? [], masala as Spice) : [] });
+  } else if (brewed) {
+    change(g, { ...g.settings, brew: brewed === 'normal' ? null : (brewed as BrewId) });
   } else if (sweet !== undefined) {
     change(g, { ...g.settings, sweet: (sweet || null) as Sweet | null });
   } else if (athome) {
@@ -494,7 +496,7 @@ function press(e: Event): void {
     else if (act === 'his' || act === 'mine') {
       // his chai for this weather, or your own, set on the stall
       const brew = act === 'mine' ? g.dada?.mine : g.dada?.done.includes(weatherOf(g)) ? PAGES[weatherOf(g)] : undefined;
-      if (brew && canMake(g.things, brew)) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: brew.masala ?? null, sweet: brew.sweet ?? null }); sound.play('tap'); reading = false; }
+      if (brew && canMake(g.things, brew)) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: [...(brew.masala ?? [])], sweet: brew.sweet ?? null, ...(act === 'mine' && { brew: g.dada?.mine?.brew ?? null }) }); sound.play('tap'); reading = false; }
     } else if (act === 'write') { if (writePage(g, panel.querySelector<HTMLInputElement>('#pagename')?.value ?? '')) sound.play('win'); }
     else if (act === 'topup') topUp(g, likelyCups(g));
     else if (act === 'ready') getReady(g);

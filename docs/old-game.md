@@ -19,6 +19,9 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 | Who walked on and why, at the day's end and while open | By hand |
 | Tomorrow's weather at the day's end | By hand |
 | Nobody sits on a wet charpai | tools/look.mjs |
+| In the rain the charpais are stood up against the table and bring nobody extra; loose things go under a sheet and come out again | tests/rain.test.ts, tools/look.mjs (sitting), filmed by hand |
+| Brewing time: quick, normal or slow dum | tests/brew.test.ts |
+| Two spices in the pot at once, named pairs, and dalcheeni, malai and zafran | tests/brew.test.ts |
 | A warning when a purchase leaves too little for stock | tests/game.test.ts |
 | A notice when something is bought | By hand |
 | One shop for everything, decorations and paintings, and trying a thing on before paying | tests/shop.test.ts, tools/look.mjs: every group, a picture for everything, try on |
@@ -27,7 +30,7 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Baba Karam Din's cart, the recipe notebook, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), more than one spice at a time, famous recipes, snack packet strips, visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, the tarpaulin, "what earned it".
+Baba Karam Din's cart, the recipe notebook, regulars' credit and bazaar orders, kameti, the gullak, the jantri calendar, the dish menu (parathas and the rest), the cards for how to make lassi, pink chai, naan, rusk and pakoray, famous recipes, snack packet strips, visitors during the day who ask something, town works, the raunaq score, families upstairs, shadi catering, the practice dhaba, the TV's dramas, films and match, the electricity wire and bill, fridge sizes and freezer, the tarpaulin, "what earned it".
 
 ## Different on purpose
 

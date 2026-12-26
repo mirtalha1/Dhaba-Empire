@@ -27,6 +27,7 @@ export function parse(text: string | null): Game | 'newer' | null {
     g.served ??= (g.day - 1) * 38;
     if (g.morning) g.morning.perks ??= perksOf(g.things);
     sweeten(g);
+    fillPot(g);
     g.v = VERSION;
     return g;
   } catch {
@@ -57,6 +58,13 @@ function sweeten(g: Game): void {
   }
   move(g.settings);
   move(g.dada?.mine);
+}
+
+/** The pot once held one thing. It holds a list now. */
+function fillPot(g: Game): void {
+  for (const x of [g.settings, g.dada?.mine, g.morning?.settings, g.morning?.heir] as ({ masala?: unknown } | null | undefined)[]) {
+    if (x && x.masala !== undefined && !Array.isArray(x.masala)) x.masala = typeof x.masala === 'string' ? [x.masala] : [];
+  }
 }
 
 interface Box { getItem(k: string): string | null; setItem(k: string, v: string): void }

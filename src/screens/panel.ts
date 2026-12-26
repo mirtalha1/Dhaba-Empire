@@ -1,9 +1,9 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
 import { goalSoFar, goalText } from '../rules/goals.ts';
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
-import { EXTRAS, GOODS, ICE, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
+import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SEASON_DAYS } from '../content/calendar.ts';
-import { SPICE_IDS, perksOf, type Thing } from '../rules/things.ts';
+import { SPICE_IDS, blendOf, perksOf, type BrewId, type Thing } from '../rules/things.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
@@ -194,8 +194,9 @@ function fromCopy(g: Game): string {
 /** The way into the copy, once the parcel has been opened. */
 const copyRow = (g: Game): string => (g.dada?.opened ? `<div class="shelf"><span>Dada’s copy<small>${g.dada.done.length} of ${WEATHERS.length} pages answered.</small></span><button class="pack" data-do="copy">Read</button></div>` : '');
 
-function cupWords(brew: { recipe: readonly number[]; masala?: Spice | null; sweet?: Sweet | null }): string {
-  return `${brew.masala ? SPICES[brew.masala].name : 'Nothing'} in the pot. Milk ${brew.recipe[0]}, patti ${brew.recipe[1]}, ${brew.sweet ?? 'cheeni'} ${brew.recipe[2]}.`;
+function cupWords(c: { recipe: readonly number[]; masala?: readonly Spice[] | null; sweet?: Sweet | null; brew?: BrewId | null }): string {
+  const pot = (c.masala ?? []).map((m) => SPICES[m].name).join(' and ') || 'Nothing';
+  return `${pot} in the pot. Milk ${c.recipe[0]}, patti ${c.recipe[1]}, ${c.sweet ?? 'cheeni'} ${c.recipe[2]}.${c.brew ? ` ${BREWS[c.brew].name}.` : ''}`;
 }
 
 /** Every page that has come loose so far, the letter as far as it has been read, and at the end your own page. */
@@ -282,18 +283,28 @@ function sweetRow(g: Game): string {
 /** The goods this stall has a use for: gur only once there is a lump of it. */
 const stocked = (g: Game): Good[] => GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur'));
 
-/** What goes in the pot, once there is anything to put in it. */
+/** What goes in the pot, once there is anything to put in it: two at once, and malai on top. */
 function potRow(g: Game): string {
   const have = SPICE_IDS.filter((id) => g.things.includes(id));
   if (!have.length) return '';
-  const jar = larderNow(g);
-  const chip = (id: string, name: string) => `<button data-masala="${id}" class="${(g.settings.masala ?? '') === id ? 'on' : ''}" aria-pressed="${(g.settings.masala ?? '') === id}">${name}</button>`;
-  return `<div class="pot"><span>In the pot</span><div>${chip('', 'Nothing')}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`)).join('')}</div></div>`;
+  const jar = larderNow(g), pot = g.settings.masala ?? [];
+  const chip = (id: string, name: string, on: boolean) => `<button data-masala="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}">${name}</button>`;
+  const blend = blendOf(pot, g.settings.sweet);
+  const note = blend ? `<b>${blend}.</b> These go well together.` : have.filter((id) => id !== ON_TOP).length > 1 ? `Up to two${have.includes(ON_TOP) ? ', and malai on top' : ''}. Some pairs go well together.` : '';
+  return `<div class="pot many"><span>In the pot</span><div>${chip('', 'Nothing', !pot.length)}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`, pot.includes(id))).join('')}</div></div>${note ? `<p class="soft">${note}</p>` : ''}`;
+}
+
+/** How long it is left to brew. */
+function brewRow(g: Game): string {
+  const now = g.settings.brew ?? 'normal';
+  const chips = (Object.keys(BREWS) as BrewId[]).map((id) => `<button data-brew="${id}" class="${now === id ? 'on' : ''}" aria-pressed="${now === id}">${BREWS[id].name}</button>`).join('');
+  const note = { quick: 'Pours faster, for a long line. It tastes weaker.', normal: 'Quick for a packed day, slow dum for a quiet one.', dum: 'Tastes better. It pours slowly, so a line builds.' }[now];
+  return `<div class="pot"><span>Brewing</span><div>${chips}</div></div><p class="soft">${note}</p>`;
 }
 
 function controls(g: Game): string {
   const cup = cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
-  return `<div class="steps">${cup}${sweetRow(g)}${potRow(g)}${priceRow(g.settings.price)}</div>
+  return `<div class="steps">${cup}${sweetRow(g)}${potRow(g)}${brewRow(g)}${priceRow(g.settings.price)}</div>
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
 

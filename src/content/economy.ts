@@ -43,7 +43,7 @@ export const THINGS = [
   { id: 'elaichi', day: 13, rupees: 300, name: 'Jar of elaichi', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
   { id: 'adrak', day: 14, rupees: 500, name: 'Basket of adrak', does: 'Ginger for the pot. It warms people up in fog and rain.' },
   { id: 'gur', day: 15, rupees: 800, name: 'Lump of gur', does: 'Jaggery to sweeten with, in place of cheeni. Best on foggy mornings, and it costs twice as much. Comes with 500 g.' },
-  { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest.', more: 1.06, tip: 0.04 },
+  { id: 'charpai', day: 16, rupees: 2000, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip for the rest. Stood up out of the wet when it rains.', more: 1.06, tip: 0.04 },
   { id: 'chhappar', day: 17, rupees: 2500, name: 'Thatch roof on four posts', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
   { id: 'nasreen', day: 18, rupees: 1500, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 200 a day. They sell best in rain and fog.', pakora: 1, more: 1.03 },
   { id: 'laltain', day: 19, rupees: 900, name: 'A laltain on a stick', does: 'Lit before sunrise, so the early ones see you. More stop.', more: 1.03 },
@@ -61,8 +61,10 @@ export const THINGS = [
   { id: 'lassi', day: 31, rupees: 2000, name: 'A lassi matka and dahi', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
   // the second part of the climb: `after` is how many mornings into the chapter it comes on offer
   { id: 'bashir', ch: 2, after: 0, rupees: 3000, name: 'Hire Bashir Chacha', does: 'An old chai ustaad. He pours faster than anyone, for Rs 300 a day.', pour: 1.1, more: 1.05, wage: 300 },
+  { id: 'dalcheeni', ch: 2, after: 1, rupees: 2500, name: 'Sticks of dalcheeni', does: 'Cinnamon for the pot. Best when there is a chill.' },
   { id: 'pakka', ch: 2, after: 2, rupees: 15000, name: 'A brick room behind the stall', does: 'Walls, shelves and your own painted front. The khokha becomes a dhaba.', more: 1.1, patience: 6, rain: 1 },
   { id: 'signboard', ch: 2, after: 4, rupees: 6000, name: 'A truck-art signboard', does: 'Peacocks and your name, made to be read from a moving bus.', more: 1.1, needs: 'pakka' },
+  { id: 'malai', ch: 2, after: 5, rupees: 4000, name: 'A pan of malai', does: 'A spoon of cream on top of the cup, over whatever is in the pot. Rich, but heavy in the heat.' },
   { id: 'guddu', ch: 2, after: 6, rupees: 4000, name: 'Hire Guddu', does: 'A quick boy to carry the glasses round. People wait happily and tip more, for Rs 250 a day.', patience: 8, tip: 0.04, wage: 250 },
   { id: 'samovar', ch: 2, after: 9, rupees: 7000, name: 'A samovar', does: 'Pink Kashmiri chai with cream and nuts, for cold mornings and weddings.', kashmiri: 1, needs: 'pakka' },
   { id: 'tv', ch: 2, after: 12, rupees: 9000, name: 'A TV', does: 'For cricket and the news. People stop, and stay.', more: 1.06, patience: 4, needs: 'pakka' },
@@ -72,6 +74,7 @@ export const THINGS = [
   { id: 'fridge', ch: 2, after: 24, rupees: 14000, name: 'A fridge', does: 'No milk ever turns again.', sours: 0, needs: 'pakka' },
   // and the third
   { id: 'hall', ch: 3, after: 0, rupees: 40000, name: 'A family hall upstairs', does: 'Curtains, a view of the road, and whole families stopping for the evening.', more: 1.1, tip: 0.03, patience: 6, needs: 'pakka' },
+  { id: 'zafran', ch: 3, after: 2, rupees: 12000, name: 'A tin of zafran', does: 'Saffron for the pot. Costly, and welcome on any day.' },
   { id: 'parking', ch: 3, after: 3, rupees: 25000, name: 'Truck parking', does: 'A place to pull in. The convoys have noticed.', more: 1.08 },
   { id: 'billboard', ch: 3, after: 6, rupees: 15000, name: 'A board up the road', does: 'Two miles before they reach you, they are already thinking of chai.', more: 1.05 },
   { id: 'mural', ch: 3, after: 9, rupees: 12000, name: 'A peacock on the wall', does: 'Ustaad work, and worth a photograph. People tip for it.', tip: 0.04, needs: 'pakka' },
@@ -85,17 +88,34 @@ export const THINGS = [
 export const PAKORA = { price: 80, odds: { clear: 0.18, fog: 0.3, rain: 0.5, heat: 0.06, dust: 0.12 }, wage: 200 } as const;
 
 /**
- * What can go in the pot, one at a time. `cup` is what it adds to the cost of a cup. `love` is how much more the cup
- * is worth to people in each weather: more of them pay the price, and they go away happier.
+ * What can go in the pot: up to two of these, and malai on top of them. `cup` is what each adds to the cost of a cup.
+ * `love` is how much more the cup is worth to people in each weather: more pay the price, and go away happier.
  */
 export const SPICES = {
   elaichi: { name: 'Elaichi', cup: 2, love: { clear: 0.07, fog: 0.05, rain: 0.05, heat: 0.04, dust: 0.05 } },
   adrak: { name: 'Adrak', cup: 2, love: { clear: 0.02, fog: 0.11, rain: 0.13, heat: -0.08, dust: 0.05 } },
   pudina: { name: 'Pudina', cup: 2, love: { clear: 0.04, fog: -0.05, rain: -0.04, heat: 0.15, dust: 0.08 } },
+  dalcheeni: { name: 'Dalcheeni', cup: 3, love: { clear: 0.05, fog: 0.09, rain: 0.07, heat: 0, dust: 0.05 } },
+  malai: { name: 'Malai', cup: 6, love: { clear: 0.08, fog: 0.07, rain: 0.09, heat: -0.08, dust: 0.04 } },
+  zafran: { name: 'Zafran', cup: 12, love: { clear: 0.1, fog: 0.1, rain: 0.1, heat: 0.05, dust: 0.06 } },
+} as const;
+/** Goes on top of the cup, so it does not take one of the two places in the pot. */
+export const ON_TOP = 'malai';
+export const IN_POT = 2;
+
+/** Pairs that go well enough together to have a name, by their ids in order. A named cup is worth a little more. */
+export const BLENDS: Readonly<Record<string, string>> = { 'adrak+elaichi': 'Masala chai', 'dalcheeni+gur': 'Gur wali chai', 'elaichi+malai': 'Malai special', 'malai+zafran': 'Shahi chai', 'elaichi+pudina': 'Thandi hawa chai', 'adrak+dalcheeni': 'Sardi ki chai' };
+export const BLEND_LIFT = 0.04;
+
+/** How long the chai is left to brew. `speed` is how much faster it pours than usual, `taste` what that does to the cup. */
+export const BREWS = {
+  quick: { name: 'Quick', speed: 1.3, taste: -0.08 },
+  normal: { name: 'Normal', speed: 1, taste: 0 },
+  dum: { name: 'Slow dum', speed: 0.7, taste: 0.09 },
 } as const;
 
 /** What gur adds to a cup's welcome when it sweetens in cheeni's place, and what a new lump of it holds. */
-export const GUR = { love: { clear: 0.02, fog: 0.16, rain: 0.07, heat: -0.07, dust: 0.03 }, first: 80 } as const;
+export const GUR = { love: { clear: 0.04, fog: 0.09, rain: 0.05, heat: -0.04, dust: 0.04 }, first: 80 } as const;
 
 /** A glass of lassi: what it sells for, and how many buyers take one too. */
 export const LASSI = { price: 90, odds: { clear: 0.1, fog: 0, rain: 0, heat: 0.6, dust: 0.25 } } as const;
@@ -126,6 +146,9 @@ export const EXTRAS = {
   elaichi: { name: 'Elaichi', thing: 'elaichi', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
   adrak: { name: 'Adrak', thing: 'adrak', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
   pudina: { name: 'Pudina', thing: 'pudina', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
+  dalcheeni: { name: 'Dalcheeni', thing: 'dalcheeni', pack: 25, rupees: 75, unit: 'cup', units: 'cups', sours: false },
+  malai: { name: 'Malai', thing: 'malai', pack: 25, rupees: 150, unit: 'cup', units: 'cups', sours: false },
+  zafran: { name: 'Zafran', thing: 'zafran', pack: 25, rupees: 300, unit: 'cup', units: 'cups', sours: false },
 } as const;
 
 /** While you are away a cousin minds the stall, brings his own milk and keeps half. */

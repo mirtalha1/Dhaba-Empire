@@ -1,5 +1,5 @@
 // What the small things on the stall add up to.
-import { GAS, GUR, MOOD, MORNING, SOURS, SPICES, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { BLENDS, BLEND_LIFT, BREWS, GAS, GUR, IN_POT, MOOD, ON_TOP, MORNING, SOURS, SPICES, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
 import type { Weather } from './weather.ts';
 
 export type ThingId = (typeof THINGS)[number]['id'];
@@ -31,6 +31,9 @@ export interface Perks {
   cheaper: number;
 }
 
+/** What is of use in this weather: in the rain the charpais are stood up out of the wet, so they bring nobody in. */
+export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai' && id !== 'charpai2'));
+
 export function perksOf(owned: readonly ThingId[]): Perks {
   const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, rain: WEATHER_PEOPLE.rain, pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0 };
   for (const thing of THINGS) {
@@ -57,10 +60,30 @@ export function perksOf(owned: readonly ThingId[]): Perks {
 
 export type Spice = keyof typeof SPICES;
 export const SPICE_IDS = Object.keys(SPICES) as Spice[];
-/** How much more the cup is worth with this in the pot, on a morning like this. */
-export const liftOf = (spice: Spice | null | undefined, weather: Weather): number => (spice ? SPICES[spice].love[weather] : 0);
-export const gurLift = (sweet: 'gur' | null | undefined, weather: Weather): number => (sweet ? GUR.love[weather] : 0);
-export const spiceCost = (spice: Spice | null | undefined): number => (spice ? SPICES[spice].cup : 0);
+export type BrewId = keyof typeof BREWS;
+/** Everything about a cup, besides its three bars, that changes what people make of it. */
+export interface Flavour { masala?: readonly Spice[] | null; sweet?: 'gur' | null; brew?: BrewId | null }
+
+/** The name a pot goes by, where its two go well together, or nothing. */
+export function blendOf(pot: readonly Spice[], sweet: 'gur' | null | undefined): string {
+  const two = pot.filter((m) => m !== ON_TOP), top = pot.filter((m) => m === ON_TOP);
+  const named = [pot, two, ...two.map((m) => [m, ...top])].map((x) => [...x].sort().join('+')).find((k) => BLENDS[k]);
+  return named ? BLENDS[named] : sweet && pot.includes('dalcheeni') ? BLENDS['dalcheeni+gur'] : '';
+}
+/** What a tap on a spice does to the pot: in or out. A third one pushes out the one that has been in longest. */
+export function potWith(pot: readonly Spice[], spice: Spice): Spice[] {
+  if (pot.includes(spice)) return pot.filter((m) => m !== spice);
+  const two = pot.filter((m) => m !== ON_TOP);
+  const out = spice !== ON_TOP && two.length >= IN_POT ? two[0] : null;
+  return [...pot.filter((m) => m !== out), spice];
+}
+/** How much more the cup is worth for what is in it and how it was brewed, on a morning like this. */
+export function cupLift(c: Flavour, weather: Weather): number {
+  const pot = c.masala ?? [];
+  return pot.reduce((a, m) => a + SPICES[m].love[weather], 0) + (c.sweet ? GUR.love[weather] : 0)
+    + (blendOf(pot, c.sweet) ? BLEND_LIFT : 0) + BREWS[c.brew ?? 'normal'].taste;
+}
+export const spiceCost = (pot: readonly Spice[] | null | undefined): number => (pot ?? []).reduce((a, m) => a + SPICES[m].cup, 0);
 
 const roofed = (owned: readonly ThingId[]): boolean => owned.includes('chhappar') || owned.includes('tin') || owned.includes('pakka');
 const ready = (t: Thing, owned: readonly ThingId[]): boolean => !('needs' in t) || (t.needs === 'roof' ? roofed(owned) : owned.includes(t.needs));
