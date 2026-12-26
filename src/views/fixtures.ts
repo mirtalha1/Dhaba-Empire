@@ -1,5 +1,6 @@
 // What stands at the stall and on it, for a given set of things and decorations, with how far forward each is. The
 // street draws these, and the shop takes its pictures from the same list, so a picture shows what you will get.
+import { paintFineThela } from './paint/fine/thela.ts';
 import { COTS } from '../rules/places.ts';
 import type { DecorKind } from '../content/decor.ts';
 import type { Ctx } from './paint/draw.ts';
@@ -24,6 +25,9 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
     add(`room-${things.join('+')}`, b - 12, (c, d) => paintFineRoom(c, l, d, has, dress.wall));
     add(`upper-${things.join('+')}`, b + 5.6, (c, d) => paintFineUpper(c, l, d, has));
   }
+  // Baba Karam Din's cart goes in the list of things as what is on it just now
+  const thela = things.find((t) => t.startsWith('thela:'));
+  if (thela) add(`${thela}-${rain ? 'wet' : 'dry'}`, b - 1, (c, d) => paintFineThela(c, l, d, thela.slice(6), rain));
   if (has('tandoor')) add('tandoor', b - 4, (c, d) => paintFineTandoor(c, l, d));
   if (has('parking')) add('parking', l.road - 1, (c, d) => paintFineParking(c, l, d));
   if (has('billboard')) add('billboard', 2.5, (c, d) => paintFineBillboard(c, l, d));

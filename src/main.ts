@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { answerBaba, answerSacks, babaStage } from './rules/baba.ts';
+import { WORDS } from './content/baba.ts';
+import { BABA_LOOK } from './views/street.ts';
 import { paintTv } from './screens/tv.ts';
 import { fromPage } from './rules/notebook.ts';
 import './screens/style.css';
@@ -38,7 +41,7 @@ import { CREW_LINES } from './content/lines.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
-import { dishWith, type DishId, type LassiKind } from './rules/dishes.ts';
+import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
 import { zoomHtml, type Thing, type OnStreet } from './screens/zoom.ts';
@@ -220,6 +223,12 @@ function showHome(): void {
   street.setLesson(lessonOn(home.people) && !['rain', 'dust'].includes(weatherOf(g)) && fest !== 'ramzan', home.people.amma.met > 0);
 }
 
+/** The things on the street, with Baba Karam Din's cart among them once he has come. */
+const withCart = (things: readonly string[]): string[] => {
+  const stage = babaStage(g);
+  return stage === 'here' ? [...things, `thela:${seasonOf(g.day).id}`] : stage === 'waiting' ? [...things, 'thela:cover'] : [...things];
+};
+
 function show(): void {
   sound.follow(mood());
   if (visiting) return showHome();
@@ -237,7 +246,7 @@ function show(): void {
   const choosing = tab === 'grow' && g.phase === 'before';
   street.plain = choosing;
   const tried = choosing && trying ? wares(g).find((w) => w.id === trying) : undefined;
-  street.setThings(tried?.of === 'thing' ? [...g.things, tried.id] : g.things, tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
+  street.setThings(withCart(tried?.of === 'thing' ? [...g.things, tried.id] : g.things), tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
   if (headroom() !== tallest) fit();
   street.setSlate(g.things.includes('slate') ? g.settings.price : null);
   street.setIce(iced());
@@ -304,7 +313,7 @@ function render(): void {
   // the faces are cut from the same pictures the street uses
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-face]').forEach((el) => {
-    const d = 4, whole = paintFinePerson(PEOPLE[el.dataset.face as Who].look, 'stand', d);
+    const d = 4, whole = paintFinePerson(el.dataset.face === 'baba' ? BABA_LOOK : PEOPLE[el.dataset.face as Who].look, 'stand', d);
     el.width = el.height = 18 * d;
     el.getContext('2d')!.drawImage(whole, (SPRITE.footX - 9) * d, (SPRITE.footY - 33) * d, 18 * d, 18 * d, 0, 0, 18 * d, 18 * d);
   });
@@ -377,7 +386,7 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, lassi: lassiKind, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
@@ -425,8 +434,9 @@ function press(e: Event): void {
     sound.play('tap');
     save();
     drawZoom();
-  } else if (lassiKind) {
-    change(g, { ...g.settings, lassi: lassiKind === 'meethi' ? null : (lassiKind as LassiKind) });
+  } else if (kind) {
+    const [id, k] = kind.split('.') as [Kinded, string];
+    change(g, { ...g.settings, [id]: k === plainKind(id) ? null : k });
   } else if (brewed) {
     change(g, { ...g.settings, brew: brewed === 'normal' ? null : (brewed as BrewId) });
   } else if (sweet !== undefined) {
@@ -489,6 +499,9 @@ function press(e: Event): void {
       const said = answerVisit(g, act === 'say-yes');
       if (said) { toast(said); sound.play('tap'); save(); }
     }
+    else if (act === 'baba.yes' || act === 'baba.no') {
+      if (answerBaba(g, act === 'baba.yes')) { zoomed = null; toast(act === 'baba.yes' ? WORDS.yes : WORDS.no); sound.play('tap'); drawZoom(); }
+    } else if (act === 'baba.halves' || act === 'baba.leave') { if (answerSacks(g, act === 'baba.halves')) sound.play(act === 'baba.halves' ? 'coin' : 'tap'); }
     else if (act === 'fetch') { if (fetchMore(g)) sound.play('buy'); }
     else if (act === 'ice' || act === 'ice-less') { if (buyIce(g, act === 'ice' ? 1 : -1)) sound.play('buy'); }
     else if (act === 'ice-more') { if (fetchIce(g)) sound.play('buy'); }

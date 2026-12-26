@@ -1,5 +1,7 @@
 // What the small things on the stall add up to.
-import { BLENDS, BLEND_LIFT, BREWS, GAS, GUR, IN_POT, MOOD, ON_TOP, MORNING, SOURS, SPICES, TARP, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { BLENDS, BLEND_LIFT, BREWS, GAS, GUR, IN_POT, MOOD, NIMBU_HEAT, ON_TOP, MORNING, SOURS, SPICES, TARP, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
+import type { DishId } from './dishes.ts';
+import { serves } from './sides.ts';
 import type { Weather } from './weather.ts';
 
 export type ThingId = (typeof THINGS)[number]['id'];
@@ -20,6 +22,8 @@ export interface Perks {
   snacks: number;
   /** How many times the usual number come on a rainy morning. */
   rain: number;
+  /** What is made and sold beside the chai. */
+  sides: DishId[];
   /** Whether there are pakoray to sell. */
   pakora: number;
   /** Whether there is lassi, and how many come on a hot day. */
@@ -51,7 +55,7 @@ export function peopleIn(weather: Weather, perks: Perks): number {
 }
 
 export function perksOf(owned: readonly ThingId[]): Perks {
-  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, tarp: owned.includes('tarp') };
+  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, sides: serves(owned), pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, tarp: owned.includes('tarp') };
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
     const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; sours?: number; gas?: number; rusk?: number; snacks?: number; rain?: number; pakora?: number; lassi?: number; kashmiri?: number; naan?: number; wage?: number; cheaper?: number };
@@ -72,6 +76,7 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     out.wage += t.wage ?? 0;
     out.cheaper += t.cheaper ?? 0;
   }
+  if (out.sides.includes('nimbu')) out.heat = Math.max(out.heat, NIMBU_HEAT);
   return out;
 }
 

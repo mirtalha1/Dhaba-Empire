@@ -55,6 +55,10 @@ export const THINGS = [
   { id: 'tarp', day: 21, rupees: 2200, name: 'A tarpaulin over the charpais', does: 'Stretched on two bamboos. People stay seated under it in the rain, and fewer stay away in rain, dust or heat.', needs: 'charpai' },
   { id: 'dari', day: 21, rupees: 600, name: 'A striped dari', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
   { id: 'tin', day: 22, rupees: 8000, name: 'Tin roof', does: 'Tin sheets in place of the thatch, worth saving for. Nothing drips, and more people stop.', rain: 1, more: 1.05 },
+  { id: 'tawa', day: 8, rupees: 1400, name: 'A tawa for parathas', does: 'Hot parathas for those who came out without breakfast. It comes with atta for 10.', serves: 'paratha' },
+  { id: 'nimbu', day: 13, rupees: 600, name: 'Nimbu and a jug', does: 'Nimbu pani for hot and dusty days. Lemons go soft if they are left over.', serves: 'nimbu' },
+  { id: 'qehwa', day: 19, rupees: 1100, name: 'A pot for Peshawari qehwa', does: 'Green tea with elaichi, for foggy mornings, rain and weddings.', serves: 'qehwa' },
+  { id: 'samosa', day: 22, rupees: 2500, name: 'A second karahi, for samose', does: 'Nasreen Apa fills and fries potato samose too.', serves: 'samosa', needs: 'nasreen' },
   { id: 'mitthu', day: 23, rupees: 800, name: 'Mitthu in a cage', does: 'A green parrot who has learned to say chai. People stop to hear him.', more: 1.04, needs: 'roof' },
   { id: 'parandi', day: 24, rupees: 300, name: 'Parandi tassels', does: 'Bright tassels along the eaves. A few more stop.', more: 1.02, needs: 'roof' },
   { id: 'ghari', day: 25, rupees: 400, name: 'An old clock', does: 'People with a bus to catch can see they have time, and wait longer.', patience: 4, needs: 'roof' },
@@ -77,6 +81,8 @@ export const THINGS = [
   { id: 'tandoor', ch: 2, after: 18, rupees: 20000, name: 'A clay tandoor', does: 'Hot naan from your own oven. The smell does half the selling.', naan: 1, more: 1.02, needs: 'pakka' },
   { id: 'meter', ch: 2, after: 21, rupees: 10000, name: 'An electricity meter', does: 'Your own line and lamps over the yard, so you stay open till eleven at night. The bill is Rs 150 a day.', more: 1.04, needs: 'pakka' },
   { id: 'fridge', ch: 2, after: 24, rupees: 14000, name: 'A fridge', does: 'No milk ever turns again.', sours: 0, needs: 'pakka' },
+  { id: 'kabab', ch: 2, after: 8, rupees: 5000, name: 'A flat pan for chapli kabab', does: 'Peshawar style, big as a plate, and the priciest thing on the road. Meat does not keep without a fridge.', serves: 'kabab', needs: 'nasreen' },
+  { id: 'kulfi', ch: 2, after: 11, rupees: 4500, name: 'A matka of kulfi', does: 'Milk cooked down and frozen on a stick, for hot days. It melts overnight without a fridge.', serves: 'kulfi' },
   // and the third
   { id: 'hall', ch: 3, after: 0, rupees: 40000, name: 'A family hall upstairs', does: 'Curtains, a view of the road, and whole families stopping for the evening.', more: 1.1, tip: 0.03, patience: 6, needs: 'pakka' },
   { id: 'zafran', ch: 3, after: 2, rupees: 12000, name: 'A tin of zafran', does: 'Saffron for the pot. Costly, and welcome on any day.' },
@@ -91,6 +97,25 @@ export const THINGS = [
  * weather, and what Nasreen Apa is paid for a day.
  */
 export const PAKORA = { price: 80, odds: { clear: 0.18, fog: 0.3, rain: 0.5, heat: 0.06, dust: 0.12 }, wage: 200 } as const;
+
+/** What is made beside the chai besides those: what each sells for, and how many buyers of chai take one in each weather. */
+export const FOOD = {
+  paratha: { price: 70, odds: { clear: 0.16, fog: 0.24, rain: 0.2, heat: 0.1, dust: 0.14 } },
+  samosa: { price: 70, odds: { clear: 0.18, fog: 0.18, rain: 0.2, heat: 0.08, dust: 0.14 } },
+  kabab: { price: 240, odds: { clear: 0.07, fog: 0.1, rain: 0.08, heat: 0.04, dust: 0.08 } },
+  nimbu: { price: 50, odds: { clear: 0.06, fog: 0, rain: 0, heat: 0.35, dust: 0.18 } },
+  qehwa: { price: 60, odds: { clear: 0.06, fog: 0.2, rain: 0.14, heat: 0, dust: 0.08 } },
+  kulfi: { price: 120, odds: { clear: 0.1, fog: 0.02, rain: 0.03, heat: 0.3, dust: 0.15 } },
+} as const;
+
+/** Nobody eats everything: the most that the chance of a plate, or of a second drink, comes to for one buyer. */
+export const APPETITE = { plate: 0.55, drink: 0.65 } as const;
+
+/** With lassi on the stall, fewer ask for nimbu pani. */
+export const NIMBU_BESIDE_LASSI = 0.5;
+
+/** Nimbu pani keeps some of them from staying at home in the heat, though not as many as lassi does. */
+export const NIMBU_HEAT = 0.9;
 
 /**
  * What can go in the pot: up to two of these, and malai on top of them. `cup` is what each adds to the cost of a cup.
@@ -152,6 +177,12 @@ export const EXTRAS = {
   dahi: { name: 'Dahi', thing: 'lassi', pack: 10, rupees: 400, unit: 'glass', units: 'glasses', sours: true },
   mewa: { name: 'Cream and nuts', thing: 'samovar', pack: 10, rupees: 200, unit: 'cup of pink chai', units: 'cups of pink chai', sours: false },
   atta: { name: 'Atta', thing: 'tandoor', pack: 10, rupees: 150, unit: 'naan', units: 'naan', sours: false },
+  ghee: { name: 'Atta and ghee', thing: 'tawa', pack: 10, rupees: 250, unit: 'paratha', units: 'parathas', sours: false },
+  lemon: { name: 'Nimbu', thing: 'nimbu', pack: 10, rupees: 200, unit: 'glass', units: 'glasses', sours: true },
+  sabz: { name: 'Sabz chai', thing: 'qehwa', pack: 25, rupees: 250, unit: 'cup of qehwa', units: 'cups of qehwa', sours: false },
+  aloo: { name: 'Potatoes and maida', thing: 'samosa', pack: 10, rupees: 300, unit: 'plate', units: 'plates', sours: false },
+  qeema: { name: 'Qeema', thing: 'kabab', pack: 10, rupees: 1400, unit: 'kabab', units: 'kababs', sours: true },
+  kulfi: { name: 'Kulfi', thing: 'kulfi', pack: 10, rupees: 500, unit: 'stick', units: 'sticks', sours: true },
   elaichi: { name: 'Elaichi', thing: 'elaichi', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
   adrak: { name: 'Adrak', thing: 'adrak', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },
   pudina: { name: 'Pudina', thing: 'pudina', pack: 25, rupees: 50, unit: 'cup', units: 'cups', sours: false },

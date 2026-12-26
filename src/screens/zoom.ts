@@ -1,13 +1,16 @@
 // The things on the stall that come up close when tapped: the price slate, the matka and the rest.
+import { babaWords } from './baba.ts';
 import { tvHtml } from './tv.ts';
-import { EXTRAS, GOODS, LASSI, PAKORA, PRICE, RUSK, SNACK } from '../content/economy.ts';
+import { EXTRAS, GOODS, PRICE, RUSK, SNACK } from '../content/economy.ts';
+import { DISHES } from '../content/dishes.ts';
+import { serves, sidePrice } from '../rules/sides.ts';
 import { keeps, servings } from '../rules/larder.ts';
 import { cupCostOf, iceDay, larderNow, shelfNow, type Game } from '../rules/game.ts';
 import { amount, cupsFrom, GOOD_IDS } from '../rules/stock.ts';
 import { picture, iceLive, iceLater, iceRow } from './panel.ts';
 
 /** What can be tapped, apart from the stall itself and the milestone. The radio opens the sound box instead. */
-export type Thing = 'slate' | 'matka' | 'rusks' | 'packets' | 'radio' | 'mitthu' | 'tv' | 'fridge' | 'store' | 'shelf';
+export type Thing = 'slate' | 'matka' | 'rusks' | 'packets' | 'radio' | 'mitthu' | 'tv' | 'fridge' | 'store' | 'shelf' | 'thela';
 /** The ones that stand on the street and can be tapped there. Your shelf is opened from the market. */
 export type OnStreet = Exclude<Thing, 'shelf'>;
 
@@ -19,10 +22,8 @@ function slate(g: Game): string {
   const price = g.settings.price, line = (name: string, value: number) => `<div class="ln"><span>${name}</span><output>${rupees(value)}</output></div>`;
   return `<h2>Chai Dhaba</h2>
     <div class="ln chai"><span>Chai</span><button data-price="-1" aria-label="Lower the price"${price <= PRICE.min ? ' disabled' : ''}>−</button><output>${rupees(price)}</output><button data-price="1" aria-label="Raise the price"${price >= PRICE.max ? ' disabled' : ''}>+</button></div>
-    ${g.things.includes('rusks') ? line('Cake rusk', RUSK.price) : ''}
     ${g.things.includes('packets') ? line('Snack packets', SNACK.price) : ''}
-    ${g.things.includes('nasreen') ? line('Pakoray', PAKORA.price) : ''}
-    ${g.things.includes('lassi') ? line('Lassi', LASSI.price) : ''}
+    ${serves(g.things).map((id) => line(DISHES[id].name, sidePrice(id, g.settings))).join('')}
     <p>A cup costs you ${rupees(cupCostOf(g))} to make. ${g.phase === 'open' ? 'A new price counts from the next cup you pour.' : 'People see this price as they walk up.'}</p>
     ${shut}`;
 }
@@ -40,6 +41,7 @@ export function zoomHtml(g: Game, what: Thing): string {
   if (what === 'packets') return `<h2>Nimko, paapar and biscuits</h2><p>${rupees(SNACK.price)} a packet, printed on each one. About one buyer in four takes one, and they never spoil. There ${larderNow(g).packet === 1 ? 'is' : 'are'} ${servings('packet', larderNow(g).packet ?? 0)} on the strips. The market sells ${EXTRAS.packet.pack} for ${rupees(EXTRAS.packet.rupees)}.</p>${shut}`;
   if (what === 'rusks') return `<h2>Cake rusk</h2><p>${rupees(RUSK.price)} each, and about one buyer in four takes one. There ${larderNow(g).rusk === 1 ? 'is' : 'are'} ${servings('rusk', larderNow(g).rusk ?? 0)} in the jar. The market sells ${EXTRAS.rusk.pack} for ${rupees(EXTRAS.rusk.rupees)}.</p>${shut}`;
   if (what === 'mitthu') return `<h2>Mitthu</h2><p class="say">“${['Mithu ko chai do!', 'Chai! Chai!', 'Khush aamdeed!'][g.saves % 3]}”</p>${shut}`;
+  if (what === 'thela') return `${babaWords(g)}${shut}`;
   if (what === 'tv') return `${tvHtml()}${shut}`;
   const left = cupsFrom(shelfNow(g), g.settings.recipe, g.settings.sweet), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
   const about = what === 'fridge' ? 'No milk ever turns in here. ' : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';

@@ -1,4 +1,5 @@
 // The street view. It draws what the rules say is happening and decides nothing about money.
+import { thelaAt } from './paint/fine/thela.ts';
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import { spotOf, type Customer, type Morning } from '../rules/morning.ts';
@@ -89,6 +90,7 @@ const EID_TOPS = ['#f4f1e8', '#8fd0c8', '#f2b8c6', '#c9d98a', '#ffd36b', '#b9a8f
 export const BASHIR: Look = { skin: '#c98a5b', top: '#e9e2cf', vest: '#5d8a62', hat: 1, grey: true, beard: true };
 export const GUDDU: Look = { skin: '#dda873', top: '#e2a23b', hat: 0 };
 export const COOK: Look = { skin: '#c98a5b', top: '#b8485a', dup: '#e2a23b', f: true };
+export const BABA_LOOK: Look = { skin: '#b57a4e', top: '#e9dcc0', vest: '#7a4a2c', hat: 1, grey: true, beard: true };
 const WALK_SPEED = 34;
 const KEEPER_SPEED = 62;
 /** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
@@ -234,6 +236,15 @@ export class Street extends Phaser.Scene {
     for (const a of this.hands) { a.sprite.destroy(); a.shadow.destroy(); }
     this.hands = [];
     const { stall } = this.place;
+    // Baba Karam Din stands behind his cart, once it is uncovered
+    if (this.things.some((t) => t.startsWith('thela:') && t !== 'thela:cover')) {
+      const at = thelaAt(this.place), a = this.actor('baba', BABA_LOOK, { x: at.x + at.w / 2 + 1, y: stall.base - 4 });
+      a.dir = -1;
+      this.show(a, 'stand');
+      a.sprite.setDepth(stall.base - 4);
+      a.shadow.setVisible(false);
+      this.hands.push(a);
+    }
     for (const [id, look, dx] of [['bashir', BASHIR, 17], ['guddu', GUDDU, 56]] as const) {
       if (!this.things.includes(id)) continue;
       const a = this.actor(id, look, { x: stall.x + dx, y: stall.base - 5 });
@@ -335,6 +346,7 @@ export class Street extends Phaser.Scene {
     const { x, width, base } = this.place.stall;
     const at: Record<OnStreet, readonly [number, number, number, number]> = {
       slate: [x + 19, base - 11, 10, 8], matka: [x - 12, base - 19, 9, 20], rusks: [x + width + 1, base - 16, 9, 16], packets: [x - 12, base - 38, 12, 17], radio: [x + width + 10, base - 17, 10, 17],
+      thela: [x + width + 56, base - 30, 30, 30],
       mitthu: [x + width + 5, base - 38, 10, 10], tv: [x + 21, base - 38, 14, 10], fridge: [x - 2, base - 21, 9, 20], store: [x - 12, base - 30, 9, 29],
     };
     return at[what];
@@ -345,8 +357,8 @@ export class Street extends Phaser.Scene {
     // a finger is wider than these look from the road
     const room = this.focus === 'road' ? 2 : 1;
     if (this.focus === 'stone') return null;
-    return (['slate', 'matka', 'radio', 'rusks', 'packets', 'mitthu', 'tv', 'fridge', 'store'] as const).find((what) => {
-      if (!this.things.includes(what)) return false;
+    return (['slate', 'matka', 'radio', 'rusks', 'packets', 'mitthu', 'tv', 'fridge', 'store', 'thela'] as const).find((what) => {
+      if (what === 'thela' ? !this.things.some((t) => t.startsWith('thela:')) : !this.things.includes(what)) return false;
       const [left, top, w, h] = this.boxOf(what);
       return at.x > left - room && at.x < left + w + room && at.y > top - room && at.y < top + h + room;
     }) ?? null;

@@ -270,7 +270,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await fits('done');
   const s = await page.evaluate(() => window.chaiCheck.state());
   const r = s.game.report;
-  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
+  if (s.phase !== 'done' || s.stall.cash !== r.after || r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) + (r.rusks ?? 0) + (r.pakora ?? 0) + (r.lassi ?? 0) + (r.pink ?? 0) + (r.naan ?? 0) + (r.baba ?? 0) + Object.values(r.sides ?? {}).reduce((a, v) => a + v, 0) - r.gas - (r.spice ?? 0) - r.lent !== r.after || r.before !== 1500) problems.push(`${name}: money does not add up: ${JSON.stringify(r)}`);
   await page.click('[data-do="next"]');
   await page.waitForTimeout(800);
   await shot('6-next');
@@ -308,8 +308,8 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('.saving');
   await page.waitForTimeout(600);
   await page.click('[data-save=""]');
-  // building first: some things wait for a roof
-  for (const group of ['decor', 'building', 'stall', 'comfort', 'kitchen', 'helpers']) {
+  // building first: some things wait for a roof, and the samose for Nasreen Apa
+  for (const group of ['decor', 'building', 'stall', 'comfort', 'helpers', 'kitchen']) {
     await page.click(`[data-group="${group}"]`);
     await page.waitForTimeout(1200);
     await shot(`8b-shop-${group}`);
@@ -336,7 +336,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
-  if (has.length !== 33) problems.push(`${name}: not everything could be bought: ${has.join()}`);
+  if (has.length !== 37) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
   await page.click('[data-masala="adrak"]');
   await shot('9-things');

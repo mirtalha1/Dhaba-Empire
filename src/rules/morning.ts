@@ -3,12 +3,13 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { ICE, KASHMIRI, LASSI, NAAN, MOOD, MORNING, PAKORA, BREWS, SNACK } from '../content/economy.ts';
+import { ICE, MOOD, MORNING, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
-import { dishComplaint, dishPull, kindOf, type DishId, type LassiKind } from './dishes.ts';
-import { DISH_PULL, LASSI_KINDS } from '../content/dishes.ts';
+import { dishComplaint, dishPull, kinded, kindNow, type DishId } from './dishes.ts';
+import { countSide, SIDE_IDS, SIDES, sideOdds, type Course } from './sides.ts';
+import { DISH_PULL } from '../content/dishes.ts';
 import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
 import { MATCH_RUSH } from '../content/events.ts';
@@ -72,7 +73,9 @@ export interface Settings {
   sweet?: Sweet | null;
   /** How each side is made, part by part, and which lassi: the plain middle step unless set. */
   dishes?: Partial<Record<DishId, readonly number[]>>;
-  lassi?: LassiKind | null;
+  lassi?: string | null;
+  paratha?: string | null;
+  naan?: string | null;
 }
 
 export interface Tally {
@@ -95,9 +98,14 @@ export interface Tally {
   rusks?: number;
   /** Snack packets taken off the strips. */
   snacks?: number;
+  /** How many of the other things sold beside the chai, by name, and what their fillings fetched. */
+  sides?: Partial<Record<DishId, number>>;
+  topped?: Partial<Record<DishId, number>>;
   /** Plates of pakoray sold, glasses of lassi, and of whatever was made ready for the festival. */
   pakoras?: number;
   lassis?: number;
+  /** Plates Baba Karam Din has sold beside you. */
+  baba?: number;
   /** Those of them that had mango in, which sell for more. */
   aam?: number;
   extras?: number;
@@ -167,6 +175,8 @@ export interface Morning {
   nudge?: number;
   /** The day's goal, the choices that come up, and the milk that will have turned by night. */
   goal?: DayGoal;
+  /** Baba Karam Din's cart, when it is beside the stall: the chance a buyer takes his plate, and what it brings you. */
+  baba?: { odds: number; share: number };
   visits?: Visit[];
   turns?: number;
 }
@@ -418,22 +428,24 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // the dice are only thrown for a rusk when there is a jar to sell from. A side made the way the day wants is taken
   // by more, and one made badly is grumbled about
   const eats = (id: DishId, odds: number, good: Extra): boolean => {
-    if (!(throwDie(m) < odds * dishPull(id, m.settings, m.weather, m.event ?? null) && take(m, good))) return false;
+    if (!(throwDie(m) < odds && take(m, good))) return false;
     const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
     if (grumble && throwDie(m) < DISH_PULL.grumble) aside = [grumble];
     return true;
   };
   let aside: readonly string[] | null = null;
-  if (m.perks.rusk && eats('rusk', m.perks.rusk, 'rusk')) m.tally.rusks = (m.tally.rusks ?? 0) + 1;
+  if (m.perks.rusk && eats('rusk', m.perks.rusk * dishPull('rusk', m.settings, m.weather, m.event ?? null), 'rusk')) countSide(m.tally, 'rusk', 0);
   if (m.perks.snacks && throwDie(m) < SNACK.odds[m.weather] && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
-  if (m.perks.pakora && eats('pakora', PAKORA.odds[m.weather], 'besan')) m.tally.pakoras = (m.tally.pakoras ?? 0) + 1;
-  if (m.perks.lassi && eats('lassi', LASSI.odds[m.weather], 'dahi')) {
-    const kind = LASSI_KINDS[kindOf(m.settings)];
-    m.tally.lassis = (m.tally.lassis ?? 0) + 1;
-    if (kind.extra) m.tally.aam = (m.tally.aam ?? 0) + 1;
+  // one plate and one second drink at the most, and a kulfi on top
+  const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null), had = new Set<Course>();
+  for (const id of SIDE_IDS) {
+    const { course, good } = SIDES[id];
+    if (id === 'rusk' || odds[id] === undefined || had.has(course) || !eats(id, odds[id], good)) continue;
+    had.add(course);
+    countSide(m.tally, id, kinded(id) ? kindNow(id, m.settings).extra : 0);
   }
-  if (m.perks.kashmiri && eats('pink', KASHMIRI.odds[m.weather], 'mewa')) m.tally.pinks = (m.tally.pinks ?? 0) + 1;
-  if (m.perks.naan && eats('naan', NAAN.odds[m.weather], 'atta')) m.tally.naans = (m.tally.naans ?? 0) + 1;
+  // Baba Karam Din's plate is taken in place of one of yours
+  if (m.baba && !had.has('plate') && throwDie(m) < m.baba.odds) m.tally.baba = (m.tally.baba ?? 0) + 1;
   if (m.festival && m.ready && throwDie(m) < (festivalById(m.festival).prep?.odds ?? 0)) m.tally.extras = (m.tally.extras ?? 0) + 1;
   if (c.who && theirs) {
     const page = PEOPLE[c.who];

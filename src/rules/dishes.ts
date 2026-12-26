@@ -1,19 +1,26 @@
 // The recipes of what is sold beside the chai: how near one is to what the day wants, and so how many take it.
-import { AAM, DISH_PULL, DISHES, LASSI_KINDS, SALT, type Part } from '../content/dishes.ts';
+import { DISH_PULL, DISHES, KINDS, type Kind, type Part } from '../content/dishes.ts';
 import type { Weather } from './weather.ts';
 
 export type DishId = keyof typeof DISHES;
 export const DISH_IDS = Object.keys(DISHES) as DishId[];
-export type LassiKind = keyof typeof LASSI_KINDS;
 
-export interface DishChoices { dishes?: Partial<Record<DishId, readonly number[]>>; lassi?: LassiKind | null }
+/** The kind of lassi, paratha and naan being made: nothing is the plain one. */
+export interface DishChoices { dishes?: Partial<Record<DishId, readonly number[]>>; lassi?: string | null; paratha?: string | null; naan?: string | null }
 
-export const kindOf = (s: DishChoices): LassiKind => s.lassi ?? 'meethi';
+/** The dishes that come in kinds. */
+export type Kinded = 'lassi' | 'paratha' | 'naan';
+export const kinded = (id: DishId): id is Kinded => id in KINDS;
+export const plainKind = (id: Kinded): string => Object.keys(KINDS[id]!)[0];
+export const kindOf = (s: DishChoices, id: Kinded = 'lassi'): string => s[id] ?? plainKind(id);
+export const kindNow = (id: Kinded, s: DishChoices): Kind => KINDS[id]![kindOf(s, id)] ?? KINDS[id]![plainKind(id)];
 
 export function partsOf(id: DishId, s: DishChoices): readonly Part[] {
-  if (id !== 'lassi') return DISHES[id].parts;
-  const [dahi, sugar, ice] = DISHES.lassi.parts, kind = kindOf(s);
-  return [dahi, kind === 'namkeen' ? SALT : sugar, ice, ...(kind === 'aam' ? [AAM] : [])];
+  const parts: Part[] = [...DISHES[id].parts];
+  if (!kinded(id)) return parts;
+  const kind = kindNow(id, s);
+  if (kind.swap) parts[kind.swap[0]] = kind.swap[1];
+  return kind.fill ? [...parts, kind.fill] : parts;
 }
 
 /** The levels set for it, filled out with the plain middle step where nothing has been set. */
@@ -22,7 +29,8 @@ export const levelsOf = (id: DishId, s: DishChoices): number[] => partsOf(id, s)
 export function wantOf(id: DishId, s: DishChoices, weather: Weather, event: string | null): number[] {
   const dish = DISHES[id], shift = event ? (dish.shift as Record<string, readonly number[]>)[event] : undefined;
   const want = dish.want[weather].map((v, i) => Math.min(5, Math.max(1, v + (shift?.[i] ?? 0))));
-  return id === 'lassi' && kindOf(s) === 'aam' ? [...want, AAM.want[weather]] : want;
+  const fill = kinded(id) ? kindNow(id, s).fill : undefined;
+  return fill ? [...want, fill.want[weather]] : want;
 }
 
 /** 1 for just what the day wants, falling away with every step off. */
@@ -31,14 +39,14 @@ export function dishTaste(id: DishId, s: DishChoices, weather: Weather, event: s
   return Math.exp(-levelsOf(id, s).reduce((a, v, i) => a + (v - want[i]) ** 2, 0) / 8);
 }
 
-export const kindSuits = (kind: LassiKind, weather: Weather, event: string | null): boolean => {
-  const likes: readonly string[] = LASSI_KINDS[kind].likes;
+export const kindSuits = (id: Kinded, s: DishChoices, weather: Weather, event: string | null): boolean => {
+  const likes = kindNow(id, s).likes;
   return likes.includes(weather) || (!!event && likes.includes(event));
 };
 
 /** What the usual chance of somebody taking one is multiplied by. */
 export function dishPull(id: DishId, s: DishChoices, weather: Weather, event: string | null): number {
-  const suits = id === 'lassi' && kindSuits(kindOf(s), weather, event) ? DISH_PULL.suits : 1;
+  const suits = kinded(id) && kindSuits(id, s, weather, event) ? DISH_PULL.suits : 1;
   return (DISH_PULL.least + DISH_PULL.range * dishTaste(id, s, weather, event)) * suits;
 }
 

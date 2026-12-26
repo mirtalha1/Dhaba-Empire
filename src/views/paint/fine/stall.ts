@@ -338,6 +338,90 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
     for (let x = left + 4; x < right - 2; x += 6) p.line([[x, b - 38.4], [x - 0.6, b - 35.6]], 0.3, '#1f4d8a');
   });
 
+  // the other food has a low bench to the right of the table, and a corner beside Nasreen Apa. In the rain what has
+  // no roof over it is covered up
+  const bench = ['qehwa', 'tawa', 'kabab'].filter(has);
+  if (bench.length && wet && !roofed) paintFineCover(c, x0 + w + 24, b, 21, 9, d);
+  else if (bench.length) {
+    shade(x0 + w + 34, 12);
+    edged(c, d, (p) => {
+      for (const x of [w + 25, w + 33.6, w + 42.6]) p.rect(x0 + x, b - 3, 1, 3, C.dwood);
+      p.rect(x0 + w + 24.4, b - 4, 20, 1.3, C.wood);
+      p.rect(x0 + w + 24.4, b - 4, 20, 0.4, C.lwood);
+      const fire = (x: number, wide: number): void => {
+        p.poly([[x, b - 4], [x + 0.6, b - 6], [x + wide - 0.6, b - 6], [x + wide, b - 4]], '#b5673c');
+        p.rect(x + wide / 2 - 1.1, b - 5.4, 2.2, 1.2, '#ff8a1f');
+        p.rect(x + wide / 2 - 0.5, b - 5.2, 1, 0.7, '#ffd23c');
+      };
+      // the green tea, in a small pot with a long spout and two bowls
+      if (has('qehwa')) {
+        const x = x0 + w + 25;
+        fire(x, 4.6);
+        p.poly([[x + 0.6, b - 6], [x + 0.2, b - 8.4], [x + 1.4, b - 9.8], [x + 3.4, b - 9.8], [x + 4.6, b - 8.4], [x + 4.2, b - 6]], '#2f8f72');
+        p.line([[x + 4.4, b - 7.6], [x + 6, b - 9.4]], 0.6, '#2f8f72');
+        p.line([[x + 1, b - 9.8], [x + 2.4, b - 11.2], [x + 3.8, b - 9.8]], 0.4, C.gold);
+        p.line([[x + 0.6, b - 7.8], [x + 4.2, b - 7.8]], 0.35, '#f4e6d0');
+      }
+      // a paratha puffing on the round iron tawa
+      if (has('tawa')) {
+        const x = x0 + w + 31.4;
+        fire(x + 0.8, 4.8);
+        p.oval(x + 3.2, b - 6.6, 3.8, 0.9, '#2e2a34');
+        p.oval(x + 3.2, b - 7.2, 2.8, 0.75, '#e8b45a');
+        p.oval(x + 2.4, b - 7.4, 0.55, 0.3, '#a8682c');
+        p.oval(x + 4.2, b - 7, 0.5, 0.3, '#a8682c');
+      }
+      // chapli kababs, wide and flat, in a shallow pan
+      if (has('kabab')) {
+        const x = x0 + w + 38.2;
+        fire(x + 0.6, 4.8);
+        p.poly([[x - 0.4, b - 7.4], [x + 6.4, b - 7.4], [x + 5.4, b - 6], [x + 0.6, b - 6]], '#3a3038');
+        for (const [dx, dy] of [[1.4, 7.6], [3.2, 8], [4.8, 7.5]]) { p.oval(x + dx, b - dy, 1.3, 0.65, '#8a3f22'); p.rect(x + dx - 0.3, b - dy - 0.3, 0.6, 0.4, '#5a9a38'); }
+      }
+    });
+  }
+
+  // a matka of kulfi, a red cloth round its mouth and the sticks standing out of it
+  if (has('kulfi') && wet) paintFineCover(c, x0 - 57.4, b, 9, 12, d);
+  else if (has('kulfi')) {
+    const x = x0 - 57;
+    shade(x + 4, 5);
+    edged(c, d, (p) => {
+      for (let i = 0; i < 4; i++) { const sx = x + 1.3 + i * 1.6, sy = b - 13.6 - (i % 2); p.rect(sx + 0.3, sy + 2.6, 0.4, 2.6, C.lwood); p.rect(sx, sy, 1, 3, '#f4e2b4'); p.rect(sx, sy, 0.35, 3, '#fff8e6'); }
+      p.poly([[x + 1.6, b], [x, b - 3], [x + 0.2, b - 6.6], [x + 1.6, b - 8.6], [x + 6.4, b - 8.6], [x + 7.8, b - 6.6], [x + 8, b - 3], [x + 6.4, b]], '#b5673c');
+      p.line([[x + 1.2, b - 6], [x + 1.4, b - 3]], 0.7, '#dd8a5a');
+      p.rect(x + 0.9, b - 9.8, 6.2, 1.6, C.red);
+      for (let i = 0; i < 3; i++) p.rect(x + 1.8 + i * 1.8, b - 8.2, 0.7, 0.8, C.red);
+    });
+  }
+
+  // lemons heaped in a basket, with a steel jug and a glass of nimbu pani
+  if (has('nimbu') && wet) paintFineCover(c, x0 - 48.6, b, 9, 10, d);
+  else if (has('nimbu')) {
+    const x = x0 - 48;
+    shade(x + 4, 5);
+    edged(c, d, (p) => {
+      for (const [dx, dy] of [[1.2, 3.8], [3, 4.1], [4.6, 3.7], [2.1, 5.3], [3.8, 5.4]]) { p.oval(x + dx, b - dy, 1.05, 0.85, '#f4d13a'); p.rect(x + dx - 0.5, b - dy - 0.5, 0.4, 0.3, '#fff6a8'); }
+      p.poly([[x - 0.4, b - 3.4], [x + 6.2, b - 3.4], [x + 5.2, b], [x + 0.6, b]], '#c9a05a');
+      p.line([[x, b - 1.9], [x + 5.8, b - 1.9]], 0.35, '#8a6a3a');
+      p.poly([[x + 6.6, b], [x + 6.9, b - 6.4], [x + 8.8, b - 6.4], [x + 9.1, b]], STEEL);
+      p.line([[x + 7.3, b - 5.8], [x + 7.2, b - 0.6]], 0.45, STEEL_L);
+      p.line([[x + 6.9, b - 5.8], [x + 5.8, b - 6.6]], 0.55, STEEL_D);
+    });
+  }
+
+  // samose stacked on a thaal on a stool, beside the karahi
+  if (has('samosa') && wet) paintFineCover(c, x0 - 40, b, 9, 10, d);
+  else if (has('samosa')) {
+    const x = x0 - 39.6;
+    shade(x + 4, 5);
+    edged(c, d, (p) => {
+      for (const dx of [1.2, 6]) p.rect(x + dx, b - 4, 0.9, 4, C.dwood);
+      p.poly([[x - 0.2, b - 5.2], [x + 8.4, b - 5.2], [x + 7.4, b - 3.8], [x + 0.8, b - 3.8]], STEEL);
+      for (const [dx, dy] of [[0.4, 0], [2.9, 0], [5.4, 0], [1.6, 2.2], [4.2, 2.2], [2.9, 4.2]]) { p.poly([[x + dx, b - 5.2 - dy], [x + dx + 1.3, b - 7.8 - dy], [x + dx + 2.6, b - 5.2 - dy]], '#dc9a3c'); p.line([[x + dx + 1.3, b - 7.6 - dy], [x + dx + 0.4, b - 5.6 - dy]], 0.3, '#f4c670'); }
+    });
+  }
+
   // a lantern hung from a hook on a stick, past the end of the table
   if (has('laltain')) edged(c, d, (p) => {
     const x = x0 - 2.6;

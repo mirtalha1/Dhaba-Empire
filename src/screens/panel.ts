@@ -1,7 +1,10 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { babaStage, sacksAsked } from '../rules/baba.ts';
+import { babaWords } from './baba.ts';
 import { sameAsPage } from '../rules/notebook.ts';
-import { DISHES, LASSI_KINDS } from '../content/dishes.ts';
-import { DISH_IDS, kindOf, kindSuits, levelsOf, partsOf, type DishId, type LassiKind } from '../rules/dishes.ts';
+import { DISHES, KINDS } from '../content/dishes.ts';
+import { kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
+import { serves } from '../rules/sides.ts';
 import { goalSoFar, goalText } from '../rules/goals.ts';
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
@@ -82,11 +85,18 @@ function bars(i: number, label: string, level: number, as = 'cup'): string {
 /** Their face, painted into the canvas by the page once it is up. */
 const face = (who: Who): string => `<canvas data-face="${who}" aria-hidden="true"></canvas>`;
 
+/** Word of Baba Karam Din, his arrival, and the sacks of a new season. */
+const babaCard = (g: Game): string => {
+  const stage = g.phase === 'before' ? babaStage(g) : null;
+  const show = stage === 'rumour' || (stage === 'waiting' && !g.baba!.later) || sacksAsked(g);
+  return show ? `<div class="note story">${babaWords(g)}</div>` : '';
+};
+
 /** What came of an answer, and the parts of a story still waiting: to be read, or answered. */
 function cards(v: View): string {
   const g = v.g;
   const after = v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
-  return after + WHO.map((who) => {
+  return after + babaCard(g) + WHO.map((who) => {
     const card = cardOf(who, g.people[who]);
     if (!card) return '';
     const buttons = card.ask
@@ -297,12 +307,18 @@ function potRow(g: Game): string {
   return `<div class="pot many"><span>In the pot</span><div>${chip('', 'Nothing', !pot.length)}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`, pot.includes(id))).join('')}</div></div>${note ? `<p class="soft">${note}</p>` : ''}`;
 }
 
+/** What goes off overnight here: the milk, and whatever else does as milk does. */
+const turning = (g: Game): string => {
+  const all = ['milk', ...keeps(g.things).filter((id) => EXTRAS[id].sours).map((id) => EXTRAS[id].name.toLowerCase())];
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : all[0];
+};
+
 /** Which recipe the card shows: the chai, or one of the sides. */
 let cooking: DishId | 'chai' = 'chai';
 export const setCooking = (id: DishId | 'chai'): void => { cooking = id; };
 
 /** What the stall sells beside the chai, so far. */
-const sides = (g: Game): DishId[] => DISH_IDS.filter((id) => g.things.includes(DISHES[id].thing));
+const sides = (g: Game): DishId[] => serves(g.things);
 
 function whose(have: readonly DishId[]): string {
   const chip = (id: DishId | 'chai', name: string) => `<button data-cook="${id}" class="${cooking === id ? 'on' : ''}" aria-pressed="${cooking === id}">${name}</button>`;
@@ -312,10 +328,10 @@ function whose(have: readonly DishId[]): string {
 function dishControls(g: Game, id: DishId): string {
   const s = g.settings, levels = levelsOf(id, s);
   const rows = partsOf(id, s).map((part, i) => `<div class="rec"><span>${part.name}<small>${part.words[levels[i] - 1]}</small></span><div class="pips" role="group" aria-label="${part.name}">${[1, 2, 3, 4, 5].map((v) => `<button data-dish="${id}.${i}.${v}" class="${v <= levels[i] ? 'on' : ''}" aria-pressed="${v === levels[i]}" aria-label="${part.name} ${v} of 5"></button>`).join('')}</div></div>`).join('');
-  const kinds = id === 'lassi' ? `<div class="pot"><span>Kind</span><div>${(Object.keys(LASSI_KINDS) as LassiKind[]).map((k) => {
-    const needs = LASSI_KINDS[k].needs, ok = !needs || g.things.includes(needs);
-    return `<button data-lassi="${k}" class="${kindOf(s) === k ? 'on' : ''}" aria-pressed="${kindOf(s) === k}"${ok ? '' : ' disabled'}>${LASSI_KINDS[k].name}${ok ? '' : ' (needs a fridge)'}</button>`;
-  }).join('')}</div></div>${kindSuits(kindOf(s), weatherOf(g), eventOf(g)?.id ?? null) ? '<p class="soft">This kind suits today.</p>' : ''}` : '';
+  const kinds = kinded(id) ? `<div class="pot"><span>Kind</span><div>${Object.entries(KINDS[id]!).map(([k, kind]) => {
+    const ok = !kind.needs || (g.things as readonly string[]).includes(kind.needs);
+    return `<button data-kind="${id}.${k}" class="${kindOf(s, id) === k ? 'on' : ''}" aria-pressed="${kindOf(s, id) === k}"${ok ? '' : ' disabled'}>${kind.name}${ok ? '' : ` (${kind.lacking})`}</button>`;
+  }).join('')}</div></div>${kindSuits(id, s, weatherOf(g), eventOf(g)?.id ?? null) ? '<p class="soft">This kind suits today.</p>' : ''}` : '';
   return `<div class="steps">${kinds}${rows}</div><p class="soft">${DISHES[id].tip} The closer to what today wants, the more people take it.</p>`;
 }
 
@@ -446,7 +462,7 @@ function market(v: View): string {
     <p class="soft">${open ? 'The stall is open: what you buy now goes straight on the shelf.' : `Enough to make <b>${cups(cupsReady(g))}</b> your way. About ${likely} may want one today.`}</p>
     ${rows}${moreRows(g)}${top}${lend}
     ${iceRow(g)}${iceLater(g)}
-    <p class="soft">${spent}${perksOf(g.things).sours === 0.5 ? 'Half' : 'Some'} of any milk${keeps(g.things).includes('dahi') ? ' or dahi' : ''} left over turns overnight. The rest keeps.</p>`;
+    <p class="soft">${spent}${perksOf(g.things).sours === 0.5 ? 'Half' : 'Some'} of any ${turning(g)} left over turns overnight. The rest keeps.</p>`;
 }
 
 /** What is on the shelf against what the morning may ask for, with the quick way to make up the difference. */
@@ -557,6 +573,8 @@ function result(v: View): string {
       ${r.home ? row('Sent from Lalamusa', `+ ${rupees(r.home)}`) : ''}
       ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
       ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}
+      ${r.baba ? row('Baba Karam Din’s share', `+ ${rupees(r.baba)}`) : ''}
+      ${Object.entries(r.sides ?? {}).map(([id, v]) => row(`${DISHES[id as DishId].name} sold`, `+ ${rupees(v)}`)).join('')}
       ${r.ice ? row('Ice for the matka', `− ${rupees(r.ice)}`) : ''}
       ${r.reward ? row('Goal met', `+ ${rupees(r.reward)}`) : ''}
       ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
