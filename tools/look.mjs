@@ -38,6 +38,25 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   };
   await shot('1-before');
   await fits('before');
+  // on a computer the menus lie over the picture: the stall and everyone at it stay clear of them
+  const clear = async (s) => {
+    if (name !== 'wide') return;
+    const r = await page.evaluate(() => ({ ...window.chaiCheck.reach(), card: document.getElementById('dock').getBoundingClientRect().left }));
+    if (r.left < 0 || r.right > r.card) problems.push(`${name} ${s}: the stall or its line is under the card: ${JSON.stringify(r)}`);
+  };
+  await clear('before');
+  // a laptop window shared with something else is narrower than the screen it is on
+  if (name === 'wide') {
+    for (const [wide, tall] of [[970, 640], [830, 560]]) {
+      await page.setViewportSize({ width: wide, height: tall });
+      await page.waitForTimeout(1200);
+      await shot(`1-window-${wide}`);
+      await clear(`at ${wide} wide`);
+      await fits(`at ${wide} wide`);
+    }
+    await page.setViewportSize({ width: 1366, height: 700 });
+    await page.waitForTimeout(1200);
+  }
   // while the stall is open the picture has the screen: all of its width on a computer, most of its height on a phone
   const room = async (s) => {
     const r = await page.evaluate(() => {
@@ -127,6 +146,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (through) problems.push(`${name}: ${through} walked through the table`);
   await shot('3-busy');
   await fits('busy');
+  await clear('busy');
   // a choice walks up to the counter, and slows a hurried day
   // on a slow machine the choice can be up already, and hurrying past one already seen is the player's own doing
   const already = await page.evaluate(() => { const up = !!document.querySelector('.note.choice'); if (!up) document.querySelector('[data-do="hurry"]')?.click(); return up; });
@@ -337,6 +357,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (piled) problems.push(`${name}: ${piled} pairs stood on top of one another at the busy time`);
   if (cots) problems.push(`${name}: ${cots} walked through a cot or the table`);
   await shot('9d-things-busy');
+  await clear('busy with everything');
   await page.click('#closer');
   await page.waitForTimeout(2500);
   await shot('9e-things-busy-closer');

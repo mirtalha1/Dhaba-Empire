@@ -146,7 +146,7 @@ export class Street extends Phaser.Scene {
   private pupils: Phaser.GameObjects.Image[] = [];
   /** The top left of what is on screen, and how many screen pixels one unit of the street takes. */
   private view = { x: 0, y: 0, unit: 1 };
-  private screen = { px: 1, dpr: 1 };
+  private screen = { px: 1, dpr: 1, covered: 0 };
   /** How finely things are drawn now: pixels of drawing to each unit of the street. Not always a whole number. */
   private fine = 1;
   /** Whole-street pictures that have been painted and are being kept. */
@@ -162,11 +162,11 @@ export class Street extends Phaser.Scene {
   }
 
   /** The screen changed size: paint the fixed things again and move everyone to their new places. */
-  fit(w: number, h: number, px: number, dpr: number): void {
-    const next = layout(w, h), same = next.w === this.place.w && next.h === this.place.h;
+  fit(w: number, h: number, px: number, dpr: number, covered = 0): void {
+    const next = layout(w, h, covered), same = next.w === this.place.w && next.h === this.place.h && covered === this.screen.covered;
     if (same && px === this.screen.px && dpr === this.screen.dpr) { if (this.ready) this.aim(); return; }
     this.place = next;
-    this.screen = { px, dpr };
+    this.screen = { px, dpr, covered };
     if (this.ready) this.rebuild();
   }
 
@@ -396,21 +396,23 @@ export class Street extends Phaser.Scene {
   }
 
   /** The width of the picture in screen pixels. */
-  private get across(): number { return this.place.w * this.screen.px; }
+  private get across(): number { return (this.place.w - this.screen.covered) * this.screen.px; }
 
   private viewOf(focus: Focus): { x: number; y: number; unit: number } {
     const l = this.place, b = l.stall.base, { px } = this.screen;
     const { unit } = this.scaleFor(focus);
     if (focus === 'road') return { x: 0, y: 0, unit };
     const vw = (l.w * px) / unit, vh = (l.h * px) / unit;
+    // what is looked at goes in the middle of what can be seen, clear of anything lying over the right-hand side
+    const half = ((l.w - this.screen.covered) * px) / unit / 2;
     const within = (v: number, most: number) => Math.round(Math.min(most, Math.max(0, v)));
-    if (focus === 'stone') return { x: within(l.stone.x + 4.5 - vw / 2, l.w - vw), y: within(l.stone.y - 8 - vh / 2, l.h - vh), unit };
+    if (focus === 'stone') return { x: within(l.stone.x + 4.5 - half, l.w - vw), y: within(l.stone.y - 8 - vh / 2, l.h - vh), unit };
     // the table a little above the middle, without cutting off the maker's head. With a hall upstairs as much of it
     // is taken in as leaves the drinkers their feet
     const usual = Math.min(b + 34 - vh, b - 46), hall = this.things.includes('hall');
     // whatever stands on the roof, or on the hall over it
     const high = this.dress.roof ? (hall ? 90 : 64) : hall ? 80 : 0, top = high ? Math.min(usual, Math.max(b - high, b + 28 - vh)) : usual;
-    return { x: within(l.stall.x + 26 - vw / 2, l.w - vw), y: within(top, l.h - vh), unit };
+    return { x: within(l.stall.x + 26 - half, l.w - vw), y: within(top, l.h - vh), unit };
   }
 
   private aim(): void {
@@ -907,6 +909,17 @@ export class Street extends Phaser.Scene {
       const s = { x: left ? l.stall.x - 67 - k * 16 : l.stall.x + 112 + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
       if (free(s)) return s;
     }
+  }
+
+  /** The left and right of the stall's places and of everyone standing at it, in screen pixels, for the checks. */
+  reach(): { left: number; right: number } {
+    const { view } = this, l = this.place;
+    const xs = [...l.waiting, ...l.standing].flatMap((s) => [s.x - 8, s.x + 8]);
+    for (const c of this.morning?.customers ?? []) {
+      const a = this.actors.get(c.id);
+      if (a?.sprite.visible && (c.stage === 'waiting' || c.stage === 'drinking')) xs.push(a.x - 8, a.x + 8);
+    }
+    return { left: (Math.min(...xs) - view.x) * view.unit, right: (Math.max(...xs) - view.x) * view.unit };
   }
 
   /** How many pairs of people standing still are drawn on top of one another, for the check that nobody is. */

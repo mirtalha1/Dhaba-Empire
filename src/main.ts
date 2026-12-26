@@ -36,7 +36,7 @@ import { CREW_LINES } from './content/lines.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
 import { TODAY, actHtml, panelHtml, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
-import { SMALLEST } from './views/layout.ts';
+import { ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
 import { zoomHtml, type Thing, type OnStreet } from './screens/zoom.ts';
 
@@ -123,7 +123,7 @@ addEventListener('visibilitychange', () => sound.tend());
 
 /** On a wide screen the menus are a card on the picture, which can be folded down to its tabs. */
 const wide = matchMedia('(min-width: 820px)');
-let folded = false;
+let folded = false, covered = 0;
 wide.addEventListener('change', () => { folded = false; render(); });
 
 ($('coin') as HTMLImageElement).src = coinIcon();
@@ -152,7 +152,9 @@ function fit(): void {
   const { clientWidth: cw, clientHeight: ch } = scene;
   if (!cw || !ch) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const px = Math.max(1, Math.floor(Math.min((cw * dpr) / SMALLEST.w, (ch * dpr) / tallest)));
+  // on a computer the menus lie over the right of the picture: the stall and its queue are set in what is left
+  covered = wide.matches && !folded ? $('dock').offsetWidth + 16 : 0;
+  const px = Math.max(1, Math.floor(Math.min(((cw - covered) * dpr) / (covered ? ROOM : SMALLEST.w), (ch * dpr) / tallest)));
   const w = Math.ceil((cw * dpr) / px), h = Math.ceil((ch * dpr) / px);
   // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
   zoom = 1 / dpr;
@@ -162,7 +164,7 @@ function fit(): void {
     game.scale.resize(w * px, h * px);
     game.scale.setZoom(zoom);
   }
-  street.fit(w, h, px, dpr);
+  street.fit(w, h, px, dpr, Math.round((covered * dpr) / px));
   // a resized canvas is empty until it is drawn on again, and on a phone that shows as a blank flash:
   // draw it now, before the screen is next shown
   if (resized && game.loop.running) game.step(performance.now(), 0);
@@ -308,6 +310,8 @@ function render(): void {
   drawZoom();
   show();
   hud();
+  // folding the card away gives the picture its whole width back
+  if (game.isBooted) fit();
 }
 
 // ---- keeping it
@@ -670,12 +674,12 @@ document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if
 const bubbles = new Map<number, HTMLElement>();
 const place = (el: HTMLElement, x: number, y: number) => {
   const half = el.offsetWidth / 2;
-  el.style.left = `${Math.min(scene.clientWidth - half - 4, Math.max(half + 4, x * zoom))}px`;
+  el.style.left = `${Math.min(scene.clientWidth - covered - half - 4, Math.max(half + 4, x * zoom))}px`;
   el.style.top = `${Math.max(el.offsetHeight + 4, y * zoom)}px`;
 };
 
 /** Whether there is anyone to see at this spot: up close, most of the street is out of the picture. */
-const inSight = (x: number, y: number) => x * zoom > -8 && x * zoom < scene.clientWidth + 8 && y * zoom > 0 && y * zoom < scene.clientHeight;
+const inSight = (x: number, y: number) => x * zoom > -8 && x * zoom < scene.clientWidth - covered + 8 && y * zoom > 0 && y * zoom < scene.clientHeight;
 
 function coin(h: Extract<Happening, { type: 'paid' }>): void {
   const at = street.headOf(h.id);
@@ -860,4 +864,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), crowding: () => street.crowding(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), someone: () => { const box = game.canvas.getBoundingClientRect(), at = street.someone((g.morning?.customers ?? []).filter((c) => c.stage === 'drinking' || c.stage === 'waiting').map((c) => c.id)); return at && { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), crowding: () => street.crowding(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), reach: () => { const box = game.canvas.getBoundingClientRect(), r = street.reach(); return { left: box.left + r.left * zoom, right: box.left + r.right * zoom }; }, someone: () => { const box = game.canvas.getBoundingClientRect(), at = street.someone((g.morning?.customers ?? []).filter((c) => c.stage === 'drinking' || c.stage === 'waiting').map((c) => c.id)); return at && { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };

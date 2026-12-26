@@ -31,6 +31,12 @@ export interface Layout {
 export const SMALLEST = { w: 160, h: 130 } as const;
 
 /**
+ * What the stall and those at it take up across, in picture pixels, with a little to spare: from the far end of the
+ * line on one side to the far end on the other.
+ */
+export const ROOM = 168;
+
+/**
  * How many screen pixels across one drawn pixel is, given the screen pixels in a unit of the street as seen from far.
  * From far a unit has at least two drawn pixels, so faces and lettering keep their shape. Nearer, a drawn pixel is a
  * little bigger, and a thing has many more of them.
@@ -40,12 +46,14 @@ export function pixelSize(dpr: number, unit: number, near: boolean): number {
   return Math.min(unit, Math.max(2, near ? most : Math.min(most, Math.floor(unit / 2))));
 }
 
-export function layout(w: number, h: number): Layout {
+/** `covered` is how much of the right-hand side lies under something, so the stall is set in what is left of it. */
+export function layout(w: number, h: number, covered = 0): Layout {
   // the road is deep, so that a truck in the near lane hides no more than the customers' feet
   const road = h - 50 - Math.max(0, Math.min(70, Math.floor((h - 180) * (w > 230 ? 0.4 : 0.5))));
   // a stall is one small table by the road: no roof, no walls, nowhere to sit
   const width = 48;
-  const x = Math.round((w - width) / 2);
+  const seen = w - covered;
+  const x = Math.round((seen - width) / 2);
   const base = road - 24;
   const on = (p: Spot): Spot => ({ x: x + p.x, y: base + p.y });
   return {
@@ -55,7 +63,7 @@ export function layout(w: number, h: number): Layout {
     road,
     stall: { x, width, base },
     keeper: { x: x + 37, y: base - 4 },
-    stone: { x: w - 16, y: road - 1 },
+    stone: { x: seen - 16, y: road - 1 },
     ends: { left: on(ENDS.left), right: on(ENDS.right) },
     standing: STAND.map(on),
     waiting: WAIT.map(on),

@@ -461,8 +461,8 @@ function running(v: View): string {
   const lackRows = v.changing ? { line: '', send: '' } : { line: short, send };
   // as in the first game: the takings, how far the day has got, and then what can be done, before anything to read
   const acts = v.changing ? '' : v.closing
-    ? '<p class="soft">Close up now? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close up</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
-    : `<div class="acts"><button class="quiet" data-do="hurry" aria-pressed="${v.hurry}" title="Hurry the quiet hours">${v.hurry ? 'Slow down' : 'Hurry ▸▸'}</button><button class="quiet" data-do="change">Cup and price</button><button class="quiet" data-do="shut">Close up</button></div>`;
+    ? '<p class="soft">Close the stall for today? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close stall</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
+    : `<div class="acts"><button class="quiet" data-do="hurry" aria-pressed="${v.hurry}" title="Hurry the quiet hours">${v.hurry ? 'Slow down' : 'Hurry ▸▸'}</button><button class="quiet" data-do="change">Cup and price</button><button class="quiet" data-do="shut">Close stall</button></div>`;
   const head = `${counter(g)}<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div>${acts}<p class="goal" data-live="goal"></p><p class="soft" data-live="shelf"></p>${lackRows.send}${lackRows.line}<p class="soft" data-live="lost"></p>${iceLive(g)}`;
   if (v.changing) return `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><div class="foot">${short}${send}<button class="quiet" data-do="done-changing">Done</button></div>`;
   return `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}`;
