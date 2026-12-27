@@ -471,9 +471,12 @@ export function borrow(g: Game): boolean {
   return true;
 }
 
+/** Whether spending this much would leave too little for the next shopping, so that it is worth asking twice. */
+export const leavesTooLittleAt = (g: Game, price: number): boolean =>
+  g.cash >= price && g.cash - price < topUpCost(g, likelyCups(g)) * 0.8;
+
 /** Whether buying this would leave too little for the next shopping, so that it is worth asking twice. */
-export const leavesTooLittle = (g: Game, id: ThingId): boolean =>
-  g.cash >= priceOfThing(g, id) && g.cash - priceOfThing(g, id) < topUpCost(g, likelyCups(g)) * 0.8;
+export const leavesTooLittle = (g: Game, id: ThingId): boolean => leavesTooLittleAt(g, priceOfThing(g, id));
 
 export function buyThing(g: Game, id: ThingId): boolean {
   const thing = offeredNow(g).find((t) => t.id === id);

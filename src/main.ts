@@ -9,11 +9,12 @@ import { paintTv } from './screens/tv.ts';
 import { fromPage } from './rules/notebook.ts';
 import './screens/style.css';
 import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
+import { PIECES } from './content/decor.ts';
 import { PARTS } from './rules/cup.ts';
 import { portrait } from './views/portrait.ts';
 import { saveFor, saving, wares, type Group } from './rules/shop.ts';
 import { coinIcon, skyIcon } from './screens/icons.ts';
-import { answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, leavesTooLittleAt, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -533,7 +534,12 @@ function press(e: Event): void {
     const [kind, id] = look.split('.');
     if (kind === 'buy') {
       if (performance.now() - changedAt < 500) return;
-      if (buyLook(g, id)) { sound.play('buy'); got(id); }
+      const price = PIECES.find((p) => p.id === id)?.rupees;
+      if (g.phase === 'before' && price !== undefined && leavesTooLittleAt(g, price) && asked !== `buy.${id}`) {
+        asked = `buy.${id}`;
+        sound.play('tap');
+        toast('That leaves too little for stock. Tap again to buy it anyway.');
+      } else if (buyLook(g, id)) { sound.play('buy'); got(id); }
       changedAt = performance.now();
     } else if (g.phase === 'before' && putUp(g, kind as DecorKind, id || null)) sound.play('tap');
   } else if (thing) {
