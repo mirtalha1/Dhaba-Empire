@@ -1,6 +1,6 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
 import { FREEZER_ICE } from '../content/economy.ts';
-import { roomOf, wireOf, type Wired } from '../rules/power.ts';
+import { coldKept, roomOf, wireOf, type Wired } from '../rules/power.ts';
 import type { Earned } from '../rules/earned.ts';
 import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
@@ -12,7 +12,7 @@ import { goalSoFar, goalText } from '../rules/goals.ts';
 import { drawOf, lifeOf, pieceById } from '../rules/decor.ts';
 import { LIFE_FULL } from '../content/decor.ts';
 import { PEOPLE, WHO, type Who } from '../content/characters.ts';
-import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
+import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SOURS, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SEASON_DAYS } from '../content/calendar.ts';
 import { SPICE_IDS, blendOf, perksOf, type BrewId, type Thing } from '../rules/things.ts';
 import { CREW_NAMES, STORIES, type Crew as CrewId } from '../content/crew.ts';
@@ -65,6 +65,8 @@ export interface View {
   shop: Group;
   /** The part of the market that is up. */
   aisle: Aisle;
+  /** Which part of the stock is up: the pantry unless the market was asked for. */
+  stock?: StockTab;
   trying: string | null;
   /** Dada's copy is open. */
   reading: boolean;
@@ -101,6 +103,7 @@ function earnedCard(v: View): string {
   return `<h3>What earned it</h3><p class="soft">About how much less you would have made today without each one.</p><div class="result">${v.earned.map((e) => `<div class="row"><span>${e.name}${e.rupees < 0 ? `<br><small>${e.id === 'recipe' ? 'A plain cup would have done better today' : 'Cost more than it brought in today'}</small>` : ''}</span><span class="num">${e.rupees < 0 ? '−' : ''}${rupees(Math.abs(e.rupees))}</span></div>`).join('')}</div>`;
 }
 export type Tab = 'today' | 'stock' | 'grow' | 'goal';
+export type StockTab = 'pantry' | 'market';
 export type PlanTab = 'recipe' | 'menu' | 'price';
 export interface Moving { spot: Spot; manager: Manager; take: number }
 
@@ -660,6 +663,38 @@ function stockUpCost(g: Game, cups: number): number {
   return goods + moreToBuy(g, g.cash - goods).cost;
 }
 
+const STOCK_TABS: readonly (readonly [StockTab, string])[] = [['pantry', 'Pantry'], ['market', 'Market']];
+
+/** The two parts of the stock, with their own action so the bottom tabs keep theirs. */
+function stockTabs(part: StockTab): string {
+  return `<div class="groups plan-tabs stock-tabs" role="group" aria-label="Parts of the stock">${STOCK_TABS.map(([id, name]) => `<button data-do="stock.${id}" aria-pressed="${part === id}">${name}</button>`).join('')}</div>`;
+}
+
+/** How a jar that goes off overnight goes. */
+const spoilsWord = (id: Extra): string => (id === 'lemon' ? 'go soft' : id === 'kulfi' ? 'melt' : 'go sour');
+
+/** What is kept on the shelf and in the jars, what it makes today's way, and what the night will take. */
+function pantry(g: Game): string {
+  const shelf = shelfNow(g), jars = larderNow(g), way = cupGoods(g.settings.sweet);
+  const m = g.phase === 'open' ? g.morning : null;
+  // the same share of what is left over that the day's end takes from the milk and the jars
+  const room = roomOf(g.things) - (m?.lent ?? 0), kept = coldKept((shelf.milk * GOODS.milk.step) / 1000, jars);
+  const sours = roomOf(g.things) > 0 && kept > room ? SOURS * (1 - Math.max(0, room) / kept) : perksOf(g.things).sours;
+  const turned = m ? Math.min(shelf.milk, m.turns ?? 0) : 0;
+  const milkGone = Math.floor((shelf.milk - turned) * sours) + turned;
+  const goods = stocked(g).map((id) => {
+    const i = way.indexOf(id), makes = i < 0 ? null : Math.floor(shelf[id] / g.settings.recipe[i]);
+    // once the day is over, the night's share has already been taken
+    const gone = id === 'milk' && g.phase !== 'done' ? milkGone : 0;
+    return `<div class="good"><span><b>${GOODS[id].name}</b><small>${amount(id, shelf[id])} on the shelf</small>${makes === null ? '' : `<small>Enough for ${cups(makes)} your way</small>`}${gone ? `<small class="dear">If not used today, ${amount(id, gone)} goes sour</small>` : ''}</span></div>`;
+  }).join('');
+  const jarsRows = keeps(g.things).map((id) => {
+    const n = jars[id] ?? 0, gone = EXTRAS[id].sours && g.phase !== 'done' ? n - Math.ceil(n * (1 - sours)) : 0;
+    return `<div class="good"><span><b>${EXTRAS[id].name}</b><small>${n ? servings(id, n) : '<em class="dear">None left</em>'}</small>${gone ? `<small class="dear">If not used today, ${servings(id, gone)} will ${spoilsWord(id)}</small>` : ''}</span></div>`;
+  }).join('');
+  return `<h2>Pantry</h2>${picture('shelf')}${goods}${jarsRows}<button class="quiet" data-do="stock.market">Go to the market</button>`;
+}
+
 function market(v: View): string {
   const g = v.g, prices = pricesOf(g), likely = likelyCups(g), can = affordable(g, likely), open = g.phase === 'open', shelf = shelfNow(g);
   // between the day's end and the morning there is only the shelf to look at
@@ -952,7 +987,10 @@ export function panelHtml(v: View): string {
   const front = g.phase === 'open' ? counter(g) : '';
   if (v.reading && g.dada) return front + copyBook(g);
   if (v.person) return front + page(g, v.person);
-  if (v.tab === 'stock') return front + market(v);
+  if (v.tab === 'stock') {
+    const part = v.stock ?? 'pantry';
+    return front + stockTabs(part) + (part === 'market' ? market(v) : pantry(g));
+  }
   if (v.tab === 'grow') return front + shop(g, v.shop, v.trying);
   if (v.tab === 'goal') return front + goalTab(g, v.leaf);
   return g.phase === 'before' ? plan(v) : g.phase === 'open' ? running(v) : result(v);

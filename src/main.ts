@@ -56,7 +56,7 @@ import type { PlateId, WorkId } from './content/town.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
-import { TODAY, actHtml, panelHtml, setCooking, tabName, tabsHtml, updateLive, type PlanTab, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
+import { TODAY, actHtml, panelHtml, setCooking, tabName, tabsHtml, updateLive, type PlanTab, type StockTab, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
@@ -71,7 +71,7 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
-let aisle: Aisle = 'chai';
+let aisle: Aisle = 'chai', stockPart: StockTab = 'pantry';
 let tab: Tab = 'today', plan: PlanTab = 'recipe', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
@@ -210,7 +210,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, plan, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -374,6 +374,7 @@ function adopt(other: Game): void {
   g = other;
   tab = 'today';
   plan = 'recipe';
+  stockPart = 'pantry';
   reading = changing = closing = erasing = folded = false;
   trying = null;
   person = null;
@@ -464,6 +465,11 @@ function press(e: Event): void {
   } else if (what?.startsWith('plan.')) {
     const which = what.slice(5);
     if (which === 'recipe' || which === 'menu' || which === 'price') plan = which;
+    panel.scrollTop = 0;
+    sound.play('tap');
+  } else if (what?.startsWith('stock.')) {
+    const which = what.slice(6);
+    if (which === 'pantry' || which === 'market') stockPart = which;
     panel.scrollTop = 0;
     sound.play('tap');
   } else if (part) {
@@ -600,10 +606,11 @@ function press(e: Event): void {
       if (shutUp(g)) {
         sound.play('close');
         closing = changing = false;
+        stockPart = 'pantry';
         clearOver();
       }
     }
-    else if (act === 'market') { zoomed = null; goTo('stock'); }
+    else if (act === 'market') { zoomed = null; goTo('stock'); stockPart = 'market'; }
     else if (act === 'shelf') zoomIn('shelf');
     else if (act === 'stall') goTo('today');
     else if (act === 'shop') goTo('grow');
@@ -725,6 +732,7 @@ function goTo(next: Tab): void {
   if (next !== 'grow') tryOn(null);
   // the shop opens at whatever is being saved for
   else if (tab !== 'grow') shop = saving(g)?.ware.group ?? shop;
+  if (next === 'stock') stockPart = 'pantry';
   tab = next;
   person = null;
   reading = closing = changing = false;
@@ -1017,6 +1025,7 @@ function tick(seconds: number): void {
     sound.play('close');
     changedAt = performance.now();
     changing = closing = false;
+    stockPart = 'pantry';
     clearOver();
     render();
     panel.scrollTop = 0;

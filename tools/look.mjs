@@ -193,6 +193,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   // the market can be reached while the stall is open, and what is bought goes on the shelf
   const milk = () => page.evaluate(() => window.chaiCheck.state().morning.shelf.milk);
   await page.click('[data-tab="stock"]');
+  await page.click('[data-do="stock.market"]');
   await page.waitForTimeout(700);
   const had = await milk();
   await page.click('[data-buy="milk.1"]');

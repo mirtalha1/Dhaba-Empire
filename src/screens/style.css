@@ -56,11 +56,13 @@ h3 { font-family: "Jersey 15", Mukta, system-ui, sans-serif; font-weight: 400; f
 .rec span small { display: block; font-weight: 400; opacity: .8; }
 .pot button:disabled { opacity: .5; }
 .rec { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--card); padding: 1px 2px 1px 10px; font-weight: 600; }
-.pips { display: flex; }
-.pips button { width: 38px; height: 44px; display: grid; place-items: center; }
+.rec > span { flex: 1 1 0; }
+.pips { display: flex; flex: none; }
+.pips button { width: 38px; height: 44px; display: grid; place-items: center; flex: none; }
 .pips button::before { content: ""; width: 32px; height: 24px; background: var(--well); box-shadow: inset 0 -4px 0 #0004; }
 .pips button.on::before { background: var(--gold); }
 @media (max-width: 380px) { .pips button { width: 34px; } .pips button::before { width: 29px; } }
+@media (min-width: 820px) { .pips button { width: 32px; } .pips button::before { width: 26px; } }
 .khatam { color: var(--gold); font-weight: 700; }
 .khatam-board { position: absolute; transform: translate(-50%, -100%); background: #24282e; border: 3px solid #b98a50; color: #f4efe2; font: 400 24px/1 "Jersey 15", system-ui, sans-serif; padding: 4px 10px; }
 .shelf.short small { color: var(--gold); }
@@ -278,6 +280,7 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 .groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
 .groups button.short::after { background: var(--gold); }
 .groups.plan-tabs button { font-size: clamp(13px, 4.4vw, 19px); line-height: 1.05; padding: 2px; min-height: 38px; }
+.groups.stock-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ware { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); padding: 5px; }
 .ware canvas { width: 56px; height: 56px; background: var(--well); image-rendering: pixelated; }
 .ware .what b { display: block; line-height: 1.2; }

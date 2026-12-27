@@ -28,7 +28,8 @@ export async function flicker(browser, url) {
     await open('the answer', click('[data-do="say-no"]'));
     await open('cup and price', click('[data-do="change"]'));
     await open('done changing', click('[data-do="done-changing"]'));
-    await open('open market', click('[data-tab="stock"]'));
+    await open('open stock', click('[data-tab="stock"]'));
+    await open('open market', click('[data-do="stock.market"]'));
     await open('back', click('[data-tab="today"]'));
     await open('closing', click('[data-do="shut"]'));
     await act('day over', click('[data-do="shut-yes"]'));
