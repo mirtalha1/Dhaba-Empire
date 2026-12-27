@@ -71,6 +71,8 @@ export interface Report {
   slow?: number;
   /** The cash box: what it held before the morning's shopping, and everything that went in or out. */
   before: number;
+  /** What was spent in the Shop since the last day closed. */
+  fitted?: number;
   bought: number;
   took: number;
   tips: number;
@@ -150,6 +152,8 @@ export interface Game {
   seed: number;
   day: number;
   cash: number;
+  /** What has been spent in the Shop since the last day closed. */
+  fitted?: number;
   stars: number;
   heard: string[];
   /** Cups drunk on trust, to be paid for later. */
@@ -250,7 +254,13 @@ export const offeredNow = (g: Game) => offered(g.things, g.day - before(g), g.si
 /** The pieces for the stall's look that are on sale this morning, and buying one. */
 export const piecesNow = (g: Game) => onSale(g, g.day - before(g), g.since?.map((d) => d - before(g)));
 export const piecesBefore = (g: Game) => onSale(g, g.day - before(g) - 1, g.since?.map((d) => d - before(g)));
-export const buyLook = (g: Game, id: string): boolean => g.phase === 'before' && buyPiece(g, id, g.day - before(g), g.since?.map((d) => d - before(g)));
+export const buyLook = (g: Game, id: string): boolean => {
+  if (g.phase !== 'before') return false;
+  const was = g.cash;
+  if (!buyPiece(g, id, g.day - before(g), g.since?.map((d) => d - before(g)))) return false;
+  g.fitted = (g.fitted ?? 0) + (was - g.cash);
+  return true;
+};
 export const comingTomorrow = (g: Game) => comingNext(g.things, g.day - before(g), g.since?.map((d) => d - before(g)));
 /** What a pack of each thing costs this player on a given morning. */
 export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
@@ -468,6 +478,7 @@ export function buyThing(g: Game, id: ThingId): boolean {
   const thing = offeredNow(g).find((t) => t.id === id);
   if (g.phase !== 'before' || !thing || g.cash < priceOfThing(g, id)) return false;
   g.cash -= priceOfThing(g, id);
+  g.fitted = (g.fitted ?? 0) + priceOfThing(g, id);
   g.things.push(thing.id);
   // the lump of gur is something to use up, so it goes on the shelf
   if (thing.id === 'gur') g.shelf.gur += GUR.first;
@@ -598,6 +609,7 @@ export function move(g: Game, spot: Spot, manager: Manager, take: number): boole
   const sends = Math.max(500, Math.round(((g.report?.took ?? 4000) * SENT) / 50) * 50);
   g.home = { manager, sends, cash: g.cash - along, stars: g.stars, things: g.things, decor: g.decor, since: g.since ?? [], served: g.served ?? 0, people: g.people, pet: !!g.feasts?.pet };
   Object.assign(g, { city: spot, arrived: g.day, cash: along, stars: NAME.start, things: [], decor: undefined, since: [], served: 0, people: blankMemories(), heard: [], shelf: { ...FIRST_SHELF }, basket: noStock(), lent: 0, owed: 0, report: null, morning: null, away: null });
+  delete g.fitted;
   delete g.ready;
   delete g.ice;
   delete g.larder;
@@ -720,10 +732,12 @@ function close(g: Game): void {
   const box = g.cash + t.took + t.tips + rusks + snacks + pakora + lassi + pink + naan + plates + baba + extra + flags + (g.home?.sends ?? 0) + reward + repaid + other + crew.advance + trays.paid + (wed?.paid ?? 0) - gas - spice - wage - power - wire;
   const paid = Math.min(due, Math.max(0, box));
   const ice = (g.ice ?? 0) * ICE.rupees + (m.iceSent ?? 0);
-  const before = g.cash + bought - lent + ice;
+  const fitted = g.fitted ?? 0;
+  const before = g.cash + bought - lent + ice + fitted;
   g.cash = Math.max(0, box - paid);
   g.owed = due - paid;
   g.lent = 0;
+  delete g.fitted;
   g.basket = noStock();
   delete g.more;
   // a fridge keeps only so much: of what will not go in, the usual share turns
@@ -740,7 +754,7 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...(t.fams?.came && { fams: { ...t.fams } }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...(t.fams?.came && { fams: { ...t.fams } }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, ...(fitted > 0 && { fitted }), bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, keen: keenness(m.settings, g.stars), advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
@@ -751,12 +765,12 @@ function close(g: Game): void {
   const away = trays.cups + (wed?.cups ?? 0);
   g.served = (g.served ?? 0) + t.sold + away;
   // the last few days' earnings, to say how long saving for something will take
-  g.takings = [...(g.takings ?? []), g.cash - before].slice(-3);
+  g.takings = [...(g.takings ?? []), g.cash - (before - fitted)].slice(-3);
   g.heard = m.heard;
   settle(g.people, guests, g.day);
-  const potted = putBy(g, g.cash - before);
+  const potted = putBy(g, g.cash - (before - fitted));
   if (potted) Object.assign(g.report, { potted, after: g.cash });
-  if (writeDay((g.diary ??= { days: [] }), { d: g.day, cups: t.sold + away, made: g.cash + potted - before, sky: m.weather, notes: [...(g.report.choices ?? [])] })) g.report.best = true;
+  if (writeDay((g.diary ??= { days: [] }), { d: g.day, cups: t.sold + away, made: g.cash + potted - (before - fitted), sky: m.weather, notes: [...(g.report.choices ?? [])] })) g.report.best = true;
   // the kameti comes last, so that its money is neither the day's takings nor anything to save from
   const kam = evening(g, g.cash);
   if (kam.paid || kam.got || kam.notes.length) {

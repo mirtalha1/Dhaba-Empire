@@ -708,7 +708,7 @@ function daybook(g: Game, leaf: number): string {
   if (!days.length) return '';
   const at = Math.max(0, days.length - 1 - leaf), p = days[at], w = weeks(g.diary!, days.at(-1)!.d), best = g.diary!.best!;
   return `<div class="note daybook"><h3>Daybook</h3>
-    <p><b>${weekday(p.d).name}, day ${p.d}.</b> ${cups(p.cups)}, ${p.made < 0 ? '−' : '+'} ${rupees(Math.abs(p.made))} in the box.</p>
+    <p><b>${weekday(p.d).name}, day ${p.d}.</b> ${cups(p.cups)}, ${p.made < 0 ? '−' : '+'} ${rupees(Math.abs(p.made))} made.</p>
     <p class="quote">${lineOf(p)}</p>${p.notes.map((n) => `<p>${n}</p>`).join('')}
     <div class="answers"><button class="quiet" data-do="leaf.older"${at ? '' : ' disabled'}>Earlier</button><button class="quiet" data-do="leaf.newer"${leaf && at < days.length - 1 ? '' : ' disabled'}>Later</button></div>
     <p class="soft">This week: ${rupees(w.now)}.${w.before === null ? '' : ` Last week: ${rupees(w.before)}.`} Best day: day ${best.d}, ${rupees(best.made)}.</p></div>`;
@@ -791,6 +791,7 @@ function result(v: View): string {
   return `${away(g)}<h2>${morningOf(g, r.day)} ${r.day} is over · ${cups(r.sold)} sold</h2>
     <div class="result">
       ${row('Cash box at the start', rupees(r.before))}
+      ${r.fitted ? row('Bought for the stall', `− ${rupees(r.fitted)}`) : ''}
       ${r.bought ? row('Bought for the shelf', `− ${rupees(r.bought)}`) : ''}
       ${row('Taken for chai', `+ ${rupees(r.took)}`)}
       ${r.tips ? row('Tips', `+ ${rupees(r.tips)}`) : ''}

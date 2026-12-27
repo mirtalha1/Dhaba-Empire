@@ -93,7 +93,7 @@ test('a player who keeps at it reaches the third chapter, and never goes broke',
     for (const d of y.days) {
       assert.ok(d.after >= 0, `day ${d.day}`);
       const extra = (d.rusks ?? 0) + (d.snacks ?? 0) + (d.pakora ?? 0) + (d.lassi ?? 0) + (d.pink ?? 0) + (d.naan ?? 0) + (d.baba ?? 0) + Object.values(d.sides ?? {}).reduce((a, v) => a + v, 0) + (d.extra ?? 0) - (d.spice ?? 0) - (d.wage ?? 0);
-      assert.equal(d.before - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) + (d.trays?.paid ?? 0) - (d.potted ?? 0) - (d.kameti?.paid ?? 0) + (d.kameti?.got ?? 0) - (d.power ?? 0) - (d.wire ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
+      assert.equal(d.before - (d.fitted ?? 0) - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) + (d.trays?.paid ?? 0) - (d.potted ?? 0) - (d.kameti?.paid ?? 0) + (d.kameti?.got ?? 0) - (d.power ?? 0) - (d.wire ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
     }
     assert.ok(y.things.includes('hall'), 'reaches the family hall');
   }

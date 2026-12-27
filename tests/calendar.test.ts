@@ -69,7 +69,7 @@ test('a player who keeps buying has a whole year without going broke, and lassi 
     for (const d of year.days) {
       assert.ok(d.after >= 0, `day ${d.day}`);
       const extra = (d.rusks ?? 0) + (d.snacks ?? 0) + (d.pakora ?? 0) + (d.lassi ?? 0) + (d.pink ?? 0) + (d.naan ?? 0) + (d.baba ?? 0) + Object.values(d.sides ?? {}).reduce((a, v) => a + v, 0) + (d.extra ?? 0) - (d.spice ?? 0) - (d.wage ?? 0);
-      assert.equal(d.before - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) - (d.power ?? 0) - (d.wire ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
+      assert.equal(d.before - (d.fitted ?? 0) - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) - (d.power ?? 0) - (d.wire ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
     }
     assert.ok(year.things.includes('lassi'));
     assert.ok(year.days.slice(30, 40).reduce((a, d) => a + (d.lassi ?? 0), 0) > 10 * (LASSI.price - EXTRAS.dahi.rupees / EXTRAS.dahi.pack));

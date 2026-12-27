@@ -82,7 +82,7 @@ export function wares(g: Game): Ware[] {
 
 /** What a day has lately left in the box, after the stock it was bought with. Nothing until a day has been traded. */
 export function earning(g: Game): number | null {
-  const days = g.takings?.length ? g.takings : g.report ? [g.report.after - g.report.before] : [];
+  const days = g.takings?.length ? g.takings : g.report ? [g.report.after - (g.report.before - (g.report.fitted ?? 0))] : [];
   return days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null;
 }
 
