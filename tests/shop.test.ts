@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { THINGS } from '../src/content/economy.ts';
 import { PIECES } from '../src/content/decor.ts';
 import { buyThing, newGame, offeredNow, type Game } from '../src/rules/game.ts';
-import { earning, GROUPS, saveFor, saving, wares } from '../src/rules/shop.ts';
+import { byShopOrder, chainOf, earning, GROUPS, levelOf, orderOf, saveFor, saving, savingShare, wares } from '../src/rules/shop.ts';
 
 const stall = (day = 1): Game => ({ ...newGame(1, 0), day, cash: 100 });
 
@@ -40,6 +40,32 @@ test('saving for something says what is still to go, and about how many days at 
   assert.equal(saving(g), null, 'nothing is saved for once it is owned');
   saveFor(g, 'nothing-there');
   assert.equal(g.saving, undefined);
+});
+
+test('the shop puts what can be bought first, what is locked next, and what is owned last', () => {
+  const g = stall(20);
+  g.things = ['garland'];
+  const sorted = wares(g).sort(byShopOrder);
+  const order = sorted.map(orderOf);
+  for (let i = 1; i < order.length; i++) assert.ok(order[i] >= order[i - 1], `item ${i} is out of order`);
+  const first = (state: string) => sorted.findIndex((w) => w.state === state);
+  assert.ok(first('buy') < first('later') && first('later') < first('yours'));
+});
+
+test('each helper’s training is a line of three levels, and nothing else has levels', () => {
+  assert.deepEqual(['bashir', 'bashir2', 'bashir3'].map(levelOf), [1, 2, 3]);
+  assert.deepEqual(chainOf('nasreen2'), ['nasreen', 'nasreen2', 'nasreen3']);
+  assert.equal(levelOf('radio'), 0);
+  assert.deepEqual(chainOf('radio'), ['radio']);
+});
+
+test('the saving share is the real share of the price in the box plus the gullak', () => {
+  const g = stall(6);
+  g.cash = 150;
+  g.pot = { in: 130, part: 0.5 };
+  assert.equal(savingShare(g, 700), 40);
+  g.cash = 900;
+  assert.equal(savingShare(g, 700), 100);
 });
 
 test('a day’s trading is remembered for the estimate', async () => {

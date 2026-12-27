@@ -40,7 +40,7 @@ import { COPY } from '../views/paint/copy.js';
 import { skyIcon } from './icons.ts';
 import { daySeconds } from '../rules/day.ts';
 import type { Spice } from '../rules/things.ts';
-import { GROUPS, saving, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
+import { byShopOrder, chainOf, GROUPS, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
 import type { ThingId } from '../rules/things.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
@@ -222,10 +222,10 @@ function page(g: Game, who: Who): string {
 }
 
 function thingRow(g: Game, t: Thing, label = `New: ${t.name}`): string {
-  const cost = priceOfThing(g, t.id);
+  const cost = priceOfThing(g, t.id), chosen = g.saving === t.id;
   // what is beyond the box today can be saved for
   const button = g.cash >= cost ? `<button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}">Buy<small>${rupees(cost)}</small></button>`
-    : `<button class="pack" data-save="${t.id}" aria-label="Save for ${t.name}, Rs ${cost}">Save for it<small>${rupees(cost)}</small></button>`;
+    : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : t.id}" aria-pressed="${chosen}" aria-label="Save up for ${t.name}, Rs ${cost}">${chosen ? `<span data-live="save-pct">Saving ${savingShare(g, cost)}%</span>` : 'Save up'}<small>${rupees(cost)}</small></button>`;
   return `<div class="shelf thing"><span>${label}<small>${t.does}</small></span>${button}</div>`;
 }
 
@@ -265,11 +265,10 @@ function kameti(g: Game, size: number | null): string {
 function savingRow(g: Game, to = 'shop'): string {
   const sv = saving(g);
   if (!sv) return '';
-  const full = Math.min(100, Math.round(((g.cash + inPot(g)) / sv.ware.price!) * 100));
+  const full = savingShare(g, sv.ware.price!);
   return `<button class="saving${sv.short ? '' : ' ready'}" data-do="${to}" style="--w:${full}%"><span><b>Saving for: ${sv.ware.name}</b><small>${howLong(g, sv)}</small></span><i></i></button>`;
 }
 
-const ORDER = { buy: 0, later: 1, yours: 2 } as const;
 /** The score of the stall's looks, the life its decorations bring, and what that is worth. */
 function raunaq(g: Game): string {
   const n = lifeOf(g), more = Math.round((drawOf(g) - 1) * 1000) / 10;
@@ -287,16 +286,43 @@ function wareRow(g: Game, w: Ware, tried: boolean): string {
     ? w.of === 'thing' ? '<span class="tick">✓ Yours</span>' : `<button class="pack${w.up ? ' on' : ''}" data-look="${w.kind}.${w.up ? '' : w.id}" aria-pressed="${!!w.up}"${morning ? '' : ' disabled'}>${w.up ? 'Take down' : 'Put up'}</button>`
     : w.state === 'buy' && can ? `<button class="pack buy" ${buy} aria-label="Buy ${w.name} for Rs ${w.price}"${morning ? '' : ' disabled'}>Buy<small>${price}</small></button>`
     : w.price === undefined ? ''
-    : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : w.id}" aria-pressed="${chosen}">${chosen ? 'Saving ✓' : 'Save for it'}<small>${price}</small></button>`;
+    : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : w.id}" aria-pressed="${chosen}" aria-label="${chosen ? `Saving for ${w.name}` : `Save up for ${w.name}, Rs ${w.price}`}">${chosen ? `<span data-live="save-pct">Saving ${savingShare(g, w.price!)}%</span>` : 'Save up'}<small>${price}</small></button>`;
   const note = w.state === 'later' ? w.lock : w.state === 'buy' && !can ? `${rupees(w.price! - g.cash)} more needed` : '';
   // nothing can be shown on a stall that has nowhere to put it
   const shows = morning && w.state !== 'yours' && !w.lock?.startsWith('Needs');
   return `<div class="ware ${w.state}${tried ? ' tried' : ''}"><canvas data-ware="${w.id}" aria-hidden="true"></canvas><span class="what"><b>${w.name}</b><small>${w.does}</small>${w.group === 'decor' && pieceById(w.id) ? `<small>+${pieceById(w.id)!.life} raunaq</small>` : ''}${note ? `<small class="lock">${note}</small>` : ''}</span><span class="act">${main}${shows ? `<button class="see" data-try="${tried ? '' : w.id}" aria-pressed="${tried}">${tried ? 'Take it off' : 'See it'}</button>` : ''}</span></div>`;
 }
 
+/** A thing that comes in levels: its dots, what is owned, and what the next step does and costs. */
+function levelRow(g: Game, chain: Ware[], tried: boolean): string {
+  const owned = chain.filter((w) => w.state === 'yours'), next = chain.find((w) => w.state !== 'yours');
+  const base = chain[0], state = next?.state ?? 'yours', morning = g.phase === 'before';
+  const chosen = !!next && g.saving === next.id, can = next?.price !== undefined && next.price <= g.cash;
+  const price = next?.price === undefined ? '' : rupees(next.price);
+  const dots = chain.map((_, i) => `<i class="${i < owned.length ? 'on' : ''}"></i>`).join('');
+  const main = !next ? '<span class="tick">✓ Yours</span>'
+    : state === 'buy' && can ? `<button class="pack buy" data-thing="${next.id}" aria-label="Buy ${next.name} for Rs ${next.price}"${morning ? '' : ' disabled'}>Buy<small>${price}</small></button>`
+    : next.price === undefined ? ''
+    : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : next.id}" aria-pressed="${chosen}" aria-label="${chosen ? `Saving for ${next.name}` : `Save up for ${next.name}, Rs ${next.price}`}">${chosen ? `<span data-live="save-pct">Saving ${savingShare(g, next.price)}%</span>` : 'Save up'}<small>${price}</small></button>`;
+  const note = state === 'later' ? next!.lock : state === 'buy' && !can ? `${rupees(next!.price! - g.cash)} more needed` : '';
+  const shows = morning && !!next && !next.lock?.startsWith('Needs');
+  const you = owned.length ? `<small>You have: ${owned[owned.length - 1].does}</small>` : '';
+  const more = next ? `<small>Next level: ${next.does}${next.price !== undefined ? ` · ${rupees(next.price)}` : ''}</small>` : '';
+  return `<div class="ware ${state}${tried ? ' tried' : ''}"><canvas data-ware="${base.id}" aria-hidden="true"></canvas><span class="what"><b>${base.name} <span class="dots" role="img" aria-label="${owned.length} of ${chain.length} levels">${dots}</span></b>${you}${more}${note ? `<small class="lock">${note}</small>` : ''}</span><span class="act">${main}${shows ? `<button class="see" data-try="${tried ? '' : next!.id}" aria-pressed="${tried}">${tried ? 'Take it off' : 'See it'}</button>` : ''}</span></div>`;
+}
+
 /** Everything the stall can have, a group at a time. */
 function shop(g: Game, group: Group, trying: string | null): string {
-  const all = wares(g), here = all.filter((w) => w.group === group).sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.from ?? 999) - (b.from ?? 999) || (a.price ?? 1e9) - (b.price ?? 1e9));
+  const all = wares(g), here = all.filter((w) => w.group === group);
+  const seen = new Set<string>(), cards: Ware[][] = [];
+  for (const w of here) {
+    if (seen.has(w.id)) continue;
+    const chain = chainOf(w.id).map((id) => here.find((x) => x.id === id)).filter((x): x is Ware => !!x);
+    for (const x of chain.length > 1 ? chain : [w]) seen.add(x.id);
+    cards.push(chain.length > 1 ? chain : [w]);
+  }
+  const lead = (chain: Ware[]): Ware => chain.find((w) => w.state !== 'yours') ?? chain[chain.length - 1];
+  cards.sort((a, b) => byShopOrder(lead(a), lead(b)));
   const tabs = GROUPS.map((x) => {
     const can = all.some((w) => w.group === x.id && w.state === 'buy' && w.price! <= g.cash);
     return `<button data-group="${x.id}" aria-pressed="${x.id === group}"${can ? ' class="can"' : ''}>${x.name}</button>`;
@@ -308,7 +334,7 @@ function shop(g: Game, group: Group, trying: string | null): string {
     ${savingRow(g, 'stall')}
     ${when}
     ${intro}
-    ${here.map((w) => wareRow(g, w, trying === w.id)).join('')}`;
+    ${cards.map((c) => c.length > 1 ? levelRow(g, c, trying === lead(c).id && lead(c).state !== 'yours') : wareRow(g, c[0], trying === c[0].id)).join('')}`;
 }
 
 /** A picture from the copy, painted into the canvas by the page once it is up. */
@@ -959,6 +985,11 @@ export function updateLive(root: HTMLElement, g: Game): void {
     const cant = asked(g)?.cant ?? '';
     yes.disabled = !!cant;
     set('cant', cant);
+  }
+  const saved = root.querySelector<HTMLElement>('[data-live="save-pct"]'), sv = saved && saving(g);
+  if (saved && sv && sv.ware.price !== undefined) {
+    const text = `Saving ${savingShare(g, sv.ware.price)}%`;
+    if (saved.textContent !== text) saved.textContent = text;
   }
   const bar = root.querySelector<HTMLElement>('[data-live="bar"]');
   if (bar) bar.style.width = `${Math.min(100, (m.time / spanOf(m)) * 100)}%`;

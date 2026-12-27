@@ -1,9 +1,10 @@
 // Everything the stall can have, in one list: what it costs, whether it can be bought this morning, and if not, what it waits for.
 import { CHAPTERS } from '../content/chapters.ts';
+import { CREW_IDS } from '../content/crew.ts';
 import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
 import { THINGS } from '../content/economy.ts';
 import { room } from './decor.ts';
-import { offeredNow, piecesNow, priceOfThing, stallDay, type Game } from './game.ts';
+import { cashNow, offeredNow, piecesNow, priceOfThing, stallDay, type Game } from './game.ts';
 
 export const GROUPS = [
   { id: 'stall', name: 'Stall' },
@@ -40,6 +41,33 @@ export interface Ware {
   /** The morning it comes on sale, where that is known. */
   from?: number;
 }
+
+const ORDER = { buy: 0, later: 1, yours: 2 } as const;
+/** What can be bought now comes first, then what is locked, and what is owned last. */
+export const orderOf = (w: Ware): number => ORDER[w.state];
+/** The shop's order within each of those: what comes sooner, then what costs less. */
+export const byShopOrder = (a: Ware, b: Ware): number => orderOf(a) - orderOf(b) || (a.from ?? 999) - (b.from ?? 999) || (a.price ?? 1e9) - (b.price ?? 1e9);
+
+/** The helper a level of training belongs to, and which step it is, or null for a thing with no levels. */
+function crewLevel(id: string): { base: string; level: number } | null {
+  for (const base of CREW_IDS) {
+    if (id === base) return { base, level: 1 };
+    if (id === `${base}2`) return { base, level: 2 };
+    if (id === `${base}3`) return { base, level: 3 };
+  }
+  return null;
+}
+/** Which level a thing is, or 0 where it has only the one. Each helper has two steps of training. */
+export const levelOf = (id: string): number => crewLevel(id)?.level ?? 0;
+/** Every level of a thing, from its first to its last. */
+export function chainOf(id: string): string[] {
+  const crew = crewLevel(id);
+  if (!crew) return [id];
+  return [crew.base, ...([2, 3] as const).map((n) => `${crew.base}${n}`)].filter((x) => THINGS.some((t) => t.id === x));
+}
+
+/** The share of the price held in the cash box and the gullak, up to the whole of it. */
+export const savingShare = (g: Game, price: number): number => (price > 0 ? Math.max(0, Math.min(100, Math.round(((cashNow(g) + (g.pot?.in ?? 0)) / price) * 100))) : 0);
 
 const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', fridge: 'Needs the fridge first', nasreen: 'Needs Nasreen Apa first', bashir: 'Needs Bashir Chacha first', guddu: 'Needs Guddu first', nasreen2: 'Needs the bigger karahi first', bashir2: 'Needs the second kettle first', guddu2: 'Needs the tray first' };
 
