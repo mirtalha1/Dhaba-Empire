@@ -88,7 +88,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(600);
   await shot('1b-market');
   await fits('market');
-  if ((await page.locator('#panel canvas[data-copy="market"]').count()) !== 1) problems.push(`${name}: the market has no picture`);
+  if ((await page.locator('#panel canvas[data-copy^="market"]').count()) !== 1) problems.push(`${name}: the market has no picture`);
   await page.click('[data-buy="milk.1"]');
   await page.click('[data-buy="milk.-1"]');
   await page.click('[data-do="topup"]');

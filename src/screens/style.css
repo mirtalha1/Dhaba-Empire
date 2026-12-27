@@ -194,6 +194,8 @@ canvas[data-face] { width: 54px; height: 54px; image-rendering: pixelated; backg
 #soundbox button.on { background: var(--gold); color: #241a26; }
 .note.town { border-color: #3fbcae; }
 canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image-rendering: pixelated; margin-bottom: 6px; }
+/* the market's picture is kept low, so that what there is to buy is in sight under it */
+canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170px; justify-self: center; margin-left: auto; margin-right: auto; }
 #pagename { width: 100%; min-height: 40px; padding: 6px 10px; margin: 6px 0; font: inherit; }
 .picks button.on { outline: 3px solid var(--gold); outline-offset: -3px; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
@@ -274,6 +276,7 @@ canvas.copy { display: block; width: 100%; max-width: 516px; height: auto; image
 .groups button[aria-pressed="true"], .shelf .pack[aria-pressed="true"] { background: var(--gold); color: var(--dink); }
 /* a dot where something is within the money */
 .groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
+.groups button.short::after { background: var(--gold); }
 .ware { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); padding: 5px; }
 .ware canvas { width: 56px; height: 56px; background: var(--well); image-rendering: pixelated; }
 .ware .what b { display: block; line-height: 1.2; }

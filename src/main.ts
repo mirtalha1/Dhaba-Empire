@@ -55,7 +55,7 @@ import type { PlateId, WorkId } from './content/town.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
-import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View } from './screens/panel.ts';
+import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
@@ -70,6 +70,7 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
+let aisle: Aisle = 'chai';
 let tab: Tab = 'today', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
@@ -208,7 +209,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, shop, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -312,8 +313,9 @@ function paintPicture(el: HTMLCanvasElement, what: string): void {
     const market = kind === 'market', prices = pricesOf(g), shelf = shelfNow(g), jars = larderNow(g);
     // a full heap is what a busy morning gets through
     const wares = [
-      ...GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur')).map((id) => ({ id, full: market ? 1 : shelf[id] / FULL[id], tag: market ? `RS ${prices[id]}` : amount(id, shelf[id]).toUpperCase(), low: !market && shelf[id] < (g.settings.recipe[cupGoods(g.settings.sweet).indexOf(id)] ?? 0) })),
-      ...keeps(g.things).map((id) => { const have = jars[id] ?? 0; return { id, full: market ? 1 : have / EXTRAS[id].pack, tag: market ? `RS ${EXTRAS[id].rupees}` : have ? String(have) : 'NONE', low: !market && !have }; }),
+      // the market shows the part that is up, and your own shelf everything
+      ...GOOD_IDS.filter((id) => (!which || which === 'chai') && (id !== 'gur' || g.things.includes('gur'))).map((id) => ({ id, full: market ? 1 : shelf[id] / FULL[id], tag: market ? `RS ${prices[id]}` : amount(id, shelf[id]).toUpperCase(), low: !market && shelf[id] < (g.settings.recipe[cupGoods(g.settings.sweet).indexOf(id)] ?? 0) })),
+      ...(which && market ? inAisle(g, which as Aisle) : keeps(g.things)).map((id) => { const have = jars[id] ?? 0; return { id, full: market ? 1 : have / EXTRAS[id].pack, tag: market ? `RS ${EXTRAS[id].rupees}` : have ? String(have) : 'NONE', low: !market && !have }; }),
     ];
     paintPlace(el, { market, wares, keeper: market ? keeperFace() : null, built: g.things.includes('store'), cold: g.things.includes('fridge') });
     return;
@@ -449,13 +451,17 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, feastfood, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, feastfood, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, aisle: part, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
     // on a computer, the tab that is up folds the card away, and opens it again
     folded = wide.matches && to === tab && !folded;
     goTo(to as Tab);
+    sound.play('tap');
+  } else if (part) {
+    aisle = part as Aisle;
+    panel.scrollTop = 0;
     sound.play('tap');
   } else if (group) {
     shop = group as Group;
