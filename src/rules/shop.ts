@@ -67,7 +67,45 @@ export function chainOf(id: string): string[] {
 }
 
 /** The share of the price held in the cash box and the gullak, up to the whole of it. */
-export const savingShare = (g: Game, price: number): number => (price > 0 ? Math.max(0, Math.min(100, Math.round(((cashNow(g) + (g.pot?.in ?? 0)) / price) * 100))) : 0);
+export const savingShare = (g: Game, price: number): number => {
+  if (price <= 0) return 0;
+  const have = cashNow(g) + (g.pot?.in ?? 0);
+  return Math.max(0, Math.min(100, Math.floor((have * 100) / price)));
+};
+
+/** The three big purchases: the electricity meter, the clay tandoor and the family hall. */
+export const BIG_IDS = ['meter', 'tandoor', 'hall'] as const;
+export type BigId = (typeof BIG_IDS)[number];
+
+/** What each big purchase really adds, in plain words taken from the rules that use it. */
+const BIG_ADDS: Record<BigId, readonly string[]> = {
+  meter: [
+    'On an ordinary day the stall stays open until 11 at night, with half as long again to trade and a quarter more people coming.',
+    'The night’s electricity is charged at Rs 150 a day.',
+    'Everything electric runs at once, with no daily charge for the neighbour’s wire.',
+    'Four percent more people come.',
+  ],
+  tandoor: [
+    'Naan goes on sale beside the chai at Rs 60 each.',
+    'Each naan uses atta from the market: a pack of 10 costs Rs 150.',
+    'Buyers can take a naan with their chai, more of them in fog or rain.',
+    'Two percent more people come.',
+  ],
+  hall: [
+    'Some people come as one family of three to six, more often later in the day.',
+    'A family goes up together to sit, unless four or more others are already waiting.',
+    'Families stay twice as long and are more likely to order something to eat.',
+    'A second stove pours cups faster.',
+    'Ten percent more people come, everyone waits a little longer, and tips come a little more often.',
+  ],
+};
+
+export interface Big { chapter: number; adds: readonly string[] }
+/** The chapter of a big purchase and what it adds, or null for anything else. */
+export function bigOf(id: string): Big | null {
+  const thing = THINGS.find((t) => t.id === id), adds = BIG_ADDS[id as BigId];
+  return thing && 'ch' in thing && adds ? { chapter: thing.ch, adds } : null;
+}
 
 const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', fridge: 'Needs the fridge first', nasreen: 'Needs Nasreen Apa first', bashir: 'Needs Bashir Chacha first', guddu: 'Needs Guddu first', nasreen2: 'Needs the bigger karahi first', bashir2: 'Needs the second kettle first', guddu2: 'Needs the tray first' };
 
@@ -119,7 +157,7 @@ export interface Saving { ware: Ware; short: number; days: number | null }
 export function saving(g: Game): Saving | null {
   const ware = g.saving ? wares(g).find((w) => w.id === g.saving) : undefined;
   if (!ware || ware.state === 'yours' || ware.price === undefined) return null;
-  const short = Math.max(0, ware.price - g.cash - (g.pot?.in ?? 0)), each = earning(g);
+  const short = Math.max(0, ware.price - cashNow(g) - (g.pot?.in ?? 0)), each = earning(g);
   return { ware, short, days: !short ? 0 : each && each > 0 ? Math.ceil(short / each) : null };
 }
 

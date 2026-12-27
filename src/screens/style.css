@@ -292,6 +292,12 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 .ware button.buy { background: var(--gold); color: var(--dink); }
 .ware button.buy small { color: var(--dink); }
 .ware button.see { min-height: 34px; background: transparent; border: 1px solid var(--soft); font-size: 14px; font-weight: 600; }
+.ware.big { grid-template-columns: 84px minmax(0, 1fr) auto; align-items: start; padding: 8px; border-left: 4px solid var(--gold); }
+.ware.big canvas { width: 84px; height: 84px; }
+.ware.big .what b { font-size: 18px; }
+.ware.big .what .big-of { color: var(--gold); }
+.ware.big .adds { margin: 4px 0 6px; padding-left: 16px; font-size: 13px; color: var(--soft); line-height: 1.2; }
+.ware.big .bar { margin: 3px 0; }
 .tick { color: var(--gold); font-weight: 700; text-align: center; }
 .saving { display: grid; gap: 4px; text-align: left; background: var(--card); padding: 6px 10px; border-left: 4px solid var(--gold); }
 .saving small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; }

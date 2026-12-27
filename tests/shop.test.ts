@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { THINGS } from '../src/content/economy.ts';
 import { PIECES } from '../src/content/decor.ts';
-import { buyThing, newGame, offeredNow, type Game } from '../src/rules/game.ts';
+import { buyThing, newGame, offeredNow, open, type Game } from '../src/rules/game.ts';
 import { byShopOrder, chainOf, earning, GROUPS, levelOf, orderOf, saveFor, saving, savingShare, wares } from '../src/rules/shop.ts';
 
 const stall = (day = 1): Game => ({ ...newGame(1, 0), day, cash: 100 });
@@ -66,6 +66,28 @@ test('the saving share is the real share of the price in the box plus the gullak
   assert.equal(savingShare(g, 700), 40);
   g.cash = 900;
   assert.equal(savingShare(g, 700), 100);
+});
+
+test('the saving share rounds down, so it never says 100% while still short', () => {
+  const g = stall(6);
+  g.cash = 699;
+  assert.equal(savingShare(g, 700), 99);
+  g.cash = 700;
+  assert.equal(savingShare(g, 700), 100);
+  g.cash = 0;
+  g.pot = { in: 2, part: 0.5 };
+  assert.equal(savingShare(g, 3), 66);
+});
+
+test('while the stall is open, what is still to go counts the takings as cash on hand', () => {
+  const g = stall(6);
+  saveFor(g, 'radio');
+  g.cash = 100;
+  assert.ok(open(g));
+  g.morning!.tally.took = 300;
+  g.morning!.tally.tips = 50;
+  assert.equal(saving(g)!.short, 250);
+  assert.equal(savingShare(g, 700), 64);
 });
 
 test('a day’s trading is remembered for the estimate', async () => {
