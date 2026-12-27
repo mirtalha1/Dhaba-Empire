@@ -47,7 +47,7 @@ import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
 import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
-import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
+import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
 import { affordable, basketCost, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, shortages, pricesOf, topUpCost, weatherOf, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings, type Extra } from '../rules/larder.ts';
@@ -221,12 +221,12 @@ function page(g: Game, who: Who): string {
     <button class="go" data-do="closepage">Done</button>`;
 }
 
-function thingRow(g: Game, t: Thing): string {
+function thingRow(g: Game, t: Thing, label = `New: ${t.name}`): string {
   const cost = priceOfThing(g, t.id);
   // what is beyond the box today can be saved for
   const button = g.cash >= cost ? `<button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}">Buy<small>${rupees(cost)}</small></button>`
     : `<button class="pack" data-save="${t.id}" aria-label="Save for ${t.name}, Rs ${cost}">Save for it<small>${rupees(cost)}</small></button>`;
-  return `<div class="shelf thing"><span>New: ${t.name}<small>${t.does}</small></span>${button}</div>`;
+  return `<div class="shelf thing"><span>${label}<small>${t.does}</small></span>${button}</div>`;
 }
 
 /** How long saving will take, in words. */
@@ -739,7 +739,7 @@ function plan(v: View): string {
     : sky === 'heat' && g.things.includes('lassi') ? 'Very hot. With lassi on the stall they still stop.'
     : sky !== 'clear' ? plain : g.day === 1 ? `${season.clear} Make the cup, name your price, and listen to what people say.` : season.clear;
   // the newest thing is kept in sight, so that there is always something small to do; the rest is in the shop
-  const first = offeredNow(g).at(-1);
+  const offered = offeredNow(g), today = newToday(g), fresh = today && offered.find((t) => t.id === today.id), first = fresh ?? offered.at(-1);
   // the newest chapter opens with a word on what has changed
   const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
   const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
@@ -755,7 +755,7 @@ function plan(v: View): string {
     ${choices(g)}
     ${savingRow(g)}
     ${gullak(g)}
-    ${first && first.id !== g.saving ? thingRow(g, first) : ''}
+    ${first && first.id !== g.saving ? thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) : ''}
     ${controls(g)}
     ${iceRow(g)}${wireRow(g)}
     ${wedding(g)}

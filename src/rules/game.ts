@@ -12,7 +12,7 @@ import { FAME, note, type Notebook } from './notebook.ts';
 import type { DishId } from './dishes.ts';
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
 import { AWAY, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, NAME, PAKORA, PRICE, RUSK, SNACK, START_CASH, UDHAAR_CUPS, WEATHER_PEOPLE, THINGS, DAY } from '../content/economy.ts';
-import { comingNext, inUse, offered, peopleIn, perksOf, spiceCost, type Spice, type ThingId } from './things.ts';
+import { comingNext, inUse, newThing, offered, peopleIn, perksOf, spiceCost, type Spice, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
 import { PAGES } from '../content/dada.ts';
@@ -262,6 +262,7 @@ export const buyLook = (g: Game, id: string): boolean => {
   return true;
 };
 export const comingTomorrow = (g: Game) => comingNext(g.things, g.day - before(g), g.since?.map((d) => d - before(g)));
+export const newToday = (g: Game) => newThing(g.things, g.day - before(g), g.since?.map((d) => d - before(g)));
 /** What a pack of each thing costs this player on a given morning. */
 export function pricesOf(g: Game, day: number = g.day): Record<Good, number> {
   const out = packPrices(day, g.seed);

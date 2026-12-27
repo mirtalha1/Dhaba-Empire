@@ -129,3 +129,5 @@ const out = (t: Thing, day: number, since: readonly number[]): boolean => {
 export const offered = (owned: readonly ThingId[], day: number, since: readonly number[] = []): Thing[] => THINGS.filter((t) => out(t, day, since) && !owned.includes(t.id) && ready(t, owned));
 /** What comes on offer the morning after this one. */
 export const comingNext = (owned: readonly ThingId[], day: number, since: readonly number[] = []): Thing | undefined => offered(owned, day + 1, since).find((t) => !out(t, day, since));
+/** The first thing whose first morning this is, whether or not the stall already has it. */
+export const newThing = (owned: readonly ThingId[], day: number, since: readonly number[] = []): Thing | undefined => THINGS.find((t) => out(t, day, since) && !out(t, day - 1, since) && ready(t, owned));
