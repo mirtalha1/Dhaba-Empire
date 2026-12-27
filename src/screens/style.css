@@ -335,3 +335,5 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 /* the practice copy says so wherever you are */
 #today em { font-style: normal; background: var(--gold); color: var(--dink); padding: 0 5px; }
 body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; }
+/* the amount stays on one line, however long the words beside it */
+.row.khata .num { flex: none; white-space: nowrap; }

@@ -238,7 +238,7 @@ function page(g: Game, who: Who): string {
 /** One line of the udhaar khata: who, how much, and the day or the way it comes. */
 function khataLine(e: Entry): string {
   const when = e.days === undefined ? e.how ?? '' : dayWords(e.days);
-  return `<div class="row"><span>${e.name}<br><small class="soft">${when}</small></span><span class="num">${rupees(e.rupees)}</span></div>`;
+  return `<div class="row khata"><span>${e.name}<br><small class="soft">${when}</small></span><span class="num">${rupees(e.rupees)}</span></div>`;
 }
 
 /** The udhaar khata as a page: what is owed to the stall, and what the stall owes. */
