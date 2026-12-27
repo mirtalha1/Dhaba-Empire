@@ -25,19 +25,34 @@ export interface Visit {
 export interface Debt { day: number; rupees: number; pays: boolean }
 
 const ORDER: readonly VisitId[] = ['faqir', 'milkman', 'bus', 'credit', 'family', 'friend', 'inspector', 'sipahi', 'wallet', 'kettle', 'vlogger', 'qawwal', 'rival'];
-const FROM_DAY: Partial<Record<VisitId, number>> = { bus: 2, credit: 2, family: 3, sipahi: 4, wallet: 4, kettle: 5, inspector: 6, vlogger: 7, qawwal: 8, rival: 9 };
+const FROM_DAY: Partial<Record<VisitId, number>> = { bus: 2, credit: 2, family: 3, friend: 3, sipahi: 4, wallet: 4, kettle: 5, inspector: 6, vlogger: 7, qawwal: 8, rival: 9 };
 
 /** The two that come today: they take turns, so that nothing comes back for a few days. A festival's own one comes first. */
-export function planVisits(seed: number, day: number, span: number, met: readonly Who[], festive?: Festive | null): Visit[] {
+export function planVisits(seed: number, day: number, span: number, met: readonly Who[], festive?: Festive | null, hadFestive: (day: number) => boolean = () => false): Visit[] {
   const out: Visit[] = [];
   const come = (id: VisitId): void => {
     const at = Math.round(span * (out.length ? 0.66 : 0.28));
     out.push({ id, at, until: Math.min(span, at + Math.max(45, Math.round(span / 5))), ...(id === 'friend' && { who: met[Math.floor(makeRng(seed + day * 57)() * met.length)] }) });
   };
+  let p = 0;
+  for (let d = 1; d < day; d++) {
+    const take = hadFestive(d) ? 1 : 2;
+    for (let n = 0; n < take; n++) {
+      for (let k = 0; k < ORDER.length; k++) {
+        const id = ORDER[p % ORDER.length];
+        p++;
+        if (d >= (FROM_DAY[id] ?? 1)) break;
+      }
+    }
+  }
   if (festive) come(festive);
-  for (let k = (day - 1) * 2; out.length < 2 && k < (day - 1) * 2 + ORDER.length * 2; k++) {
-    const id = ORDER[k % ORDER.length];
-    if (day < (FROM_DAY[id] ?? 1) || (id === 'friend' && !met.length) || out.some((v) => v.id === id)) continue;
+  let skipped = false;
+  for (let k = 0; out.length < 2 && k < ORDER.length * 2; k++) {
+    const id = ORDER[p % ORDER.length];
+    if (day < (FROM_DAY[id] ?? 1) || out.some((v) => v.id === id)) { p++; continue; }
+    const skip = !skipped && id === 'friend' && met.length === 0 && day >= 3;
+    p++;
+    if (skip) { skipped = true; continue; }
     come(id);
   }
   return out;

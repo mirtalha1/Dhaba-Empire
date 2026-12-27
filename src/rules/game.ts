@@ -493,12 +493,12 @@ const met = (g: Game): Who[] => (Object.keys(g.people) as Who[]).filter((w) => g
 
 const visitCtx = (g: Game) => ({ money: Math.max(0, spare(g)), seed: g.seed, day: g.day, milk: pricesOf(g).milk, likely: goalToday(g).kind === 'cups' ? goalToday(g).target : footfall(g) });
 /** Who the day of the year brings to the counter, if anybody. */
-function festiveOf(g: Game): Festive | null {
-  const on = festivalOn(g.day);
+function festiveOf(g: Game, day: number = g.day): Festive | null {
+  const on = festivalOn(day);
   if (on?.festival.id === 'azadi') return 'bikers';
   if (on?.festival.id === 'basant' && on.n === 1) return 'dor';
   if (on?.festival.id === 'azha' && on.n === 2 && g.things.includes('fridge')) return 'gosht';
-  return mandiOn(g.day) && !mandiOn(g.day + 1) ? 'salis' : null;
+  return mandiOn(day) && !mandiOn(day + 1) ? 'salis' : null;
 }
 /** The choice waiting at the counter, in words. */
 export function asked(g: Game): (Offer & { id: VisitId }) | null {
@@ -649,7 +649,7 @@ export function open(g: Game): boolean {
   g.morning = morningFor(g, Math.floor(makeRng(g.seed + g.day * 613 + g.saves)() * 1e9));
   g.morning.goal = goal;
   g.morning.opened = { shelf: { ...g.shelf }, larder: larderOf(g.things, g.larder), things: [...g.things], ...(g.ice !== undefined && { ice: g.ice }) };
-  g.morning.visits = planVisits(g.seed, g.day, spanOf(g.morning), met(g), festiveOf(g));
+  g.morning.visits = planVisits(g.seed, g.day, spanOf(g.morning), met(g), festiveOf(g), (d) => !!festiveOf(g, d));
   g.phase = 'open';
   g.away = null;
   return true;
