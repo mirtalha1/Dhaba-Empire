@@ -7,7 +7,7 @@ import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
 import { ICE, MOOD, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
-import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
+import { DAY_RUSH, NIGHT_RUSH, hourAt, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
 import { dishComplaint, dishPull, kinded, kindNow, type DishId } from './dishes.ts';
 import { countSide, SIDE_IDS, SIDES, sideOdds, type Course } from './sides.ts';
@@ -401,8 +401,14 @@ function move(c: Customer, stage: Stage): void {
 
 const guestOf = (m: Morning, c: Customer): Guest | undefined => m.guests?.find((g) => g.who === c.who);
 
+/** The lines a customer may say at this hour: the morning's own words only before noon. */
+export function linesAt(lines: readonly string[], hour: number): readonly string[] {
+  return hour >= 12 ? lines.filter((line) => !line.startsWith('Subah ')) : lines;
+}
+
 /** Says one of these lines: one not said yet if there is one, else the one said longest ago. */
 function say(m: Morning, c: Customer, lines: readonly string[], out: Happening[]): void {
+  lines = linesAt(lines, hourAt(m, m.time));
   const fresh = lines.filter((line) => !m.heard.includes(line));
   const line = fresh.length ? pick(m, fresh) : [...lines].sort((a, b) => m.heard.indexOf(a) - m.heard.indexOf(b))[0];
   m.heard = [...m.heard.filter((l) => l !== line), line];
