@@ -29,6 +29,7 @@ import { feastLevels, hasRecipe } from '../rules/feastfood.ts';
 import { ASKS, ASK_NAMES, DAYS, MORE_SAY, SAY as WEDDING_SAY } from '../content/shadi.ts';
 import { asked as degAsked, boysFee, canCarry, degToday } from '../rules/shadi.ts';
 import { handOf, hiredCrew, isOff, partOf } from '../rules/crew.ts';
+import { dayWords, khata, type Entry } from '../rules/khata.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonOf } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
@@ -76,6 +77,8 @@ export interface View {
   erasing: boolean;
   /** Whose page is open. */
   person: Who | null;
+  /** The udhaar khata page is open. */
+  khata?: boolean;
   /** What came of the answer just given. */
   /** How many pages back the daybook is open. */
   leaf?: number;
@@ -230,6 +233,30 @@ function page(g: Game, who: Who): string {
     <div class="steps">${cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, cup[i], 'pcup')).join('')}</div>
     ${m.cup ? '<button class="quiet" data-do="same">Same as everyone’s</button>' : ''}
     <button class="go" data-do="closepage">Done</button>`;
+}
+
+/** One line of the udhaar khata: who, how much, and the day or the way it comes. */
+function khataLine(e: Entry): string {
+  const when = e.days === undefined ? e.how ?? '' : dayWords(e.days);
+  return `<div class="row"><span>${e.name}<br><small class="soft">${when}</small></span><span class="num">${rupees(e.rupees)}</span></div>`;
+}
+
+/** The udhaar khata as a page: what is owed to the stall, and what the stall owes. */
+function khataPage(g: Game): string {
+  const k = khata(g);
+  return `<h2>Udhaar khata</h2>
+    <h3>Owed to you</h3>
+    ${k.due.length ? `<div class="result">${k.due.map(khataLine).join('')}</div>` : '<p class="soft">Nothing is owed to the stall.</p>'}
+    <h3>You owe</h3>
+    ${k.owed.length ? `<div class="result">${k.owed.map(khataLine).join('')}</div>` : '<p class="soft">The stall owes nothing.</p>'}
+    <button class="go" data-do="closekhata">Done</button>`;
+}
+
+/** The way into the udhaar khata, when anything is owed either way. */
+function khataRow(g: Game): string {
+  const k = khata(g);
+  if (k.theyOwe <= 0 && k.youOwe <= 0) return '';
+  return `<div class="shelf"><span>Udhaar khata<small>Owed to you ${rupees(k.theyOwe)} · You owe ${rupees(k.youOwe)}</small></span><button class="pack" data-do="khata">See list</button></div>`;
 }
 
 function thingRow(g: Game, t: Thing, label = `New: ${t.name}`): string {
@@ -898,6 +925,7 @@ function plan(v: View): string {
     ${register(g)}
     ${bazaar(g)}
     ${kameti(g, v.slip ?? null)}
+    ${khataRow(g)}
     ${known(g)}
     ${bus(g)}`;
 }
@@ -987,6 +1015,7 @@ export function panelHtml(v: View): string {
   const front = g.phase === 'open' ? counter(g) : '';
   if (v.reading && g.dada) return front + copyBook(g);
   if (v.person) return front + page(g, v.person);
+  if (v.khata) return front + khataPage(g);
   if (v.tab === 'stock') {
     const part = v.stock ?? 'pantry';
     return front + stockTabs(part) + (part === 'market' ? market(v) : pantry(g));
@@ -1001,7 +1030,7 @@ export function actHtml(v: View): string {
   const g = v.g;
   if (taken(v) || g.phase === 'open') return '';
   if (g.phase === 'done') return `<button class="go" data-do="next">Set up ${morningOf(g, g.day + 1).toLowerCase()} ${g.day + 1}</button>`;
-  if (v.tab !== 'today' || v.person || v.reading) return '';
+  if (v.tab !== 'today' || v.person || v.reading || v.khata) return '';
   const ready = cupsReady(g), minutes = Math.round(daySeconds(g.day, chapterOf(g)) / 60);
   const under = v.looking || ready < 1 ? '' : `<small>About ${likelyCups(g)} may want a cup · ${minutes} min</small>`;
   return `${shortNote(g)}<button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}${under}</button>`;

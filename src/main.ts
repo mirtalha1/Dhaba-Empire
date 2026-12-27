@@ -74,6 +74,7 @@ const tooNew = saved === 'newer';
 let aisle: Aisle = 'chai', stockPart: StockTab = 'pantry';
 let tab: Tab = 'today', plan: PlanTab = 'recipe', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
+let khataOpen = false;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
 let visiting: Morning | null = null;
@@ -210,7 +211,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -378,6 +379,7 @@ function adopt(other: Game): void {
   reading = changing = closing = erasing = folded = false;
   trying = null;
   person = null;
+  khataOpen = false;
   said = null;
   moving = null;
   visiting = null;
@@ -575,7 +577,7 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'khata', 'closekhata', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -652,6 +654,8 @@ function press(e: Event): void {
     else if (act === 'borrow') borrow(g);
     else if (act === 'page') person = about;
     else if (act === 'closepage') person = null;
+    else if (act === 'khata') khataOpen = true;
+    else if (act === 'closekhata') khataOpen = false;
     else if (act === 'same' && person) setCup(g, person, null);
     else if (act === 'ans') {
       const asked = cardOf(about, g.people[about])?.ask;
@@ -719,7 +723,7 @@ function press(e: Event): void {
     }
     changedAt = performance.now();
     if (act === 'open') goTo('today');
-    if (['shut-yes', 'open', 'next', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (['shut-yes', 'open', 'next', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'khata', 'closekhata', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -735,6 +739,7 @@ function goTo(next: Tab): void {
   if (next === 'stock') stockPart = 'pantry';
   tab = next;
   person = null;
+  khataOpen = false;
   reading = closing = changing = false;
   panel.scrollTop = 0;
 }

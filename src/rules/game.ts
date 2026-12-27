@@ -709,7 +709,7 @@ function close(g: Game): void {
   const owing = (g.debts ?? []).filter((d) => d.day <= g.day), repaid = owing.reduce((a, d) => a + (d.pays ? d.rupees : 0), 0);
   g.debts = (g.debts ?? []).filter((d) => d.day > g.day);
   const power = m.until === DAY.night ? DAY.power : 0;
-  const choices = [...(m.visits ?? []).flatMap((v) => (v.said ? [v.said] : [])), ...(owing.length ? [repaid ? `The driver came back and paid his Rs ${repaid}.` : 'The driver you trusted did not come back.'] : [])];
+  const choices = [...(m.visits ?? []).flatMap((v) => (v.said ? [v.said] : [])), ...owing.map((d) => d.pays ? `The truck driver came back and paid his Rs ${d.rupees}.` : `The truck driver you trusted did not come back with your Rs ${d.rupees}.`)];
   const pakora = takenFor(t, 'pakora'), wage = (m.perks.pakora ? PAKORA.wage : 0) + (m.perks.wage ?? 0);
   const pink = takenFor(t, 'pink'), naan = takenFor(t, 'naan');
   // the newer dishes are written up together
