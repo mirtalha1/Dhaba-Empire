@@ -557,7 +557,7 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'next-shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -691,15 +691,15 @@ function press(e: Event): void {
       moving = null;
       visiting = null;
       clearOver();
-    } else if (act === 'next' || act === 'next-shop') {
+    } else if (act === 'next') {
       nextDay(g);
       said = null;
-      goTo(act === 'next' ? 'today' : 'grow');
+      goTo('today');
       clearOver();
     }
     changedAt = performance.now();
     if (act === 'open') goTo('today');
-    if (['shut-yes', 'open', 'next', 'next-shop', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (['shut-yes', 'open', 'next', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();

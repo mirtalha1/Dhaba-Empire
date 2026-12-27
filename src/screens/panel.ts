@@ -828,7 +828,7 @@ function result(v: View): string {
     ${r.trays?.cups ? `<p class="soft">${cups(r.trays.cups)} went to the bazaar, ${rupees(r.trays.worth)} written down.</p>` : ''}
     ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
     ${earnedCard(v)}
-    ${savingRow(g, 'next-shop')}
+    ${savingRow(g)}
     ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
