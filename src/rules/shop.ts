@@ -118,6 +118,27 @@ function waits(g: Game, p: { day?: number; ch?: 2 | 3; after?: number }): { lock
   return g.day < began + p.after! ? { from: began + p.after!, lock: `On sale from day ${began + p.after!}` } : {};
 }
 
+export interface NextNew { name: string; from?: number; lock?: string }
+/** The next new thing for the stall that is not on sale yet: its morning, or what it waits for. */
+export function nextNew(g: Game): NextNew | null {
+  const offered = new Set(offeredNow(g).map((t) => t.id));
+  const roof = ['chhappar', 'tin', 'pakka'].some((id) => (g.things as readonly string[]).includes(id));
+  let dated: (NextNew & { from: number }) | null = null, waiting: NextNew | null = null;
+  for (const t of THINGS) {
+    if (g.things.includes(t.id) || offered.has(t.id)) continue;
+    // whoever minds the old stall is not there to be hired at the new one
+    if (g.city && g.home && t.id.startsWith(g.home.manager)) continue;
+    const need = (t as { needs?: string }).needs;
+    const ready = !need || (need === 'roof' ? roof : (g.things as readonly string[]).includes(need));
+    const w = waits(g, t as { day?: number; ch?: 2 | 3; after?: number });
+    const lock = !ready && need ? NEEDS[need] : w.lock;
+    if (w.from !== undefined && ready) {
+      if (!dated || w.from < dated.from) dated = { name: t.name, from: w.from };
+    } else if (!waiting && lock) waiting = { name: t.name, lock };
+  }
+  return dated ?? waiting;
+}
+
 export function wares(g: Game): Ware[] {
   const things = offeredNow(g).map((t) => t.id as string), pieces = piecesNow(g).map((p) => p.id);
   const out: Ware[] = [];

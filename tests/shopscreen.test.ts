@@ -50,6 +50,18 @@ test('open, the to-go words count the takings the same way the saving bar does',
   const html = panelHtml(view(g, 'comfort'));
   assert.ok(html.includes(`Rs 250 to go`));
   assert.ok(html.includes('Saving 64%'));
+  assert.ok(html.includes('Rs 250 more needed'), 'the card counts the takings in the box too');
+});
+
+test('open, a level card’s more-needed words also count the takings', () => {
+  const g: Game = { ...newGame(4, 0), day: 50, since: [30], things: ['bashir'], cash: 100 };
+  const price = priceOfThing(g, 'bashir2');
+  assert.ok(open(g));
+  g.morning!.tally.took = 300;
+  g.morning!.tally.tips = 50;
+  const html = panelHtml(view(g, 'helpers'));
+  assert.ok(html.includes(`${rupees(price - 450)} more needed`));
+  assert.ok(!html.includes(`${rupees(price - 100)} more needed`), 'the old count without the takings is gone');
 });
 
 test('the shop shows what can be bought first, locked ones next and owned ones last', () => {

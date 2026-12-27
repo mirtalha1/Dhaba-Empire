@@ -40,7 +40,7 @@ import { COPY } from '../views/paint/copy.js';
 import { skyIcon } from './icons.ts';
 import { daySeconds } from '../rules/day.ts';
 import type { Spice } from '../rules/things.ts';
-import { bigOf, byShopOrder, chainOf, GROUPS, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
+import { bigOf, byShopOrder, chainOf, GROUPS, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
 import type { ThingId } from '../rules/things.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
@@ -112,6 +112,11 @@ export const TODAY: Record<Weather, readonly [string, string]> = {
 
 const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
 const cups = (n: number): string => `${n} ${n === 1 ? 'cup' : 'cups'}`;
+/** What is still to pay for a thing, counting the takings while the stall is open. */
+const moreNeeded = (g: Game, price: number): string => {
+  const short = price - cashNow(g);
+  return short > 0 ? `${rupees(short)} more needed` : '';
+};
 
 /** How much of one thing goes in the cup: five bars, filled up to the amount. Tap a bar to set it, as in the first game. */
 function bars(i: number, label: string, level: number, as = 'cup'): string {
@@ -287,7 +292,7 @@ function wareRow(g: Game, w: Ware, tried: boolean): string {
     : w.state === 'buy' && can ? `<button class="pack buy" ${buy} aria-label="Buy ${w.name} for Rs ${w.price}"${morning ? '' : ' disabled'}>Buy<small>${price}</small></button>`
     : w.price === undefined ? ''
     : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : w.id}" aria-pressed="${chosen}" aria-label="${chosen ? `Saving for ${w.name}` : `Save up for ${w.name}, Rs ${w.price}`}">${chosen ? `<span data-live="save-pct">Saving ${savingShare(g, w.price!)}%</span>` : 'Save up'}<small>${price}</small></button>`;
-  const note = w.state === 'later' ? w.lock : w.state === 'buy' && !can ? `${rupees(w.price! - g.cash)} more needed` : '';
+  const note = w.state === 'later' ? w.lock : w.state === 'buy' && !can ? moreNeeded(g, w.price!) : '';
   // nothing can be shown on a stall that has nowhere to put it
   const shows = morning && w.state !== 'yours' && !w.lock?.startsWith('Needs');
   return `<div class="ware ${w.state}${tried ? ' tried' : ''}"><canvas data-ware="${w.id}" aria-hidden="true"></canvas><span class="what"><b>${w.name}</b><small>${w.does}</small>${w.group === 'decor' && pieceById(w.id) ? `<small>+${pieceById(w.id)!.life} raunaq</small>` : ''}${note ? `<small class="lock">${note}</small>` : ''}</span><span class="act">${main}${shows ? `<button class="see" data-try="${tried ? '' : w.id}" aria-pressed="${tried}">${tried ? 'Take it off' : 'See it'}</button>` : ''}</span></div>`;
@@ -315,7 +320,7 @@ function levelRow(g: Game, chain: Ware[], tried: boolean): string {
     : state === 'buy' && can ? `<button class="pack buy" data-thing="${next.id}" aria-label="Buy ${next.name} for Rs ${next.price}"${morning ? '' : ' disabled'}>Buy<small>${price}</small></button>`
     : next.price === undefined ? ''
     : `<button class="pack${chosen ? ' on' : ''}" data-save="${chosen ? '' : next.id}" aria-pressed="${chosen}" aria-label="${chosen ? `Saving for ${next.name}` : `Save up for ${next.name}, Rs ${next.price}`}">${chosen ? `<span data-live="save-pct">Saving ${savingShare(g, next.price)}%</span>` : 'Save up'}<small>${price}</small></button>`;
-  const note = state === 'later' ? next!.lock : state === 'buy' && !can ? `${rupees(next!.price! - g.cash)} more needed` : '';
+  const note = state === 'later' ? next!.lock : state === 'buy' && !can ? moreNeeded(g, next!.price!) : '';
   const shows = morning && !!next && !next.lock?.startsWith('Needs');
   const you = owned.length ? `<small>You have: ${owned[owned.length - 1].does}</small>` : '';
   const more = next ? `<small>${owned.length ? `Next level: ${next.does}` : next.does}</small>` : '';
@@ -342,7 +347,11 @@ function shop(g: Game, group: Group, trying: string | null): string {
   const intro = group === 'decor' ? `${raunaq(g)}<p class="soft">One of each kind is up at a time, and what you buy stays yours.</p>` : '';
   // bought only in the morning; the rest of the day is for looking and choosing what to save for
   const when = g.phase === 'open' ? '<p class="soft">Buying waits until the stall is closed.</p>' : g.phase === 'done' ? '<p class="soft">Start the next day to buy.</p>' : '';
+  const next = nextNew(g);
+  const nextWhen = next && (next.from !== undefined ? `Next on day ${next.from}.` : next.lock ? `Next: ${next.lock}.` : '');
+  const more = nextWhen ? `<p class="soft">More comes as your name spreads. ${nextWhen}</p>` : '';
   return `<div class="groups" role="group" aria-label="Kinds of thing">${tabs}</div>
+    ${more}
     ${savingRow(g, 'stall')}
     ${when}
     ${bigs.map((w) => bigRow(g, w, trying === w.id)).join('')}
@@ -397,12 +406,15 @@ function copyBook(g: Game): string {
 
 /** Where the climb stands: the chapter, what it still asks, and the step up once all of it is done. */
 function climb(g: Game): string {
-  const n = chapterOf(g), c = CHAPTERS[n - 1], all = goals(g), part = nextPart(g);
-  const rows = all.map((x) => `<li class="${x.done ? 'done' : ''}"><span>${x.name}</span><span class="num">${x.need === 1 ? (x.done ? 'yes' : 'not yet') : `${(Math.floor(x.have * 10) / 10).toLocaleString('en-PK')} of ${x.need.toLocaleString('en-PK')}`}</span><i style="--w:${Math.min(100, Math.round((x.have / x.need) * 100))}%"></i></li>`).join('');
+  const n = chapterOf(g), c = CHAPTERS[n - 1], all = goals(g), part = nextPart(g), nextCh = CHAPTERS[n];
+  const rows = all.map((x) => `<li class="${x.done ? 'done' : ''}"><span>${x.name}</span><span class="num">${(Math.floor(x.have * 10) / 10).toLocaleString('en-PK')} of ${x.need.toLocaleString('en-PK')}</span><i style="--w:${Math.min(100, Math.round((x.have / x.need) * 100))}%"></i>${x.done ? '' : `<small class="soft how">${x.how}</small>`}</li>`).join('');
   const short = part && (g.stars < part.stars - 1e-9 ? `Needs a name of ${part.stars} stars.` : g.cash < part.cost ? 'Not enough in the box yet.' : '');
   const pay = part ? `<button class="rise" data-do="part"${short ? ' disabled' : ''}>Pay ${part.name} · ${rupees(part.cost)}</button>${short ? `<p class="soft">${short}</p>` : ''}` : '';
+  // not only in the morning: the evening that meets the last goal says so too
+  const opens = !nextCh ? '' : g.city && 'cityBegins' in nextCh ? nextCh.cityBegins : 'begins' in nextCh ? nextCh.begins : '';
+  const moment = c.next && all.every((x) => x.done) ? `<p class="goal"><b>Chapter ${n} is finished.</b> Next is Chapter ${n + 1} · ${nextCh.name}. ${opens}</p>` : '';
   const up = g.phase !== 'before' ? '' : canMove(g) ? '<button class="rise" data-do="moving">Move to Lahore</button>' : canAdvance(g) ? `<button class="rise" data-do="advance">${g.city && 'cityNext' in c ? c.cityNext : c.next}</button>` : pay;
-  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><ul>${rows}</ul>${up}</div>`;
+  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><ul>${rows}</ul>${moment}${up}</div>`;
 }
 /** Whether there is a step to take, so that the card is brought to the top. */
 const ripe = (g: Game): boolean => canAdvance(g) || canMove(g) || (!!nextPart(g) && g.cash >= nextPart(g)!.cost && g.stars >= nextPart(g)!.stars - 1e-9);
@@ -690,7 +702,7 @@ function goalTab(g: Game, leaf = 0): string {
   const road = [...CHAPTERS.map((x) => x.name), 'Lahore'].map((name, i) => `<li class="${i < at ? 'done' : i === at ? 'here' : ''}">${name}</li>`).join('');
   const text = g.city && 'cityBegins' in c ? c.cityBegins : 'begins' in c ? c.begins : 'One kettle and a table by the GT Road. Get people talking about your chai.';
   return `<ol class="road">${road}</ol>
-    <div><h2>${n === 3 && !g.city ? 'The road to Lahore' : `Chapter ${n} · ${c.name}`}</h2><p class="soft">${text}</p></div>
+    <div><h2>Chapter ${n} · ${c.name}</h2><p class="soft">${n === 3 && !g.city ? 'The road to Lahore. ' : ''}${text}</p></div>
     ${climb(g)}
     ${savingRow(g)}
     ${raunaq(g)}
@@ -868,6 +880,7 @@ function result(v: View): string {
     ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
     ${earnedCard(v)}
     ${savingRow(g)}
+    ${climb(g)}
     ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal missed'}:</b> ${r.goal.text}.</p>` : ''}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}

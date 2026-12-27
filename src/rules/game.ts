@@ -561,18 +561,19 @@ export const priceOfThing = (g: Game, id: ThingId): number => {
 /** The chapter the stall is in, from 1. */
 export const chapterOf = (g: Game): number => 1 + (g.since?.length ?? 0);
 
-export interface Goal { name: string; have: number; need: number; done: boolean }
-/** What this chapter asks before the next. */
+export interface Goal { name: string; have: number; need: number; done: boolean; how: string }
+const rs = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
+/** What this chapter asks before the next, and how a goal still short is moved. */
 export function goals(g: Game): Goal[] {
   const c = CHAPTERS[chapterOf(g) - 1].goals;
-  const goal = (name: string, have: number, need: number): Goal => ({ name, have, need, done: have >= need - 1e-9 });
+  const goal = (name: string, have: number, need: number, how: string): Goal => ({ name, have, need, done: have >= need - 1e-9, how });
   // the last chapter in the home town is the road to Lahore
-  if (chapterOf(g) === 3 && !g.city) return PARTS_OF_LAHORE.map((p, i) => goal(`${p.name}, ${p.is}`, (g.paid ?? 0) > i ? 1 : 0, 1));
+  if (chapterOf(g) === 3 && !g.city) return PARTS_OF_LAHORE.map((p, i) => goal(`${p.name}, ${p.is}`, (g.paid ?? 0) > i ? 1 : 0, 1, i ? `Pay the parts in order in the Goal tab; this one needs ${rs(p.cost)} and ${p.stars} stars.` : `Pay ${rs(p.cost)} in the Goal tab once you have ${p.stars} stars.`));
   return [
-    goal('Cups sold', g.served ?? 0, c.cups),
-    goal('Stars', g.stars, c.stars),
-    ...(c.things ? [goal('Things for the stall', g.things.length, c.things)] : []),
-    ...c.needs.filter((id) => !away(g)(id)).map((id) => goal(THINGS.find((t) => t.id === id)!.name, g.things.includes(id as ThingId) ? 1 : 0, 1)),
+    goal('Cups sold', g.served ?? 0, c.cups, 'Sell more cups at the stall.'),
+    goal('Stars', g.stars, c.stars, 'Serve a cup people like, and your name grows.'),
+    ...(c.things ? [goal('Things for the stall', g.things.length, c.things, 'Buy more things for the stall in the Shop. Decorations do not count.')] : []),
+    ...c.needs.filter((id) => !away(g)(id)).map((id) => goal(THINGS.find((t) => t.id === id)!.name, g.things.includes(id as ThingId) ? 1 : 0, 1, 'Buy it in the Shop when it is on sale.')),
   ];
 }
 export const canAdvance = (g: Game): boolean => g.phase === 'before' && !!CHAPTERS[chapterOf(g) - 1].next && goals(g).every((x) => x.done);
