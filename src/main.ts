@@ -56,7 +56,7 @@ import type { PlateId, WorkId } from './content/town.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
-import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
+import { TODAY, actHtml, panelHtml, setCooking, tabName, tabsHtml, updateLive, type PlanTab, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
@@ -72,7 +72,7 @@ let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
 let aisle: Aisle = 'chai';
-let tab: Tab = 'today', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
+let tab: Tab = 'today', plan: PlanTab = 'recipe', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
@@ -210,7 +210,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, plan, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -373,6 +373,7 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 function adopt(other: Game): void {
   g = other;
   tab = 'today';
+  plan = 'recipe';
   reading = changing = closing = erasing = folded = false;
   trying = null;
   person = null;
@@ -460,6 +461,11 @@ function press(e: Event): void {
     folded = wide.matches && to === tab && !folded;
     goTo(to as Tab);
     sound.play('tap');
+  } else if (what?.startsWith('plan.')) {
+    const which = what.slice(5);
+    if (which === 'recipe' || which === 'menu' || which === 'price') plan = which;
+    panel.scrollTop = 0;
+    sound.play('tap');
   } else if (part) {
     aisle = part as Aisle;
     panel.scrollTop = 0;
@@ -471,7 +477,7 @@ function press(e: Event): void {
   } else if (want !== undefined) {
     saveFor(g, want || null);
     sound.play('tap');
-    if (want) toast('You will see how far you are on the Plan tab.');
+    if (want) toast(`You will see how far you are on the ${tabName(g)} tab.`);
   } else if (tryId !== undefined) {
     tryOn(tryId || null);
     sound.play('tap');
@@ -700,6 +706,7 @@ function press(e: Event): void {
     } else if (act === 'next') {
       nextDay(g);
       said = null;
+      plan = 'recipe';
       goTo('today');
       clearOver();
     }

@@ -277,6 +277,7 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 /* a dot where something is within the money */
 .groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
 .groups button.short::after { background: var(--gold); }
+.groups.plan-tabs button { font-size: clamp(13px, 4.4vw, 19px); line-height: 1.05; padding: 2px; min-height: 38px; }
 .ware { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); padding: 5px; }
 .ware canvas { width: 56px; height: 56px; background: var(--well); image-rendering: pixelated; }
 .ware .what b { display: block; line-height: 1.2; }
@@ -306,6 +307,13 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 /* the sky at the head of the morning's plan */
 .fore { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: start; }
 .fore img { width: 40px; height: 40px; image-rendering: pixelated; }
+.fore .wants { font-size: 13px; line-height: 1.25; }
+.fore .intro { font-size: 14px; line-height: 1.25; }
+/* the cup's rows sit close, so that milk, tea, sugar and brewing are all in reach on a phone */
+#panel .steps.cup { gap: 3px; }
+#panel .steps.cup .pips button { height: 34px; }
+#panel .steps.cup .pips button::before { height: 20px; }
+#panel .steps.cup .pot button { min-height: 34px; }
 .ripe-row { background: var(--gold); color: var(--dink); padding: 9px 12px; text-align: left; font-weight: 600; }
 /* the road from a khokha to Lahore, and a bar for each thing still asked for */
 .road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; text-align: center; font-size: 13px; line-height: 1.2; color: var(--soft); }

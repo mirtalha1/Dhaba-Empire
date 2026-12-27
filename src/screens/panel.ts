@@ -59,6 +59,8 @@ export interface View {
   g: Game;
   /** Which of the four tabs is up. */
   tab: Tab;
+  /** Which of the three plan tabs is open. */
+  plan?: PlanTab;
   /** The group the shop is open at, and what is being looked at on the stall. */
   shop: Group;
   /** The part of the market that is up. */
@@ -99,6 +101,7 @@ function earnedCard(v: View): string {
   return `<h3>What earned it</h3><p class="soft">About how much less you would have made today without each one.</p><div class="result">${v.earned.map((e) => `<div class="row"><span>${e.name}${e.rupees < 0 ? `<br><small>${e.id === 'recipe' ? 'A plain cup would have done better today' : 'Cost more than it brought in today'}</small>` : ''}</span><span class="num">${e.rupees < 0 ? '−' : ''}${rupees(Math.abs(e.rupees))}</span></div>`).join('')}</div>`;
 }
 export type Tab = 'today' | 'stock' | 'grow' | 'goal';
+export type PlanTab = 'recipe' | 'menu' | 'price';
 export interface Moving { spot: Spot; manager: Manager; take: number }
 
 export const TODAY: Record<Weather, readonly [string, string]> = {
@@ -538,10 +541,12 @@ function controls(g: Game): string {
   if (cooking !== 'chai' && !have.includes(cooking)) cooking = 'chai';
   const top = `${recallRow(g)}${have.length ? `<div class="steps">${whose(have)}</div>` : ''}`;
   if (cooking !== 'chai') return `${top}${dishControls(g, cooking)}`;
-  const cup = cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('');
-  return `${top}<div class="steps">${cup}${sweetRow(g)}${potRow(g)}${brewRow(g)}${priceRow(g.settings.price)}</div>
+  return `${top}<div class="steps">${chaiRecipe(g)}${priceRow(g.settings.price)}</div>
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>`;
 }
+
+/** The chai cup itself: the bars, sweetener, pot and brew, without the price. */
+const chaiRecipe = (g: Game): string => `${cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('')}${sweetRow(g)}${potRow(g)}${brewRow(g)}`;
 
 const clock = (m: Morning, night: boolean): string => {
   const mins = Math.floor(hourAt(m, m.time, night) * 6 + 1e-6) * 10;
@@ -781,14 +786,65 @@ function recallRow(g: Game): string {
   return '<button class="ripe-row" data-do="recall">Your notebook has a recipe for a day like this. <b>Use it</b></button>';
 }
 
-/** The morning's plan: the sky, the goal, and the cup to be made. */
-function plan(v: View): string {
-  const g = v.g;
-  const [name, plain] = TODAY[weatherOf(g)], ready = cupsReady(g);
-  const season = seasonOf(g.day), sky = weatherOf(g);
+/** The recipe notebook's page for today: how well it was liked, and the way back to it. */
+function bestRecipeRow(g: Game): string {
+  const page = g.book?.pages[weatherOf(g)];
+  if (!page) return '<p class="soft">No best recipe for a day like this yet.</p>';
+  const liked = Math.max(0, Math.min(100, Math.round(page.taste * 100)));
+  const same = sameAsPage(g.settings, page, (x) => (g.things as readonly string[]).includes(x));
+  return `<p class="soft">Your best so far on a day like this: ${liked}% liked</p><button class="ripe-row" data-do="recall"${same ? ' disabled' : ''}>Use my best recipe for a day like this</button>`;
+}
+
+const PLAN_TABS: readonly (readonly [PlanTab, string])[] = [['recipe', 'Recipe'], ['menu', 'Menu'], ['price', 'Price and amount']];
+
+/** The three parts of the plan, with their own action so the bottom tabs keep theirs. */
+function planTabs(v: View): string {
+  const now = v.plan ?? 'recipe';
+  return `<div class="groups plan-tabs" role="group" aria-label="Parts of the plan">${PLAN_TABS.map(([id, name]) => `<button data-do="plan.${id}" aria-pressed="${now === id}">${name}</button>`).join('')}</div>`;
+}
+
+/** The chai recipe and the notebook's best for today. */
+function recipeTab(g: Game): string {
+  return `<div class="steps cup">${chaiRecipe(g)}</div>${bestRecipeRow(g)}`;
+}
+
+/** What else the stall sells, and how each is made. */
+function menuTab(g: Game): string {
+  const have = sides(g);
+  if (cooking !== 'chai' && !have.includes(cooking)) cooking = 'chai';
+  if (!have.length) return '<p class="soft">Nothing else is sold beside the chai yet.</p>';
+  const controls = cooking === 'chai' ? '<p class="soft">Choose a dish above to change how it is made.</p>' : dishControls(g, cooking);
+  return `<div class="steps">${whose(have)}</div>${controls}`;
+}
+
+/** The price, what a cup costs to make, and the stock it makes. */
+function priceTab(g: Game, ready: number): string {
+  return `${priceRow(g.settings.price)}<p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>${stockRow(g, ready)}`;
+}
+
+const WANTS: Record<Weather, string> = {
+  clear: '',
+  heat: 'People want something cold, and pudina goes down well.',
+  dust: 'People want something cold; lassi, nimbu pani and kulfi sell well.',
+  fog: 'People want something hot, with adrak or dalcheeni.',
+  rain: 'People want something hot, and pakoray sell well.',
+};
+
+/** Today's forecast: the sky, the season, any town event, and what people want of the cup. */
+function forecast(g: Game): string {
+  const [name, plain] = TODAY[weatherOf(g)], sky = weatherOf(g), season = seasonOf(g.day);
   const about = sky === 'rain' && (g.things.includes('chhappar') || g.things.includes('tin')) ? 'Rain on the roof. A few will still stay at home.'
     : sky === 'heat' && g.things.includes('lassi') ? 'Very hot. With lassi on the stall they still stop.'
     : sky !== 'clear' ? plain : g.day === 1 ? `${season.clear} Make the cup, name your price, and listen to what people say.` : season.clear;
+  const icon = typeof document === 'undefined' ? '' : skyIcon(sky);
+  return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
+    <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p>${WANTS[sky] ? `<p class="soft wants">${WANTS[sky]}</p>` : ''}</div></div>${townDay(g)}`;
+}
+
+/** The morning's plan: the forecast, what needs an answer, and the cup to be made. */
+function plan(v: View): string {
+  const g = v.g;
+  const ready = cupsReady(g);
   // the newest thing is kept in sight, so that there is always something small to do; the rest is in the shop
   const offered = offeredNow(g), today = newToday(g), fresh = today && offered.find((t) => t.id === today.id), first = fresh ?? offered.at(-1);
   // the newest chapter opens with a word on what has changed
@@ -796,21 +852,14 @@ function plan(v: View): string {
   const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
   const risen = ripe(g) ? `<button class="ripe-row" data-tab="goal">${canAdvance(g) || canMove(g) ? `Chapter ${chapterOf(g)} is done.` : 'The next step is within reach.'} <b>See Goal</b></button>` : '';
   const townNews = !townOpen(g) ? '' : g.works?.ready ? `<button class="ripe-row" data-tab="goal">${workById(g.works.ready).name} is ready. <b>See Goal</b></button>` : !g.works ? '<button class="ripe-row" data-tab="goal">The committee has left a register on your counter. <b>See Goal</b></button>' : '';
-  return `${away(g)}${news}${risen}${townNews}${cards(v)}<div class="fore"><img src="${skyIcon(sky)}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
-    <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p></div></div>
+  const open = (v.plan ?? 'recipe') === 'recipe' ? recipeTab(g) : (v.plan ?? 'recipe') === 'menu' ? menuTab(g) : priceTab(g, ready);
+  return `${forecast(g)}${away(g)}${cards(v)}${fromCopy(g)}${festive(g)}${choices(g)}${wireRow(g)}${wedding(g)}${planTabs(v)}${open}${news}${risen}${townNews}
     <p class="soft jantri"><b>${weekday(g.day).name}</b> (${weekday(g.day).english}). ${weekday(g.day).today}</p>
-    ${townDay(g)}
-    ${fromCopy(g)}
     <p class="goal"><b>Today’s goal:</b> ${goalText(goalToday(g))} <span class="soft">· ${rupees(goalToday(g).reward)}</span></p>
-    ${festive(g)}
-    ${choices(g)}
-    ${controls(g)}
     ${savingRow(g)}
     ${gullak(g)}
     ${first && first.id !== g.saving ? thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) : ''}
-    ${iceRow(g)}${wireRow(g)}
-    ${wedding(g)}
-    ${stockRow(g, ready)}
+    ${iceRow(g)}
     ${register(g)}
     ${bazaar(g)}
     ${kameti(g, v.slip ?? null)}
@@ -920,6 +969,9 @@ export function actHtml(v: View): string {
   return `${shortNote(g)}<button class="go" data-do="open"${ready < 1 || v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : ready < 1 ? 'Buy stock first' : 'Open the stall'}${under}</button>`;
 }
 
+/** What the last tab of the row reads just now: Plan before opening, Today while open, Result when done. */
+export const tabName = (g: Game): string => (g.phase === 'before' ? 'Plan' : g.phase === 'open' ? 'Today' : 'Result');
+
 /** Plan, stock, shop and goal, with a dot on whichever has something waiting. */
 export function tabsHtml(v: View): string {
   const g = v.g;
@@ -930,7 +982,7 @@ export function tabsHtml(v: View): string {
     grow: g.phase === 'before' && wares(g).some((w) => w.state === 'buy' && w.price! <= g.cash),
     goal: ripe(g),
   };
-  const names: [Tab, string][] = [['today', g.phase === 'before' ? 'Plan' : g.phase === 'open' ? 'Today' : 'Result'], ['stock', 'Stock'], ['grow', 'Shop'], ['goal', 'Goal']];
+  const names: [Tab, string][] = [['today', tabName(g)], ['stock', 'Stock'], ['grow', 'Shop'], ['goal', 'Goal']];
   return names.map(([id, name]) => `<button data-tab="${id}" aria-current="${v.tab === id}"${dot[id] ? ' class="new"' : ''}>${name}</button>`).join('');
 }
 

@@ -19,6 +19,7 @@ export async function flicker(browser, url) {
     const heights = [];
     const open = async (what, fn) => { await act(what, fn); heights.push(`${what} ${await tall()}`); };
     await act('stock', click('[data-do="topup"]'));
+    await act('price tab', click('[data-do="plan.price"]'));
     await act('market', click('[data-do="market"]'));
     await act('stall', click('[data-tab="today"]'));
     for (const tab of ['grow', 'goal', 'today']) await act(`${tab} tab`, click(`[data-tab="${tab}"]`));
