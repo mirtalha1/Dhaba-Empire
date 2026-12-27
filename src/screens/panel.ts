@@ -753,10 +753,10 @@ function plan(v: View): string {
     <p class="goal"><b>Today’s goal:</b> ${goalText(goalToday(g))} <span class="soft">· ${rupees(goalToday(g).reward)}</span></p>
     ${festive(g)}
     ${choices(g)}
+    ${controls(g)}
     ${savingRow(g)}
     ${gullak(g)}
     ${first && first.id !== g.saving ? thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) : ''}
-    ${controls(g)}
     ${iceRow(g)}${wireRow(g)}
     ${wedding(g)}
     ${stockRow(g, ready)}
