@@ -433,8 +433,16 @@ function leave(c: Customer): void {
   move(c, 'leaving');
 }
 
+/** What people say of this weather, without wishing for what the stall already has. */
+export function weatherLines(weather: Exclude<Weather, 'clear'>, perks: Perks): readonly string[] {
+  return WEATHER_LINES[weather].filter((line) =>
+    !(perks.pakora > 0 && line.startsWith('Pakoray '))
+    && !(perks.lassi > 0 && line.startsWith('Lassi '))
+    && !(perks.roof && line.startsWith('Chhat ')));
+}
+
 /** Small talk, which half the time is about the weather when there is some. */
-const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? WEATHER_LINES[m.weather] : usual);
+const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? weatherLines(m.weather, m.perks) : usual);
 
 /** The town, and what people in it like and would pay on this particular morning. */
 function todays(m: Morning) {
