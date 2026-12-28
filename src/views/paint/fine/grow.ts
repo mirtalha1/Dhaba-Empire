@@ -127,7 +127,8 @@ export function paintFineUpper(c: Ctx, l: Layout, d: number, has: (id: string) =
       for (let i = 0; i < 12; i++) p.rect(x + 13 + i * 1.2, y + 6.4 + (i % 3 === 1 ? 0.6 : 0), 0.9, 1.4, C.white);
     }
     if (has('meter')) {
-      p.line([[left - 8, b - 62], [left + 1, b - 37]], 0.25, '#241a26');
+      // under a thatch the wire comes in behind the eaves
+      if (has('pakka')) p.line([[left - 8, b - 62], [left + 1, b - 37]], 0.25, '#241a26');
       p.rect(left + 0.6, b - 37.6, 4, 5, '#8697a2').rect(left + 1.4, b - 36.6, 2.4, 1.6, '#f2f8fa');
       for (const x of [left + 9, right - 8]) {
         p.line([[x, b - 39], [x, b - 36.6]], 0.3, '#241a26');

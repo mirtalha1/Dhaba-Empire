@@ -6,7 +6,7 @@ export type DishId = keyof typeof DISHES;
 export const DISH_IDS = Object.keys(DISHES) as DishId[];
 
 /** The kind of lassi, paratha and naan being made: nothing is the plain one. */
-export interface DishChoices { dishes?: Partial<Record<DishId, readonly number[]>>; lassi?: string | null; paratha?: string | null; naan?: string | null }
+export interface DishChoices { dishes?: Partial<Record<DishId, readonly number[]>>; lassi?: string | null; paratha?: string | null; naan?: string | null; asks?: Partial<Record<DishId, number>>; stars?: Record<string, number> }
 
 /** The dishes that come in kinds. */
 export type Kinded = 'lassi' | 'paratha' | 'naan';

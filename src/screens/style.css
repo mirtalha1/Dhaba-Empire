@@ -56,7 +56,9 @@ h3 { font-family: "Jersey 15", Mukta, system-ui, sans-serif; font-weight: 400; f
 .rec span small { display: block; font-weight: 400; opacity: .8; }
 .pot button:disabled { opacity: .5; }
 .rec { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--card); padding: 1px 2px 1px 10px; font-weight: 600; }
-.pips { display: flex; }
+/* never squeezed by a long label beside them, so that every row of bars starts at the same place */
+.pips { display: flex; flex: none; }
+.rec > span { min-width: 0; }
 .pips button { width: 38px; height: 44px; display: grid; place-items: center; }
 .pips button::before { content: ""; width: 32px; height: 24px; background: var(--well); box-shadow: inset 0 -4px 0 #0004; }
 .pips button.on::before { background: var(--gold); }
@@ -117,6 +119,9 @@ button.look:focus-visible { outline: 3px solid var(--gold); }
 .good > button { min-width: 48px; min-height: 44px; background: var(--well); font-size: 24px; }
 button.pack { min-width: 92px; min-height: 40px; padding: 2px 8px; background: var(--well); font-weight: 700; font-size: 16px; line-height: 1.15; }
 button.pack small { display: block; color: var(--soft); }
+/* filling the shelf is something to press, so it looks it wherever it stands */
+#dock button[data-do="topup"] { background: var(--gold); color: var(--dink); box-shadow: inset 0 -4px 0 #d98a0b; padding-bottom: 6px; }
+#dock button[data-do="topup"] small { color: var(--dink); }
 .note { display: grid; gap: 6px; background: var(--card); padding: 8px 10px; border-left: 4px solid var(--gold); }
 .note .quiet { background: var(--well); }
 .link { justify-self: center; min-height: 32px; padding: 0 12px; color: var(--soft); text-decoration: underline; font-size: 14px; }
@@ -277,19 +282,33 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 /* a dot where something is within the money */
 .groups button.can::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #7ee08a; }
 .groups button.short::after { background: var(--gold); }
+.groups.plan-tabs button { font-size: clamp(13px, 4.4vw, 19px); line-height: 1.05; padding: 2px; min-height: 38px; }
+.groups.stock-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ware { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); padding: 5px; }
 .ware canvas { width: 56px; height: 56px; background: var(--well); image-rendering: pixelated; }
 .ware .what b { display: block; line-height: 1.2; }
 .ware .what small { display: block; font-size: 13px; color: var(--soft); line-height: 1.2; }
 .ware .what small.lock { color: var(--gold); }
+.dots { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 4px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--well); box-shadow: inset 0 0 0 1px var(--soft); }
+.dots i.on { background: var(--gold); }
 .ware.yours { opacity: .8; }
 .ware.tried { outline: 2px solid var(--gold); }
 .ware .act { display: grid; gap: 4px; justify-items: stretch; }
-.ware button.pack { min-width: 84px; font-size: 15px; }
-.ware button.buy { background: var(--gold); color: var(--dink); }
-.ware button.buy small { color: var(--dink); }
-.ware button.see { min-height: 34px; background: transparent; border: 1px solid var(--soft); font-size: 14px; font-weight: 600; }
+.ware button.pack, .saving-row button.pack { min-width: 84px; font-size: 15px; }
+.ware button.buy, .saving-row button.buy { background: var(--gold); color: var(--dink); }
+.ware button.buy small, .saving-row button.buy small { color: var(--dink); }
+.ware button.see, .saving-row button.see, .shelf.thing button.see { min-height: 34px; background: transparent; border: 1px solid var(--soft); font-size: 14px; font-weight: 600; }
+.ware.big { grid-template-columns: 84px minmax(0, 1fr) auto; align-items: start; padding: 8px; border-left: 4px solid var(--gold); }
+.ware.big canvas { width: 84px; height: 84px; }
+.ware.big .what b { font-size: 18px; }
+.ware.big .what .big-of { color: var(--gold); }
+.ware.big .adds { margin: 4px 0 6px; padding-left: 16px; font-size: 13px; color: var(--soft); line-height: 1.2; }
+.ware.big .bar { margin: 3px 0; }
 .tick { color: var(--gold); font-weight: 700; text-align: center; }
+.saving-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
+.saving-row button.see { padding: 4px 10px; }
+.saving-row .act { display: grid; gap: 4px; align-content: center; }
 .saving { display: grid; gap: 4px; text-align: left; background: var(--card); padding: 6px 10px; border-left: 4px solid var(--gold); }
 .saving small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; }
 .saving.ready small { color: var(--gold); }
@@ -297,6 +316,17 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 /* the sky at the head of the morning's plan */
 .fore { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: start; }
 .fore img { width: 40px; height: 40px; image-rendering: pixelated; }
+.fore .intro { font-size: 14px; line-height: 1.25; }
+/* the cup's rows sit close, so that milk, tea, sugar and brewing are all in reach on a phone */
+#panel .steps.cup { gap: 3px; }
+#panel .steps.cup .pips button { height: 34px; }
+#panel .steps.cup .pips button::before { height: 20px; }
+#panel .steps.cup .pot button { min-height: 34px; }
+/* every row of the cup has its choices in the same column as the bars */
+#panel .steps:has(.rec) > .pot { padding-right: 2px; }
+#panel .steps:has(.rec) > .pot > div { flex: 0 0 190px; box-sizing: border-box; padding-inline: 3px; }
+#panel .steps:has(.rec) > .pot button { flex: 1 1 58px; min-width: 0; padding: 2px; line-height: 1.1; }
+@media (max-width: 380px) { #panel .steps:has(.rec) > .pot > div { flex-basis: 170px; } }
 .ripe-row { background: var(--gold); color: var(--dink); padding: 9px 12px; text-align: left; font-weight: 600; }
 /* the road from a khokha to Lahore, and a bar for each thing still asked for */
 .road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; text-align: center; font-size: 13px; line-height: 1.2; color: var(--soft); }
@@ -308,9 +338,14 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 .road li.here::before { background: #c4142d; border-color: #fff; }
 .note.climb li { flex-wrap: wrap; }
 .note.climb li i { display: block; width: 100%; height: 8px; margin-bottom: 4px; background: linear-gradient(90deg, var(--gold) var(--w), var(--well) var(--w)); }
+.note.climb li small.how { flex-basis: 100%; font-size: 13px; line-height: 1.25; margin-bottom: 10px; }
 #soundbox .danger { color: #ff9aa8; }
 #soundbox .quiet { background: var(--well); }
 
 /* the practice copy says so wherever you are */
 #today em { font-style: normal; background: var(--gold); color: var(--dink); padding: 0 5px; }
 body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; }
+/* the amount stays on one line, however long the words beside it */
+.row.khata .num { flex: none; white-space: nowrap; }
+/* the usual price goes under the word, as the words of a recipe do */
+.step .ask small { display: block; font-weight: 400; }

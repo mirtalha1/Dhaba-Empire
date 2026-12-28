@@ -18,6 +18,7 @@ test('a new lump of gur comes onto the shelf', () => {
   const g = stall();
   // old enough, with what comes before it already bought
   g.day = 40;
+  g.steps = [4, 7, 10, 13];
   g.things = ['elaichi', 'adrak'];
   assert.ok(buyThing(g, 'gur'));
   assert.equal(g.shelf.gur, GUR.first);

@@ -21,38 +21,37 @@ export interface Piece {
   life: number;
   rupees?: number;
   /** The morning it comes on sale, counted as the stall's things are. */
-  day?: number;
+  step?: number;
   ch?: 2 | 3;
-  after?: number;
   /** Given for something done, and never sold. */
   earn?: string;
 }
 
 export const PIECES: readonly Piece[] = [
-  { id: 'patti', kind: 'cloth', name: 'Phool patti', rupees: 500, life: 1, day: 6 },
-  { id: 'ajrak', kind: 'cloth', name: 'Ajrak', rupees: 1200, life: 2, day: 14 },
-  { id: 'phulkari', kind: 'cloth', name: 'Phulkari', rupees: 2400, life: 3, ch: 2, after: 3 },
-  { id: 'chamak', kind: 'cloth', name: 'Chamak patti', rupees: 7500, life: 5, ch: 3, after: 1 },
-  { id: 'eent', kind: 'floor', name: 'Brick paving', rupees: 1400, life: 2, day: 18 },
-  { id: 'tiles', kind: 'floor', name: 'Coloured tiles', rupees: 6000, life: 4, ch: 2, after: 8 },
-  { id: 'khes', kind: 'seat', name: 'Blue khes', rupees: 700, life: 1, day: 16 },
-  { id: 'ralli', kind: 'seat', name: 'Ralli quilt', rupees: 2600, life: 2, ch: 2, after: 5 },
-  { id: 'takiya', kind: 'seat', name: 'Gao takiya', rupees: 6000, life: 3, ch: 3, after: 2 },
-  { id: 'gulabi', kind: 'wall', name: 'Gulabi paint', rupees: 900, life: 2, ch: 2, after: 3 },
-  { id: 'basanti', kind: 'wall', name: 'Basanti paint', rupees: 900, life: 2, ch: 2, after: 3 },
-  { id: 'feroza', kind: 'wall', name: 'Feroza tiles', rupees: 3000, life: 3, ch: 2, after: 7 },
-  { id: 'multani', kind: 'wall', name: 'Multani tiles', rupees: 4500, life: 4, ch: 2, after: 11 },
-  { id: 'sheesh', kind: 'wall', name: 'Sheesh mahal', rupees: 18000, life: 6, ch: 3, after: 4 },
-  { id: 'patang', kind: 'roof', name: 'Patang', rupees: 450, life: 1, day: 19 },
-  { id: 'kabootar', kind: 'roof', name: 'Pigeon loft', rupees: 3800, life: 3, ch: 2, after: 10 },
-  { id: 'taj', kind: 'roof', name: 'Truck crown', rupees: 9000, life: 5, ch: 3, after: 0 },
-  { id: 'calendar', kind: 'pic', name: 'Sugar mill calendar', rupees: 250, life: 1, day: 2 },
-  { id: 'pahar', kind: 'pic', name: 'Hunza poster', rupees: 600, life: 1, day: 5 },
-  { id: 'tasveer', kind: 'pic', name: 'Truck painting', rupees: 1800, life: 2, day: 11 },
-  { id: 'masjid', kind: 'pic', name: 'Badshahi Masjid painting', rupees: 3200, life: 3, ch: 2, after: 4 },
+  { id: 'patti', kind: 'cloth', name: 'Phool patti', rupees: 500, life: 1, step: 3 },
+  { id: 'ajrak', kind: 'cloth', name: 'Ajrak', rupees: 1200, life: 2, step: 3 },
+  { id: 'phulkari', kind: 'cloth', name: 'Phulkari', rupees: 2400, life: 3, ch: 2 },
+  { id: 'chamak', kind: 'cloth', name: 'Chamak patti', rupees: 7500, life: 5, ch: 3 },
+  { id: 'eent', kind: 'floor', name: 'Brick paving', rupees: 1400, life: 2, step: 3 },
+  { id: 'tiles', kind: 'floor', name: 'Coloured tiles', rupees: 6000, life: 4, ch: 2 },
+  { id: 'khes', kind: 'seat', name: 'Blue khes', rupees: 700, life: 1, step: 3 },
+  { id: 'ralli', kind: 'seat', name: 'Ralli quilt', rupees: 2600, life: 2, ch: 2 },
+  { id: 'takiya', kind: 'seat', name: 'Gao takiya', rupees: 6000, life: 3, ch: 3 },
+  { id: 'gulabi', kind: 'wall', name: 'Gulabi paint', rupees: 900, life: 2, ch: 2 },
+  { id: 'basanti', kind: 'wall', name: 'Basanti paint', rupees: 900, life: 2, ch: 2 },
+  { id: 'feroza', kind: 'wall', name: 'Feroza tiles', rupees: 3000, life: 3, ch: 2 },
+  { id: 'multani', kind: 'wall', name: 'Multani tiles', rupees: 4500, life: 4, ch: 2 },
+  { id: 'sheesh', kind: 'wall', name: 'Sheesh mahal', rupees: 18000, life: 6, ch: 3 },
+  { id: 'patang', kind: 'roof', name: 'Patang', rupees: 450, life: 1, step: 3 },
+  { id: 'kabootar', kind: 'roof', name: 'Pigeon loft', rupees: 3800, life: 3, ch: 2 },
+  { id: 'taj', kind: 'roof', name: 'Truck crown', rupees: 9000, life: 5, ch: 3 },
+  { id: 'calendar', kind: 'pic', name: 'Sugar mill calendar', rupees: 250, life: 1, step: 3 },
+  { id: 'pahar', kind: 'pic', name: 'Hunza poster', rupees: 600, life: 1, step: 3 },
+  { id: 'tasveer', kind: 'pic', name: 'Truck painting', rupees: 1800, life: 2, step: 3 },
+  { id: 'masjid', kind: 'pic', name: 'Badshahi Masjid painting', rupees: 3200, life: 3, ch: 2 },
   { id: 'note', kind: 'pic', name: 'Pehla note, framed', life: 2, earn: 'Grow into a pakka dhaba' },
-  { id: 'ghungru', kind: 'hang', name: 'Ghungru bells', rupees: 700, life: 1, day: 20 },
-  { id: 'jhalar', kind: 'hang', name: 'Fairy lights', rupees: 2800, life: 2, ch: 2, after: 9 },
+  { id: 'ghungru', kind: 'hang', name: 'Ghungru bells', rupees: 700, life: 1, step: 3 },
+  { id: 'jhalar', kind: 'hang', name: 'Fairy lights', rupees: 2800, life: 2, ch: 2 },
   { id: 'parcham', kind: 'keep', name: 'Little parcham', life: 2, earn: 'Raise the flag at your stall on 14 August' },
   { id: 'guddi', kind: 'keep', name: 'The kite you won', life: 2, earn: 'Cut a kite at Basant' },
   { id: 'ketli', kind: 'keep', name: 'Dada’s kettle', life: 3, earn: 'Answer every page of Dada’s copy' },

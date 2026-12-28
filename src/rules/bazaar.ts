@@ -88,7 +88,8 @@ export function bookTrays(g: Game, sent: readonly Sent[]): { cups: number; worth
 
 /** One new shop a day at most sends word, once the name is good enough. */
 export function newShop(g: Game): string | null {
-  if (!hasGuddu(g)) return null;
+  // the shops send word from the second chapter on
+  if (!hasGuddu(g) || !g.since?.length) return null;
   for (const k of Object.values(g.bazaar ?? {})) if (k.back && k.back <= g.day + 1) Object.assign(k, { back: 0, fresh: true });
   const id = SHOP_IDS.find((x) => !g.bazaar?.[x] && g.stars >= SHOPS[x].stars);
   if (!id) return null;

@@ -1,7 +1,7 @@
 // What stands at the stall and on it, for a given set of things and decorations, with how far forward each is. The
 // street draws these, and the shop takes its pictures from the same list, so a picture shows what you will get.
 import { paintFineThela } from './paint/fine/thela.ts';
-import { COTS } from '../rules/places.ts';
+import { COTS, COVERED } from '../rules/places.ts';
 import type { DecorKind } from '../content/decor.ts';
 import type { Ctx } from './paint/draw.ts';
 import type { Layout } from './layout.ts';
@@ -24,7 +24,7 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   if (has('pakka')) {
     add(`room-${things.join('+')}`, b - 12, (c, d) => paintFineRoom(c, l, d, has, dress.wall));
     add(`upper-${things.join('+')}`, b + 5.6, (c, d) => paintFineUpper(c, l, d, has));
-  }
+  } else if (has('meter') && roof) add('meter', b + 5.6, (c, d) => paintFineUpper(c, l, d, (id) => id === 'meter')); // the box and the lamps go on the front posts
   // Baba Karam Din's cart goes in the list of things as what is on it just now
   const thela = things.find((t) => t.startsWith('thela:'));
   if (thela) add(`${thela}-${rain ? 'wet' : 'dry'}`, b - 1, (c, d) => paintFineThela(c, l, d, thela.slice(6), rain));
@@ -48,11 +48,13 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   if (roof && hung.length) add(`hung-${hung.join('+')}`, b + 5.2, (c, d) => paintFineHanging(c, l, d, (id) => hung.includes(id)));
   if (roof && hang) add('hang', b + 5.3, (c, d) => paintHang(c, l, d, hang));
   // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it. In the
-  // rain they are stood on end against the table: the first at its right end, the second at its left
-  COTS.filter((cot) => has(cot.thing)).forEach((cot, i) => {
-    const front = b + 21;
-    if (has('tarp')) add(`${cot.thing}-tarp`, front + 1, (c, d) => paintFineTarp(c, l.stall.x + cot.from, cot.to - cot.from, front, d));
-    if (rain && !has('tarp')) add(`${cot.thing}-stood`, b + 3, (c, d) => paintFineStoodCot(c, i ? l.stall.x - 14.5 : l.stall.x + l.stall.width + 2, b + 2.5, d, dress.seat));
+  // rain they are stood on end against the table: the first at its right end, the second at its left. The third, which
+  // the tarpaulin does not reach, leans beside the first
+  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 5 };
+  COTS.filter((cot) => has(cot.thing)).forEach((cot) => {
+    const front = b + 21, dry = tarp && COVERED.includes(cot.thing);
+    if (dry) add(`${cot.thing}-tarp`, front + 1, (c, d) => paintFineTarp(c, l.stall.x + cot.from, cot.to - cot.from, front, d));
+    if (rain && !dry) add(`${cot.thing}-stood${tarp ? '-in' : ''}`, b + (cot.thing === 'charpai3' ? 2.9 : 3), (c, d) => paintFineStoodCot(c, stand[cot.thing], b + 2.5, d, dress.seat));
     else add(cot.thing, front - 0.5, (c, d) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, dress.seat));
   });
   return list;

@@ -27,12 +27,18 @@ export function parse(text: string | null): Game | 'newer' | null {
     g.served ??= (g.day - 1) * 38;
     if (g.morning) g.morning.perks ??= perksOf(g.things);
     sweeten(g);
+    mendKettle(g);
     fillPot(g);
     g.v = VERSION;
     return g;
   } catch {
     return null;
   }
+}
+
+/** The kettle that leaked is gone from the game, and so is a leak still waiting for an answer in a day already open. */
+function mendKettle(g: Game): void {
+  if (g.morning?.visits) g.morning.visits = g.morning.visits.filter((v) => (v.id as string) !== 'kettle');
 }
 
 /** Gur was once something for the pot, on top of the cheeni. Now it sweetens the cup in cheeni's place. */

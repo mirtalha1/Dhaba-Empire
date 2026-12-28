@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, SNACK, THINGS, SPICES, START_CASH } from '../src/content/economy.ts';
+import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, SNACK, THINGS, SPICES, RUNNER, START_CASH } from '../src/content/economy.ts';
 import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, buyMore, pricesOf, leavesTooLittle, topUpCost, type Game } from '../src/rules/game.ts';
 import { comingNext, cupLift, perksOf } from '../src/rules/things.ts';
 import { noStock } from '../src/rules/stock.ts';
@@ -185,12 +185,14 @@ test('nothing is written on a doubtful answer, or over a copy it cannot read', a
   assert.notEqual(empty.kept, null);
 });
 
-test('a new stall: something new can be bought every morning, and there is always money for stock', () => {
+test('a new stall: something new can be bought most mornings, and there is always money for stock', () => {
   for (const settings of [{ recipe: [3, 4, 3], price: 55 }, { recipe: [3, 3, 3], price: 50 }] as Settings[]) {
     for (let seed = 0; seed < 12; seed++) {
       const r = week(seed, settings, 21);
       assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
-      assert.ok(r.bought.every((got) => got.length >= 1), `seed ${seed}: ${JSON.stringify(r.bought)}`);
+      // now and then a morning is spent saving for something bigger, but never two running
+      // a feast has its own things to get ready
+      assert.ok(r.bought.every((got, i) => got.length || r.days[i].festival || r.bought[i + 1]?.length !== 0) && r.bought.filter((got) => !got.length).length <= 4, `seed ${seed}: ${JSON.stringify(r.bought)}`);
     }
   }
 });
@@ -200,14 +202,14 @@ test('the things on the stall each do something, and are bought once, from the m
   for (const k of ['more', 'patience', 'tip', 'rusk'] as const) assert.ok(all[k] > none[k], k);
   for (const k of ['pour', 'sours', 'gas'] as const) assert.ok(all[k] < none[k], k);
   // what goes in the pot does its work through the cup, and a deep freezer through what keeps overnight
-  for (const thing of THINGS) if (!(thing.id in SPICES) && thing.id !== 'gur' && thing.id !== 'freezer') assert.notDeepEqual(perksOf([thing.id]), none, thing.id);
+  for (const thing of THINGS) if (!(thing.id in SPICES) && thing.id !== 'gur' && thing.id !== 'freezer') assert.notDeepEqual(perksOf(thing.id === 'tawa' ? ['nasreen', 'tawa'] : [thing.id]), thing.id === 'tawa' ? perksOf(['nasreen']) : none, thing.id);
 
   const g = newGame(1, 0);
   assert.equal(buyThing(g, 'rusks'), false, 'not on offer on the first morning');
   assert.equal(buyThing(g, 'garland'), true);
   assert.equal(buyThing(g, 'garland'), false);
   assert.equal(g.cash, START_CASH - THINGS[0].rupees);
-  assert.equal(comingNext([], 1)?.id, 'rusks');
+  assert.equal(comingNext([], 3, { steps: [4] })?.id, 'rusks');
 });
 
 test('a stall saved when the slate was the only thing to buy keeps it', () => {
@@ -388,8 +390,9 @@ test('the market can be visited while the stall is open', () => {
   run(g, 20);
   const shelf = g.morning!.shelf.milk, cash = g.cash;
   assert.ok(buy(g, 'milk', 1));
+  // a tenth more than in the morning, for whoever runs for it
+  assert.equal(cash - g.cash, Math.ceil(pricesOf(g).milk * RUNNER));
   assert.equal(g.morning!.shelf.milk, shelf + 25);
-  assert.equal(cash - g.cash, pricesOf(g).milk);
   assert.equal(buy(g, 'milk', -1), false);
   run(g, 1000);
   const r = g.report!;

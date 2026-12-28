@@ -52,7 +52,8 @@ export function paintFineSky(c: Ctx, l: Layout, weather: Weather, d: number, nig
   }
 }
 
-export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, crop: Crop = 'mustard', town: CityId = 'lalamusa'): void {
+/** `grown` is how far the town has come up to the stall: 0 open country with a farmhouse or two, 1 a village, 2 the mosque and the town behind. */
+export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, crop: Crop = 'mustard', town: CityId = 'lalamusa', grown = 2): void {
   const p = new Pen(c, d), { w, h, horizon: hz, yard, road } = l;
   const low = SKY[weather][1], field = FIELD[crop];
   const far = (col: string, k: number) => mix(col, low, k);
@@ -62,7 +63,7 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, cr
     for (let x = 0; x < w; x += 1 / d) p.rect(x, hz - 16 - Math.sin(x * 0.031 + 1) * 6 - Math.sin(x * 0.09) * 2.2, 1 / d, 24, far('#7f8fc0', 0.55));
     // the town behind the village, taller and paler for being further, where there is sky for it to stand in
     const tall = Math.max(0, Math.min(16, (hz - 40) * 0.3));
-    for (let i = 0, x = -2; tall > 6 && x < w; i++) {
+    for (let i = 0, x = -2; grown > 1 && tall > 6 && x < w; i++) {
       const bw = 10 + at(i, 19, 8), bh = 9 + at(i, 31, Math.round(tall)), col = far(['#c9a0a0', '#b9a5c0', '#d9b99a', '#a8b0c8'][i % 4], 0.62), y = hz - bh - 8;
       p.rect(x, y, bw, bh + 8, col).rect(x, y, bw, 0.8, mix(col, '#ffffff', 0.4));
       for (let ry = y + 3; ry < hz - 16; ry += 5) for (let j = 0; j * 3.6 + 3 < bw - 1; j++) p.rect(x + 1.5 + j * 3.6, ry, 1.3, 2, mix(col, '#4a3a6a', 0.22));
@@ -72,6 +73,7 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, cr
     // a village far off: flat roofs, lit windows, a water tank, a mosque
     for (let i = 0, x = -4; x < w; i++) {
       const bw = 9 + at(i, 13, 9), bh = 8 + at(i, 29, 9), col = far(['#d9a679', '#e8cfa4', '#b98a78', '#cfa0a0', '#e2b98a'][i % 5], 0.42), y = hz - bh - 3;
+      if (!grown && i % 6 !== 1) { x += bw + at(i, 17, 5); continue; }
       p.rect(x, y, bw, bh + 6, col).rect(x, y, bw, 0.9, mix(col, '#ffffff', 0.35)).rect(x + bw - 1.6, y + 0.9, 1.6, bh, mix(col, '#2a1450', 0.14));
       for (let j = 0; j * 4 + 3 < bw - 1; j++) p.rect(x + 1.6 + j * 4, y + 3, 1.6, 2.4, far('#4a3a5a', 0.5));
       if (i % 5 === 2) { p.rect(x + 3, y - 4, 5, 3.4, far('#8c7a86', 0.35)).rect(x + 3.6, y - 0.8, 0.6, 1, far('#5a4a56', 0.4)).rect(x + 6.8, y - 0.8, 0.6, 1, far('#5a4a56', 0.4)); }
@@ -83,10 +85,12 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, cr
       p.poly([[cx - r, base], [cx - r, base - r * 0.45], [cx - r * 0.82, base - r * 0.85], [cx - r * 0.45, base - r * 1.12], [cx, base - r * 1.4], [cx + r * 0.45, base - r * 1.12], [cx + r * 0.82, base - r * 0.85], [cx + r, base - r * 0.45], [cx + r, base]], far('#2f9e7a', 0.34));
       p.line([[cx - r * 0.6, base - r * 0.7], [cx - r * 0.2, base - r]], 0.5, far('#7fd0ae', 0.34)).rect(cx - 0.25, base - r * 1.4 - 2.2, 0.5, 2.4, far('#d98a0b', 0.3));
     };
-    p.rect(mx - 7, hz - 15, 14, 14, far('#f1e7d4', 0.3)).rect(mx - 7, hz - 15, 14, 1, far('#c9bba4', 0.3));
-    dome(mx, hz - 15, 6);
-    p.rect(mx + 10, hz - 28, 2.6, 27, far('#f1e7d4', 0.3)).rect(mx + 9.2, hz - 22, 4.2, 1.1, far('#c9bba4', 0.3));
-    dome(mx + 11.3, hz - 28, 1.9);
+    if (grown > 1) {
+      p.rect(mx - 7, hz - 15, 14, 14, far('#f1e7d4', 0.3)).rect(mx - 7, hz - 15, 14, 1, far('#c9bba4', 0.3));
+      dome(mx, hz - 15, 6);
+      p.rect(mx + 10, hz - 28, 2.6, 27, far('#f1e7d4', 0.3)).rect(mx + 9.2, hz - 22, 4.2, 1.1, far('#c9bba4', 0.3));
+      dome(mx + 11.3, hz - 28, 1.9);
+    }
     // the tree line: rounded crowns, lit from the left
     for (let i = 0, x = 0; x < w + 8; i++) {
       const r = 5 + at(i, 11, 4), y = hz - 2 - at(i, 5, 4);

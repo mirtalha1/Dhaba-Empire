@@ -10,12 +10,15 @@ export type CityId = keyof typeof TOWNS;
 export const SPOTS = ['shahdara', 'anarkali', 'lakshmi'] as const;
 export type Spot = (typeof SPOTS)[number];
 
+/** How much of the key money each star of your chai takes off. */
+export const KNOWN = 0.05;
+
 /** A place in Lahore is taken in four parts, as shops really are, and each asks for a better name than the last. */
 export const PARTS_OF_LAHORE = [
   { id: 'bayana', name: 'Bayana', is: 'token money', cost: 30000, stars: 3.8 },
-  { id: 'pagri', name: 'Pagri', is: 'key money', cost: 60000, stars: 3.9 },
-  { id: 'saman', name: 'Saman', is: 'stoves, benches and a sign', cost: 50000, stars: 4 },
-  { id: 'iftitah', name: 'Iftitah', is: 'the opening day', cost: 40000, stars: 4.1 },
+  { id: 'pagri', name: 'Pagri', is: 'key money', cost: 110000, stars: 3.9 },
+  { id: 'saman', name: 'Saman', is: 'stoves, benches and a sign', cost: 160000, stars: 4 },
+  { id: 'iftitah', name: 'Iftitah', is: 'the opening day', cost: 200000, stars: 4.1 },
 ] as const;
 
 /** How much of the money in the box can go to Lahore. The rest stays with the old stall. */

@@ -8,6 +8,8 @@ const STEEL = '#c3d0d6', STEEL_D = '#8697a2', STEEL_L = '#f2f8fa';
 
 export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly string[] = [], cloth?: string, wet = false): void {
   const has = (id: string): boolean => things.includes(id), painted = has('paint');
+  // sixths left in the jar or on the strips; a picture in the shop shows them full
+  const left = (id: string): number => Number(things.find((t) => t.startsWith(`${id}-left:`))?.split(':')[1] ?? 6);
   // the steel kettle, or the brass one
   const [KET, KET_D, KET_L] = has('kettle') ? ['#dca63e', '#a5701c', '#ffe6a8'] : [STEEL, STEEL_D, STEEL_L];
   const { x: x0, width: w, base: b } = l.stall;
@@ -117,7 +119,7 @@ export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly st
     for (let i = 0; i < 4; i++) p.rect(x0 + 36 + i * 2, top - 0.9, 0.5, 0.9, C.white);
   });
 
-  paintThings(c, x0, w, b, d, has, wet);
+  paintThings(c, x0, w, b, d, has, wet, left);
 }
 
 // each letter as three across and five down
@@ -128,7 +130,7 @@ const LETTERS: Record<string, string> = { C: '111100100100111', H: '101101111101
  * walks: customers are always in front of it. When it rains, what the wet would spoil and no roof covers goes under a
  * plastic sheet, and the clay lamps are taken in.
  */
-function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (id: string) => boolean, wet: boolean): void {
+function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (id: string) => boolean, wet: boolean, left: (id: string) => number): void {
   const top = b - 12, roofed = has('chhappar') || has('tin') || has('pakka');
   const shade = (x: number, rx: number) => new Pen(c, d).oval(x, b - 0.6, rx, 1.3, 'rgba(42,20,48,.28)');
 
@@ -189,10 +191,12 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
       if (!roofed) p.rect(x0 - 12.6, b - 37, 1, 37, '#c9a15a');
       p.rect(x0 - 12.4, b - 37.4, 12.6, 0.8, roofed ? C.dwood : '#c9a15a');
       const kinds = [[C.red, C.gold], ['#2f7d4f', C.gold], ['#e8a020', C.red]];
+      const packets = left('packet') * 2;
       for (let s = 0; s < 3; s++) {
         const x = x0 - 10.8 + s * 4;
         p.rect(x + 1.4, b - 36.8, 0.3, 14, '#d9d9d9');
-        for (let i = 0; i < 4; i++) {
+        // sold from the bottom up
+        for (let i = 0; i < 4 && i * 3 + s < packets; i++) {
           const y = b - 35.6 + i * 3.5 + (s % 2) * 0.8, [bag, mark] = kinds[(s + i) % 3];
           p.rect(x, y, 3.2, 2.9, bag);
           p.rect(x, y, 3.2, 0.6, '#f1e9da');
@@ -209,7 +213,8 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
       for (const x of [w + 2, w + 7.2]) p.rect(x0 + x, b - 6, 0.9, 6, C.dwood);
       p.rect(x0 + w + 1.4, b - 7, 7.4, 1.2, C.wood);
       p.poly([[x0 + w + 2, b - 7], [x0 + w + 2, b - 13], [x0 + w + 3, b - 14], [x0 + w + 7, b - 14], [x0 + w + 8, b - 13], [x0 + w + 8, b - 7]], '#d9eef2');
-      for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) { const x = x0 + w + 2.5 + i * 2.7 + (row % 2) * 0.3, y = b - 8.9 - row * 1.7; p.rect(x, y, 2.3, 1.3, '#d99a3f'); p.rect(x, y, 2.3, 0.4, '#f6cf7e'); }
+      const rusks = left('rusk');
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 2 && row * 2 + i < rusks; i++) { const x = x0 + w + 2.5 + i * 2.7 + (row % 2) * 0.3, y = b - 8.9 - row * 1.7; p.rect(x, y, 2.3, 1.3, '#d99a3f'); p.rect(x, y, 2.3, 0.4, '#f6cf7e'); }
       p.rect(x0 + w + 2.6, b - 15.2, 4.8, 1.3, C.red);
       p.line([[x0 + w + 2.6, b - 12.4], [x0 + w + 2.6, b - 8]], 0.3, '#ffffff');
     });
@@ -330,8 +335,23 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
     });
   }
 
+  // the tawa on a stove of its own at her other side, a paratha puffing on it. Until she is hired it stands cold
+  if (has('tawa')) {
+    const x = x0 - 50, lit = has('nasreen');
+    shade(x + 4, 5);
+    edged(c, d, (p) => {
+      p.poly([[x + 0.4, b], [x + 1, b - 6.2], [x + 7.4, b - 6.2], [x + 8, b]], '#b5673c');
+      p.poly([[x + 2.2, b], [x + 2.7, b - 3.4], [x + 5.7, b - 3.4], [x + 6.2, b]], '#3a2420');
+      if (lit) for (let i = 0; i < 3; i++) p.poly([[x + 2.6 + i, b - 0.4], [x + 3.2 + i, b - 2.8 + (i % 2)], [x + 3.8 + i, b - 0.4]], i % 2 ? '#ffd23c' : '#ff7a1f');
+      p.oval(x + 4.2, b - 6.8, 4.6, 1, '#2e2a34');
+      if (!lit) return;
+      p.oval(x + 4.2, b - 7.5, 3.4, 0.9, '#e8b45a');
+      for (const [dx, dy] of [[2.8, 7.7], [4.6, 7.2], [5.6, 7.8]]) p.oval(x + dx, b - dy, 0.55, 0.3, '#a8682c');
+    });
+  }
+
   if (has('nasreen') && wet) edged(c, d, (p) => {
-    const left = x0 - 45, right = x0 - 20;
+    const left = x0 - (has('tawa') ? 53 : 45), right = x0 - 20;
     for (const x of [left + 1.5, right - 2]) p.rect(x, b - 36, 0.9, 36, '#8a5f2a');
     p.poly([[left, b - 39], [right, b - 37], [right + 0.6, b - 34.6], [left - 0.6, b - 36.4]], '#2f6fc0');
     p.line([[left + 0.4, b - 38.4], [right - 0.4, b - 36.5]], 0.5, '#6aa3ea');
@@ -340,7 +360,7 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
 
   // the other food has a low bench to the right of the table, and a corner beside Nasreen Apa. In the rain what has
   // no roof over it is covered up
-  const bench = ['qehwa', 'tawa', 'kabab'].filter(has);
+  const bench = ['qehwa', 'kabab'].filter(has);
   if (bench.length && wet && !roofed) paintFineCover(c, x0 + w + 24, b, 21, 9, d);
   else if (bench.length) {
     shade(x0 + w + 34, 12);
@@ -361,15 +381,6 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
         p.line([[x + 4.4, b - 7.6], [x + 6, b - 9.4]], 0.6, '#2f8f72');
         p.line([[x + 1, b - 9.8], [x + 2.4, b - 11.2], [x + 3.8, b - 9.8]], 0.4, C.gold);
         p.line([[x + 0.6, b - 7.8], [x + 4.2, b - 7.8]], 0.35, '#f4e6d0');
-      }
-      // a paratha puffing on the round iron tawa
-      if (has('tawa')) {
-        const x = x0 + w + 31.4;
-        fire(x + 0.8, 4.8);
-        p.oval(x + 3.2, b - 6.6, 3.8, 0.9, '#2e2a34');
-        p.oval(x + 3.2, b - 7.2, 2.8, 0.75, '#e8b45a');
-        p.oval(x + 2.4, b - 7.4, 0.55, 0.3, '#a8682c');
-        p.oval(x + 4.2, b - 7, 0.5, 0.3, '#a8682c');
       }
       // chapli kababs, wide and flat, in a shallow pan
       if (has('kabab')) {
@@ -511,6 +522,39 @@ export function paintFineSlate(d: number, price: number): HTMLCanvasElement {
   [...text].forEach((ch, n) => {
     [...DIGITS[Number(ch)]].forEach((on, i) => { if (on === '1') c.fillRect(x0 + (n * 4 + (i % 3)) * k, y0 + Math.floor(i / 3) * k, k, k); });
   });
+  return out;
+}
+
+/** The big slate on its legs, in picture pixels. */
+export const ROAD_SLATE = { w: 17, h: 18 } as const;
+/** Its middle: at the road's edge, past the end of the first charpai, and never off the picture. */
+export const roadSlateAt = (l: Layout): { x: number; y: number } => ({ x: Math.max(ROAD_SLATE.w / 2 + 1, l.stall.x - 49), y: l.road - ROAD_SLATE.h / 2 });
+
+/** The big black slate for the road: CHAI and its price large enough for a truck, and a line of chalk for each other dish. */
+export function paintFineRoadSlate(d: number, price: number, others: number): HTMLCanvasElement {
+  const { w, h } = ROAD_SLATE, out = sheet(w * d, h * d), c = out.getContext('2d')!;
+  edged(c, d, (p) => {
+    for (const x of [2.4, w - 3.8]) p.rect(x, h - 4, 1.4, 4, '#6b4526');
+    p.rect(0.4, 0.4, w - 0.8, h - 3.4, C.wood).rect(0.4, 0.4, w - 0.8, 0.5, '#e0a868');
+    p.rect(1.3, 1.3, w - 2.6, h - 5.2, '#1d2226');
+  });
+  c.fillStyle = '#f4f4ee';
+  const word = (shapes: readonly string[], top: number, k: number): void => {
+    const x0 = Math.round((out.width - (shapes.length * 4 - 1) * k) / 2), y0 = Math.round(top * d);
+    shapes.forEach((shape, n) => [...shape].forEach((on, i) => { if (on === '1') c.fillRect(x0 + (n * 4 + (i % 3)) * k, y0 + Math.floor(i / 3) * k, k, k); }));
+  };
+  const small = Math.max(1, Math.floor(0.7 * d));
+  word([...'CHAI'].map((ch) => LETTERS[ch]), 2, small);
+  word([...String(price)].map((ch) => DIGITS[Number(ch)]), 2.8 + (5 * small) / d, d);
+  // a name and a price each, rubbed small
+  const first = 3.8 + (5 * small) / d + 5, thick = Math.max(1, Math.round(d * 0.35));
+  c.fillStyle = '#b9bdb8';
+  for (let i = 0; i < Math.min(3, others); i++) {
+    const y = Math.round((first + i * 1.3) * d);
+    if (y + thick > (h - 4.2) * d) break;
+    c.fillRect(Math.round(2.6 * d), y, Math.round((6.4 - (i % 2) * 1.4) * d), thick);
+    c.fillRect(Math.round((w - 5) * d), y, Math.round(2.4 * d), thick);
+  }
   return out;
 }
 

@@ -19,6 +19,8 @@ const finish = (g: Game) => { while (g.phase === 'open') run(g, 10); };
 
 test('the place in Lahore is paid in four parts, each needing the money and the name', () => {
   const g = famous();
+  g.cash = 600000;
+  assert.equal(PARTS_OF_LAHORE.reduce((a, p) => a + p.cost, 0), 500000);
   g.stars = 3.5;
   assert.equal(payPart(g), false);
   g.stars = 4.2;
@@ -48,8 +50,8 @@ test('the new stall is bare and unknown, and the old one is kept as it was left'
   assert.equal(g.home!.people.master.met, 3);
   assert.equal(g.people.master.met, 0);
   assert.deepEqual(g.settings.recipe, [3, 3, 2]);
-  // its things come one a morning again, from the first
-  assert.deepEqual(offeredNow(g).map((t) => t.id), ['garland']);
+  // its things start again from the first step, and what comes later has to be earned again
+  assert.ok(offeredNow(g).some((t) => t.id === 'garland') && !offeredNow(g).some((t) => t.id === 'radio'));
   assert.equal(move(g, 'lakshmi', 'nasreen', 25000), false);
 });
 
@@ -97,7 +99,7 @@ test('whoever minds home cannot be hired in Lahore, and the chapter does not ask
   const g = famous();
   g.paid = 4;
   assert.ok(move(g, 'anarkali', 'bashir', 10000));
-  Object.assign(g, { day: g.day + 40, served: 2000, stars: 3, since: [], things: THINGS.filter((t) => !('ch' in t) && t.id !== 'nasreen').map((t) => t.id) });
+  Object.assign(g, { day: g.day + 40, served: 2000, stars: 3, since: [], steps: [1, 1, 1, 1], things: THINGS.filter((t) => !('ch' in t) && !['nasreen', 'bashir', 'guddu'].includes(t.id)).map((t) => t.id) });
   assert.ok(advanceChapter(g));
   g.day += 20;
   assert.ok(!offeredNow(g).some((t) => t.id === 'bashir'));

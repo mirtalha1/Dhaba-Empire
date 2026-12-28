@@ -1,7 +1,7 @@
 // The choices a festival puts in front of you: what may be chosen this morning, and what choosing does.
-import { CHAND_RAAT, CHECKS, CLASS, COW, EIDI, FED_FULL, FED_MOST, FLAGS, GLAD_FOR, GOATS, JHANDI, LOOKS, MANDI, OFFER, PECHA_NAME, RIVALS, ROOF, SHARES, TABLES } from '../content/feasts.ts';
+import { CHAND_RAAT, CHECKS, CLASS, COW, EIDI, FED_FULL, FED_MOST, FLAGS, GLAD_FOR, GOATS, JHANDI, LOOKS, OFFER, PECHA_NAME, RIVALS, ROOF, SHARES, TABLES } from '../content/feasts.ts';
 import { THINGS } from '../content/economy.ts';
-import { festivalOn, YEAR_DAYS } from './calendar.ts';
+import { festivalOn, mandiOn, moonOf } from './calendar.ts';
 import { makeRng } from './rng.ts';
 import type { Weather } from './weather.ts';
 import { keepsake, type Decor } from './decor.ts';
@@ -39,10 +39,7 @@ export interface Holder {
 export interface Option { id: string; label: string; cost?: number; gain?: number; off?: boolean }
 export interface Card { id: string; title: string; text: string; options: Option[]; /** said once something has been chosen */ chosen?: string }
 
-const inYear = (day: number): number => ((day - 1) % YEAR_DAYS) + 1;
-const yearOf = (day: number): number => Math.floor((day - 1) / YEAR_DAYS);
 const chapter = (g: Holder): number => Math.min(2, g.since?.length ?? 0);
-export const mandiOn = (day: number): boolean => (MANDI as readonly number[]).includes(inYear(day));
 
 export const feastsOf = (g: Holder): Feasts => {
   const f = (g.feasts ??= { day: g.day, done: {} });
@@ -59,11 +56,11 @@ const wages = (g: Holder): number => (g.things.includes('nasreen') ? 200 : 0) + 
 
 /** What is wrong with each goat in the pen this year, if anything. The same every time it is asked. */
 function flawOf(g: Holder, k: number): string | null {
-  const random = makeRng((g.seed ^ Math.imul(yearOf(g.day) * 3 + k + 1, 0x9e3779b1)) >>> 0);
+  const random = makeRng((g.seed ^ Math.imul(moonOf(g.day) * 3 + k + 1, 0x9e3779b1)) >>> 0);
   random();
   return random() < 0.45 ? CHECKS[Math.floor(random() * CHECKS.length)].id : null;
 }
-const goatNow = (g: Holder): Goat | undefined => (feastsOf(g).goat?.year === yearOf(g.day) ? feastsOf(g).goat : undefined);
+const goatNow = (g: Holder): Goat | undefined => (feastsOf(g).goat?.year === moonOf(g.day) ? feastsOf(g).goat : undefined);
 export const ownGoat = (g: Holder): boolean => !!goatNow(g)?.paid;
 
 const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
@@ -142,7 +139,7 @@ export function choose(g: Holder, cardId: string, optionId: string): boolean {
   const c = cards(g).find((x) => x.id === cardId), o = c?.options.find((x) => x.id === optionId), f = feastsOf(g);
   if (!c || !o || o.off || c.chosen !== undefined) return false;
   if (cardId === 'mandi') {
-    f.goat = { k: Number(optionId), looked: [], year: yearOf(g.day) };
+    f.goat = { k: Number(optionId), looked: [], year: moonOf(g.day) };
     delete f.done.leave;
     return true;
   }

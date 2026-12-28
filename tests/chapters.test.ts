@@ -4,7 +4,7 @@ import { PEOPLE, WHO } from '../src/content/characters.ts';
 import { THINGS } from '../src/content/economy.ts';
 import { advanceChapter, answer, buyThing, canAdvance, chapterOf, goals, newGame, priceOfThing, pricesOf } from '../src/rules/game.ts';
 import { guestsFor } from '../src/rules/people.ts';
-import { comingNext, offered } from '../src/rules/things.ts';
+import { offered } from '../src/rules/things.ts';
 import { parse } from '../src/save.ts';
 import { week } from '../tools/players.ts';
 
@@ -25,13 +25,13 @@ test('a chapter is left only when every goal is met and the player says so', () 
   assert.ok(!canAdvance(g));
 });
 
-test('the second chapter’s things come one by one once it begins, and not before', () => {
+test('the second chapter’s things all come as it begins, and not before', () => {
   assert.ok(!offered([], 60).some((t) => second().includes(t.id)));
-  assert.deepEqual(offered([], 40, [40]).filter((t) => second().includes(t.id)).map((t) => t.id), ['bashir']);
-  assert.equal(comingNext([], 41, [40])?.id, 'pakka');
+  assert.ok(!offered([], 39, { since: [40] }).some((t) => second().includes(t.id)));
+  assert.ok(offered([], 40, { since: [40] }).some((t) => t.id === 'pakka'));
   // what needs the brick room waits for it
-  assert.ok(!offered(['chhappar'], 50, [40]).some((t) => t.id === 'samovar'));
-  assert.ok(offered(['pakka'], 50, [40]).some((t) => t.id === 'samovar'));
+  assert.ok(!offered(['chhappar'], 50, { since: [40] }).some((t) => t.id === 'samovar'));
+  assert.ok(offered(['pakka'], 50, { since: [40] }).some((t) => t.id === 'samovar'));
 });
 
 test('the four later people wait for their chapter', () => {
@@ -93,7 +93,7 @@ test('a player who keeps at it reaches the third chapter, and never goes broke',
     for (const d of y.days) {
       assert.ok(d.after >= 0, `day ${d.day}`);
       const extra = (d.rusks ?? 0) + (d.snacks ?? 0) + (d.pakora ?? 0) + (d.lassi ?? 0) + (d.pink ?? 0) + (d.naan ?? 0) + (d.baba ?? 0) + Object.values(d.sides ?? {}).reduce((a, v) => a + v, 0) + (d.extra ?? 0) - (d.spice ?? 0) - (d.wage ?? 0);
-      assert.equal(d.before - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) + (d.trays?.paid ?? 0) - (d.potted ?? 0) - (d.kameti?.paid ?? 0) + (d.kameti?.got ?? 0) - (d.power ?? 0) - (d.wire ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
+      assert.equal(d.before - (d.fitted ?? 0) - d.bought + d.took + d.tips + (d.reward ?? 0) + (d.other ?? 0) + (d.repaid ?? 0) + (d.trays?.paid ?? 0) - (d.potted ?? 0) - (d.kameti?.paid ?? 0) + (d.kameti?.got ?? 0) - (d.power ?? 0) - (d.wire ?? 0) + extra - d.gas - d.lent, d.after, `day ${d.day}`);
     }
     assert.ok(y.things.includes('hall'), 'reaches the family hall');
   }

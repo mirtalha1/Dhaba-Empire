@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chai Dhaba</title>
+<meta name="claude:search" content="Chai Dhaba is a mobile idle tycoon game about a roadside tea stall in Pakistan, drawn in pixel art with truck art signs. The player checks the weather, sets the chai recipe, price and stock, opens for the day, then hires staff and buys upgrades. The dhaba keeps earning while the player is away. Similar to Lemonade Tycoon, a lazy or incremental management game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Jersey+15&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="cash"><img data-i="coin" alt=""><span id="cash">Rs 0</span></div>
+    <div id="stars" role="img"></div>
+    <button id="gear" aria-label="Settings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 2h10v2H1zM1 5h10v2H1zM1 8h10v2H1z"/></svg></button>
+  </header>
+  <div id="scene">
+    <canvas id="cv" role="img" aria-label="Your roadside dhaba"></canvas>
+    <button id="chip" data-jantri="open"></button>
+    <button id="pot" data-pot="open" hidden><canvas width="42" height="42" aria-hidden="true"></canvas><span><b></b><i class="bar"><i></i></i></span></button>
+    <button id="peek">Step inside</button>
+    <div id="bubbles" aria-hidden="true"></div>
+  </div>
+  <main id="panel" tabindex="-1"></main>
+  <div id="act"></div>
+  <nav id="tabs" aria-label="Sections"></nav>
+  <div id="toast" role="status"></div>
+</div>
+<dialog id="dlg"></dialog>
+<script src="sim.js"></script>
+<script src="town.js"></script>
+<script src="decor.js"></script>
+<script src="place.js"></script>
+<script src="pot.js"></script>
+<script src="lahore.js"></script>
+<script src="season.js"></script>
+<script src="chand.js"></script>
+<script src="thela.js"></script>
+<script src="basant.js"></script>
+<script src="bakra.js"></script>
+<script src="shadi.js"></script>
+<script src="hazri.js"></script>
+<script src="rides.js"></script>
+<script src="khata.js"></script>
+<script src="bazaar.js"></script>
+<script src="jantri.js"></script>
+<script src="azadi.js"></script>
+<script src="dada.js"></script>
+<script src="neki.js"></script>
+<script src="kameti.js"></script>
+<script src="roznamcha.js"></script>
+<script src="tv.js"></script>
+<script src="art.js"></script>
+<script src="music.js"></script>
+<script src="talk.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

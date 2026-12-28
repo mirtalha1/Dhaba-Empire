@@ -5,7 +5,7 @@ import { fixtures } from './fixtures.ts';
 import { layout } from './layout.ts';
 import { sheet } from './paint/draw.ts';
 import { paintFinePerson } from './paint/fine/people.ts';
-import { paintFineSlate } from './paint/fine/stall.ts';
+import { paintFineRoadSlate, paintFineSlate } from './paint/fine/stall.ts';
 import { SPRITE } from './paint/people.ts';
 import { BASHIR, COOK, GUDDU } from './street.ts';
 
@@ -48,6 +48,10 @@ function paint(id: string): HTMLCanvasElement | null {
   // the slate is put on the table by the street itself, with the price of the day chalked on it
   if (id === 'slate') {
     c.drawImage(paintFineSlate(10, 50), 6, 16, 100, 80);
+    return out;
+  }
+  if (id === 'slate2') {
+    c.drawImage(paintFineRoadSlate(6, 50, 3), 5, 2, 102, 108);
     return out;
   }
   const thing = THINGS.find((t) => t.id === id) as { needs?: string } | undefined, piece = PIECES.find((p) => p.id === id);

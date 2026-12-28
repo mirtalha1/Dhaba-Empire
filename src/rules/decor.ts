@@ -1,5 +1,6 @@
 // Choosing the look of the stall: what is on sale, what is up, and what it does.
 import { DECOR_KINDS, LIFE_FULL, LIFE_MORE, PIECES, type DecorKind, type Piece } from '../content/decor.ts';
+import { hasCome, type Came } from './things.ts';
 
 export interface Decor { own: string[]; at: Partial<Record<DecorKind, string>> }
 /** What this needs to know of the game, and may change. */
@@ -16,12 +17,10 @@ export function room(things: readonly string[], kind: DecorKind): boolean {
 }
 
 /** What can be bought, on a morning counted as the stall's things count it. */
-export function onSale(g: Decorated, day: number, since: readonly number[] = []): Piece[] {
+export function onSale(g: Decorated, day: number, came: Came = {}): Piece[] {
   return PIECES.filter((p) => {
     if (p.rupees === undefined || g.decor?.own.includes(p.id) || !room(g.things, p.kind)) return false;
-    if (!p.ch) return p.day! <= day;
-    const began = since[p.ch - 2];
-    return began !== undefined && day >= began + p.after!;
+    return hasCome(p, day, came);
   });
 }
 
@@ -34,8 +33,8 @@ export function looks(g: { things: readonly string[]; decor?: Decor }): Partial<
   return out;
 }
 
-export function buyPiece(g: Decorated, id: string, day: number, since: readonly number[] = []): boolean {
-  const p = onSale(g, day, since).find((x) => x.id === id);
+export function buyPiece(g: Decorated, id: string, day: number, came: Came = {}): boolean {
+  const p = onSale(g, day, came).find((x) => x.id === id);
   if (!p || g.cash < p.rupees!) return false;
   g.cash -= p.rupees!;
   decorOf(g).own.push(id);

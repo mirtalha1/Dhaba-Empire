@@ -18,7 +18,50 @@ export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -10, y: 22 }, { x: 
 export const COTS = [
   { thing: 'charpai', spots: [3, 1], from: -38, to: -6, gate: { x: -2, y: 26 } },
   { thing: 'charpai2', spots: [4, 5], from: 51, to: 81, gate: { x: 47, y: 26 } },
+  { thing: 'charpai3', spots: [0, 2], from: 1, to: 31, gate: { x: -2, y: 26 } },
 ] as const;
+/** The tarpaulin reaches over the two at the sides. The third is stood up whenever it rains. */
+export const COVERED: readonly string[] = ['charpai', 'charpai2'];
+
+/** Ground nobody walks over. A cot's back and front are the usual ones. */
+export interface Box { from: number; to: number; back?: number; front?: number }
+/** The table with the maker's place behind it. */
+export const TABLE: Box = { from: -3, to: 51, back: -13, front: 3 };
+/** The ground under a cot, from its back legs to its front ones. */
+const COT = { back: 17, front: 21 } as const;
+/** Whether the straight way between two spots goes over a cot, or the table. */
+export function overCot(a: Spot, b: Spot, cot: Box): boolean {
+  let from = 0, to = 1;
+  for (const [at, by, least, most] of [[a.x, b.x - a.x, cot.from, cot.to], [a.y, b.y - a.y, cot.back ?? COT.back, cot.front ?? COT.front]] as const) {
+    if (!by) { if (at <= least || at >= most) return false; continue; }
+    const [one, two] = [(least - at) / by, (most - at) / by];
+    from = Math.max(from, Math.min(one, two));
+    to = Math.min(to, Math.max(one, two));
+  }
+  return from < to;
+}
+/** The corners people turn at: behind and in front of the gaps between the cots, and past the ends of the outer two. */
+const TURNS: readonly Spot[] = [-42, -2, 47, 85].flatMap((x) => [{ x, y: 14 }, { x, y: 26 }]);
+/** Where to walk to first so as to go over none of these: straight there, or to the next turn of the shortest way round. */
+export function wayRound(a: Spot, b: Spot, cots: readonly Box[]): Spot {
+  const clear = (p: Spot, q: Spot): boolean => !cots.some((cot) => overCot(p, q, cot));
+  if (clear(a, b)) return b;
+  // the length of the shortest way on from each turn, found by letting shorter ways through others replace longer ones
+  const onward = TURNS.map((t) => (clear(t, b) ? apartBy(t, b) : Infinity));
+  for (let changed = true; changed;) {
+    changed = false;
+    TURNS.forEach((t, i) => TURNS.forEach((u, j) => {
+      const far = apartBy(t, u) + onward[j];
+      if (i !== j && far < onward[i] - 1e-9 && clear(t, u)) { onward[i] = far; changed = true; }
+    }));
+  }
+  let best = b, least = Infinity;
+  TURNS.forEach((t, i) => {
+    const far = apartBy(a, t);
+    if (far > 0.01 && clear(a, t) && far + onward[i] < least) { least = far + onward[i]; best = t; }
+  });
+  return best;
+}
 /**
  * Where a customer stands to take a glass or a flask off the counter: in front of the table, at either end of it.
  * Every spot here is in front of the table's line, so that nobody's way goes through the table or behind it.

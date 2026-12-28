@@ -9,14 +9,15 @@ import { paintTv } from './screens/tv.ts';
 import { fromPage } from './rules/notebook.ts';
 import './screens/style.css';
 import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
+import { PIECES } from './content/decor.ts';
 import { PARTS } from './rules/cup.ts';
 import { portrait } from './views/portrait.ts';
 import { saveFor, saving, wares, type Group } from './rules/shop.ts';
 import { coinIcon, skyIcon } from './screens/icons.ts';
-import { answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, pricesOf, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { townSize, buyingPrices, extraPrice, answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, leavesTooLittleAt, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
-import { festivalOn, seasonOf } from './rules/calendar.ts';
-import { beat, choose, duel, feastsOf, mandiOn, ownGoat, rivalFor } from './rules/feasts.ts';
+import { festivalOn, seasonOf, mandiOn } from './rules/calendar.ts';
+import { beat, choose, duel, feastsOf, ownGoat, rivalFor } from './rules/feasts.ts';
 import { PEOPLE, type Who } from './content/characters.ts';
 import { potWith, type BrewId, type Spice, type ThingId } from './rules/things.ts';
 import { cardOf, lessonOn } from './rules/people.ts';
@@ -38,7 +39,7 @@ import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
 import type { Good } from './rules/stock.ts';
 import { spanOf } from './rules/day.ts';
-import { keeps, type Extra } from './rules/larder.ts';
+import { jarsShown, keeps, type Extra } from './rules/larder.ts';
 import { paintPlace } from './views/paint/place.js';
 import { CREW_LINES } from './content/lines.ts';
 import { CREW_IDS, SAY, STANDS, STORIES, type Crew } from './content/crew.ts';
@@ -50,12 +51,13 @@ import { breakPot, setShare, takeOut } from './rules/gullak.ts';
 import { build, grown, openWork } from './rules/town.ts';
 import { canCarry, degToday, setDeg } from './rules/shadi.ts';
 import { feastWith } from './rules/feastfood.ts';
+import { askWith, serves } from './rules/sides.ts';
 import type { FeastFoodId } from './content/feastfood.ts';
 import type { PlateId, WorkId } from './content/town.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
-import { TODAY, actHtml, panelHtml, setCooking, tabsHtml, updateLive, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
+import { TODAY, actHtml, panelHtml, setCooking, tabName, tabsHtml, updateLive, type PlanTab, type StockTab, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
@@ -70,9 +72,10 @@ const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
-let aisle: Aisle = 'chai';
-let tab: Tab = 'today', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
+let aisle: Aisle = 'chai', stockPart: StockTab = 'pantry';
+let tab: Tab = 'today', plan: PlanTab = 'recipe', shop: Group = 'stall', trying: string | null = null, reading = false, changing = false, closing = false, erasing = false;
 let person: Who | null = null;
+let khataOpen = false;
 let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
 let visiting: Morning | null = null;
@@ -209,7 +212,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, shop, aisle, trying, reading, changing, closing, erasing, looking, person, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -247,6 +250,9 @@ const standing = (): string[] => [
   ...(g.works?.ready ? [`bricks:${g.works.ready}`] : []),
 ];
 
+/** The dishes chalked on the big slate by the road, once there is one. */
+const boardOf = (things: readonly string[]): string[] | null => (things.includes('slate2') ? serves(things) : null);
+
 /** The street as the old stall has it. */
 function showHome(): void {
   const home = g.home!, fest = festivalOn(g.day)?.festival.id ?? null;
@@ -255,7 +261,7 @@ function showHome(): void {
   street.setDay(weatherOf(g), seasonOf(g.day).crop, fest, false, 'lalamusa', fest === 'ramzan', null, [...(home.pet ? ['goat'] : []), ...standing()]);
   street.setThings(home.things, looks(home));
   if (headroom() !== tallest || carted() !== madeWay) fit();
-  street.setSlate(home.things.includes('slate') ? g.settings.price : null);
+  street.setSlate(home.things.includes('slate') ? g.settings.price : null, boardOf(home.things));
   street.setIce(false);
   street.setLesson(lessonOn(home.people) && !['rain', 'dust'].includes(weatherOf(g)) && fest !== 'ramzan', home.people.amma.met > 0);
 }
@@ -279,7 +285,7 @@ function show(): void {
     feasts.done.flag ? `flag-${feasts.done.flag}` : '',
     ...(g.city ? [] : standing()),
   ].filter(Boolean);
-  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props);
+  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props, townSize(g));
   // the colours are seen as they are while the stall is being chosen for, and a thing tried on stands there for now
   const choosing = tab === 'grow' && g.phase === 'before';
   street.plain = choosing;
@@ -288,8 +294,9 @@ function show(): void {
   const tried = choosing && trying ? wares(g).find((w) => w.id === trying) : undefined;
   street.setThings(withCart(tried?.of === 'thing' ? [...g.things, tried.id] : g.things), tried?.of === 'piece' ? { ...looks(g), [tried.kind!]: tried.id } : looks(g));
   if (headroom() !== tallest || carted() !== madeWay) fit();
-  street.setSlate(g.things.includes('slate') ? g.settings.price : null);
+  street.setSlate(g.things.includes('slate') ? g.settings.price : null, boardOf(tried?.of === 'thing' ? [...g.things, tried.id] : g.things));
   street.setIce(iced());
+  street.setJars(jars());
   // nobody holds a class out in the rain or a dust storm, or at iftar
   street.setLesson(lessonOn(g.people) && !['rain', 'dust'].includes(weatherOf(g)) && on?.festival.id !== 'ramzan', g.people.amma.met > 0);
 }
@@ -310,12 +317,12 @@ function keeperFace(): HTMLCanvasElement {
 function paintPicture(el: HTMLCanvasElement, what: string): void {
   const c = el.getContext('2d')!, [kind, which] = what.split('.');
   if (kind === 'market' || kind === 'shelf') {
-    const market = kind === 'market', prices = pricesOf(g), shelf = shelfNow(g), jars = larderNow(g);
+    const market = kind === 'market', prices = buyingPrices(g), shelf = shelfNow(g), jars = larderNow(g);
     // a full heap is what a busy morning gets through
     const wares = [
       // the market shows the part that is up, and your own shelf everything
       ...GOOD_IDS.filter((id) => (!which || which === 'chai') && (id !== 'gur' || g.things.includes('gur'))).map((id) => ({ id, full: market ? 1 : shelf[id] / FULL[id], tag: market ? `RS ${prices[id]}` : amount(id, shelf[id]).toUpperCase(), low: !market && shelf[id] < (g.settings.recipe[cupGoods(g.settings.sweet).indexOf(id)] ?? 0) })),
-      ...(which && market ? inAisle(g, which as Aisle) : keeps(g.things)).map((id) => { const have = jars[id] ?? 0; return { id, full: market ? 1 : have / EXTRAS[id].pack, tag: market ? `RS ${EXTRAS[id].rupees}` : have ? String(have) : 'NONE', low: !market && !have }; }),
+      ...(which && market ? inAisle(g, which as Aisle) : keeps(g.things)).map((id) => { const have = jars[id] ?? 0; return { id, full: market ? 1 : have / EXTRAS[id].pack, tag: market ? `RS ${extraPrice(g, id)}` : have ? String(have) : 'NONE', low: !market && !have }; }),
     ];
     paintPlace(el, { market, wares, keeper: market ? keeperFace() : null, built: g.things.includes('store'), cold: g.things.includes('fridge') });
     return;
@@ -372,9 +379,12 @@ let sending = 0, queue: Promise<void> = Promise.resolve();
 function adopt(other: Game): void {
   g = other;
   tab = 'today';
+  plan = 'recipe';
+  stockPart = 'pantry';
   reading = changing = closing = erasing = folded = false;
   trying = null;
   person = null;
+  khataOpen = false;
   said = null;
   moving = null;
   visiting = null;
@@ -451,13 +461,23 @@ function clearOver(): void {
 function press(e: Event): void {
   const button = (e.target as Element).closest('button');
   if (!button) return;
-  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, feastfood, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, aisle: part, tab: to, do: what } = button.dataset;
+  const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, ask, feastfood, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, aisle: part, tab: to, do: what } = button.dataset;
   // "ans.master.yes" is the deed, who it is about, and the reply
   const [act, about, reply] = (what ?? '').split('.') as [string, Who, 'yes' | 'no' | 'ok'];
   if (to) {
     // on a computer, the tab that is up folds the card away, and opens it again
     folded = wide.matches && to === tab && !folded;
     goTo(to as Tab);
+    sound.play('tap');
+  } else if (what?.startsWith('plan.')) {
+    const which = what.slice(5);
+    if (which === 'recipe' || which === 'menu' || which === 'price') plan = which;
+    panel.scrollTop = 0;
+    sound.play('tap');
+  } else if (what?.startsWith('stock.')) {
+    const which = what.slice(6);
+    if (which === 'pantry' || which === 'market') stockPart = which;
+    panel.scrollTop = 0;
     sound.play('tap');
   } else if (part) {
     aisle = part as Aisle;
@@ -470,7 +490,7 @@ function press(e: Event): void {
   } else if (want !== undefined) {
     saveFor(g, want || null);
     sound.play('tap');
-    if (want) toast('You will see how far you are on the Plan tab.');
+    if (want) toast(`You will see how far you are on the ${tabName(g)} tab.`);
   } else if (tryId !== undefined) {
     tryOn(tryId || null);
     sound.play('tap');
@@ -498,6 +518,10 @@ function press(e: Event): void {
     // "pakora.1.4" is the second part of the pakoray, set to four
     const [id, part, level] = dish.split('.');
     change(g, { ...g.settings, dishes: dishWith(id as DishId, g.settings, Number(part), Number(level)) });
+  } else if (ask) {
+    // "paratha.-1" is one step less for a paratha
+    const [id, steps] = ask.split('.');
+    change(g, { ...g.settings, asks: askWith(id as DishId, g.settings, Number(steps)) });
   } else if (feastfood) {
     // "ramzan.0.3" is the first part of the iftari, set to three
     const [id, part, level] = feastfood.split('.');
@@ -533,7 +557,12 @@ function press(e: Event): void {
     const [kind, id] = look.split('.');
     if (kind === 'buy') {
       if (performance.now() - changedAt < 500) return;
-      if (buyLook(g, id)) { sound.play('buy'); got(id); }
+      const price = PIECES.find((p) => p.id === id)?.rupees;
+      if (g.phase === 'before' && price !== undefined && leavesTooLittleAt(g, price) && asked !== `buy.${id}`) {
+        asked = `buy.${id}`;
+        sound.play('tap');
+        toast('That leaves too little for stock. Tap again to buy it anyway.');
+      } else if (buyLook(g, id)) { sound.play('buy'); got(id); }
       changedAt = performance.now();
     } else if (g.phase === 'before' && putUp(g, kind as DecorKind, id || null)) sound.play('tap');
   } else if (thing) {
@@ -557,7 +586,7 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'next-shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'khata', 'closekhata', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
       if (open(g)) {
         sound.play('open');
@@ -588,10 +617,11 @@ function press(e: Event): void {
       if (shutUp(g)) {
         sound.play('close');
         closing = changing = false;
+        stockPart = 'pantry';
         clearOver();
       }
     }
-    else if (act === 'market') { zoomed = null; goTo('stock'); }
+    else if (act === 'market') { zoomed = null; goTo('stock'); stockPart = 'market'; }
     else if (act === 'shelf') zoomIn('shelf');
     else if (act === 'stall') goTo('today');
     else if (act === 'shop') goTo('grow');
@@ -633,6 +663,8 @@ function press(e: Event): void {
     else if (act === 'borrow') borrow(g);
     else if (act === 'page') person = about;
     else if (act === 'closepage') person = null;
+    else if (act === 'khata') khataOpen = true;
+    else if (act === 'closekhata') khataOpen = false;
     else if (act === 'same' && person) setCup(g, person, null);
     else if (act === 'ans') {
       const asked = cardOf(about, g.people[about])?.ask;
@@ -691,15 +723,16 @@ function press(e: Event): void {
       moving = null;
       visiting = null;
       clearOver();
-    } else if (act === 'next' || act === 'next-shop') {
+    } else if (act === 'next') {
       nextDay(g);
       said = null;
-      goTo(act === 'next' ? 'today' : 'grow');
+      plan = 'recipe';
+      goTo('today');
       clearOver();
     }
     changedAt = performance.now();
     if (act === 'open') goTo('today');
-    if (['shut-yes', 'open', 'next', 'next-shop', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
+    if (['shut-yes', 'open', 'next', 'market', 'stall', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'erase-yes', 'page', 'closepage', 'khata', 'closekhata', 'advance', 'moving', 'move', 'stay', 'visit', 'back'].includes(act)) panel.scrollTop = 0;
   }
   g.seen = Date.now();
   render();
@@ -712,8 +745,10 @@ function goTo(next: Tab): void {
   if (next !== 'grow') tryOn(null);
   // the shop opens at whatever is being saved for
   else if (tab !== 'grow') shop = saving(g)?.ware.group ?? shop;
+  if (next === 'stock') stockPart = 'pantry';
   tab = next;
   person = null;
+  khataOpen = false;
   reading = closing = changing = false;
   panel.scrollTop = 0;
 }
@@ -985,6 +1020,9 @@ function mind(): void {
   }
   street.pace = pace();
 }
+/** The rusk jar and the snack strips against what the day began with. */
+const jars = (): string[] => jarsShown(g.things, larderNow(g), g.phase === 'before' ? {} : g.morning?.opened?.larder);
+
 function tick(seconds: number): void {
   if (g.phase !== 'open') return;
   owed += seconds * pace();
@@ -992,6 +1030,7 @@ function tick(seconds: number): void {
   if (!steps) return;
   owed -= steps / 10;
   const happened = run(g, steps / 10);
+  street.setJars(jars());
   const paid = happened.filter((h) => h.type === 'paid');
   // after time away there is no shower of coins for cups already sold
   // a family's tray is paid for all at once
@@ -1004,6 +1043,7 @@ function tick(seconds: number): void {
     sound.play('close');
     changedAt = performance.now();
     changing = closing = false;
+    stockPart = 'pantry';
     clearOver();
     render();
     panel.scrollTop = 0;

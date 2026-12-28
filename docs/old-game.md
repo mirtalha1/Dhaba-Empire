@@ -53,12 +53,13 @@ Compared on 26 December 2026, from the first game's files (game.js, sim.js, plac
 
 ## Larger parts not brought over yet
 
-Nothing from the first list is left. The regulars' book of the first game is the "Your people" pages here, and the bazaar's account is under the bazaar; regulars never drank on credit. Families upstairs was dropped from this list once by mistake, when the hall could be bought but no family came, and was built on 27 December. That the list is empty is not the same as every control and behaviour matching: only running both games side by side shows that.
+Nothing from the first list is left. The regulars' book of the first game is the "Your people" pages here, and the bazaar's account is under the bazaar. The udhaar khata page (what is owed to the stall and what it owes) was added on 27 December. Families upstairs was dropped from this list once by mistake, when the hall could be bought but no family came, and was built on 27 December. That the list is empty is not the same as every control and behaviour matching: only running both games side by side shows that.
 
 Compared again on 27 December 2026 by running both games, going through the first one's rules and the requests made while playing it. The first comparison went by files and feature names, so a single control (brewing time) or a behaviour (putting things away in rain) was never listed.
 
 ## Different on purpose
 
+- A new stall sells only small things on its first days, and stands in open country until the village and the town come up to it. The first game sold charpais from the start; Mir wants a bare start (24 and 28 December).
 - Baba Karam Din buys his own goods and cooks his own way. The first game had him turn up with no story and let the player set his recipes, which made no sense to Mir.
 - There is no limit of five dishes a day. A buyer takes one plate and one extra drink at the most.
 - A dish is bought once in the Shop, not learned. Qehwa does not sell on its own once the milk is finished, which the old game did.

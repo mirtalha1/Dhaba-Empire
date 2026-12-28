@@ -9,7 +9,7 @@ export const TABLES = [
 export const FED_FULL = 150;
 export const FED_MOST = 0.3;
 /** The last evening of Ramzan, when the moon is looked for: how much busier and freer it is. */
-export const CHAND_RAAT = { n: 6, people: 1.35, tips: 0.15 } as const;
+export const CHAND_RAAT = { n: 7, people: 1.35, tips: 0.15 } as const;
 
 /** Eidi, in days of the helpers' wages, and how much quicker they are for it, for so many mornings. */
 export const EIDI = [
@@ -41,8 +41,7 @@ export const RIVALS = [
 ] as const;
 export const PECHA_NAME = 0.01;
 
-/** The bakra mandi stands for two mornings before Bari Eid: these mornings of the year. */
-export const MANDI = [53, 54] as const;
+/** The animals at the bakra mandi. */
 export const GOATS = [
   { id: 'teddy', name: 'The small Teddy', ask: 4000, name_: 0.06 },
   { id: 'beetal', name: 'The long-eared Beetal', ask: 7000, name_: 0.09 },

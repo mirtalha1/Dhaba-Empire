@@ -7,10 +7,14 @@ const INK = '#2a1430';
 const shade = (c: string, k = 0.28) => mix(c, '#2a1450', k);
 const light = (c: string, k = 0.3) => mix(c, '#fff6dc', k);
 
-function glass(p: Pen, x: number, y: number): void {
+/** `full` is how much of the chai is still in it: 1 as poured, 0 drunk. */
+function glass(p: Pen, x: number, y: number, full = 1): void {
   p.poly([[x, y], [x + 3.4, y], [x + 3, y + 4.6], [x + 0.4, y + 4.6]], '#dff1f2');
-  p.poly([[x + 0.3, y + 1], [x + 3.1, y + 1], [x + 2.8, y + 4.3], [x + 0.6, y + 4.3]], C.tea);
-  p.rect(x + 0.3, y + 1, 2.8, 0.6, '#e6bd8a');
+  if (full > 0) {
+    const top = y + 4.3 - 3.3 * full, in_ = (top - y - 1) * 0.09;
+    p.poly([[x + 0.3 + in_, top], [x + 3.1 - in_, top], [x + 2.8, y + 4.3], [x + 0.6, y + 4.3]], C.tea);
+    p.rect(x + 0.3 + in_, top, 2.8 - in_ * 2, 0.6, '#e6bd8a');
+  }
   p.line([[x + 0.7, y + 0.4], [x + 0.9, y + 3.9]], 0.35, '#ffffff');
 }
 
@@ -187,14 +191,14 @@ function sittingLegs(p: Pen, k: Look): void {
 }
 const SAT = 4;
 
-function figure(p: Pen, k: Look, pose: Pose): void {
+function figure(p: Pen, k: Look, pose: Pose, full: number): void {
   const sits = pose === 'sit' || pose === 'sithold' || pose === 'sitsip';
-  if (!sits) { body(p, k, pose); return; }
+  if (!sits) { body(p, k, pose, false, full); return; }
   sittingLegs(p, k);
-  p.shifted(0, SAT, () => body(p, k, pose === 'sitsip' ? 'sip' : pose, true));
+  p.shifted(0, SAT, () => body(p, k, pose === 'sitsip' ? 'sip' : pose, true, full));
 }
 
-function body(p: Pen, k: Look, pose: Pose, seated = false): void {
+function body(p: Pen, k: Look, pose: Pose, seated = false, full = 1): void {
   const carry = pose.startsWith('carry');
   const step = carry || pose.startsWith('walk') ? Number(pose.slice(-1)) : 0;
   const hold = carry || pose === 'hold' || pose === 'sithold', pour = pose === 'pour' || pose === 'pour2';
@@ -300,14 +304,15 @@ function body(p: Pen, k: Look, pose: Pose, seated = false): void {
   } else if (pose === 'sip') {
     // the glass at the lips, tipped by the hand under it
     arm(p, [[4, -17.8], [7.4, -16], [6.4, -19.4]], sleeve, k.skin);
-    glass(p, 3.2, -22.4);
+    glass(p, 3.2, -22.4, full);
     for (const y of [-20.2, -19]) p.line([[4.4, y], [6.6, y + 0.1]], 0.75, k.skin);
     if (k.f) p.line([[6.6, -18.6], [7.4, -17.2]], 0.4, C.gold);
   } else if (hold || pose === 'give') {
     arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
     // one handing a glass over has it drawn by itself, so that it can be full, rinsed or gone
-    if (hold) glass(p, 8.4, -16.8);
-    for (const y of [-14.6, -13.4]) p.line([[9.2, y], [11, y + 0.1]], 0.75, k.skin);
+    if (hold) glass(p, 8.4, -16.8, full);
+    // round an empty glass the fingers stay at its side, or they would look like chai in it
+    for (const y of [-14.6, -13.4]) p.line([[9.2, y], [full > 0 ? 11 : 9.7, y + 0.1]], 0.75, k.skin);
     if (k.f) for (const x of [6.4, 7.2]) p.line([[x, -14.8], [x + 0.2, -12.4]], 0.4, C.gold);
   } else {
     arm(p, [[4.2, -18], [5.6, -13.4], [5.2 + swing, -9.4]], sleeve, k.skin);
@@ -315,10 +320,10 @@ function body(p: Pen, k: Look, pose: Pose, seated = false): void {
   }
 }
 
-/** One person in one pose, facing right, with `d` pixels to each unit of the street. */
-export function paintFinePerson(look: Look, pose: Pose, d: number): HTMLCanvasElement {
+/** One person in one pose, facing right, with `d` pixels to each unit of the street. `full` is what is left in a glass they hold. */
+export function paintFinePerson(look: Look, pose: Pose, d: number, full = 1): HTMLCanvasElement {
   const out = sheet(SPRITE.w * d, SPRITE.h * d);
-  edged(out.getContext('2d')!, d, (p) => figure(p, look, pose), Math.round(SPRITE.footX * d) / d, Math.round(SPRITE.footY * d) / d);
+  edged(out.getContext('2d')!, d, (p) => figure(p, look, pose, full), Math.round(SPRITE.footX * d) / d, Math.round(SPRITE.footY * d) / d);
   return out;
 }
 

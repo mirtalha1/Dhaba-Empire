@@ -7,10 +7,11 @@ import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
 import { ICE, MOOD, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
-import { DAY_RUSH, NIGHT_RUSH, spanOf } from './day.ts';
+import { DAY_RUSH, NIGHT_RUSH, hourAt, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
-import { dishComplaint, dishPull, kinded, kindNow, type DishId } from './dishes.ts';
-import { countSide, SIDE_IDS, SIDES, sideOdds, type Course } from './sides.ts';
+import { dishComplaint, dishPull, dishTaste, type DishId } from './dishes.ts';
+import { GOOD_CUP, LIFT, type Made } from './dishstars.ts';
+import { askOver, askPull, countSide, SIDE_IDS, SIDES, sideOdds, sidePrice, type Course } from './sides.ts';
 import { DISH_PULL } from '../content/dishes.ts';
 import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
 import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
@@ -81,6 +82,10 @@ export interface Settings {
   lassi?: string | null;
   paratha?: string | null;
   naan?: string | null;
+  /** The stars each dish had earned when the day opened: people pay a little more for one that has some. */
+  stars?: Record<string, number>;
+  /** Rupees each dish is sold for over or under what people expect to pay: nothing unless set. */
+  asks?: Partial<Record<DishId, number>>;
   /** How the food of a festival is made. */
   feast?: Partial<Record<FeastFoodId, readonly number[]>>;
 }
@@ -110,6 +115,8 @@ export interface Tally {
   /** How many of the other things sold beside the chai, by name, and what their fillings fetched. */
   sides?: Partial<Record<DishId, number>>;
   topped?: Partial<Record<DishId, number>>;
+  /** Servings made well, by dish, towards its stars. */
+  made?: Made;
   /** Plates of pakoray sold, glasses of lassi, and of whatever was made ready for the festival. */
   pakoras?: number;
   lassis?: number;
@@ -401,8 +408,14 @@ function move(c: Customer, stage: Stage): void {
 
 const guestOf = (m: Morning, c: Customer): Guest | undefined => m.guests?.find((g) => g.who === c.who);
 
+/** The lines a customer may say at this hour: the morning's own words only before noon. */
+export function linesAt(lines: readonly string[], hour: number): readonly string[] {
+  return hour >= 12 ? lines.filter((line) => !line.startsWith('Subah ')) : lines;
+}
+
 /** Says one of these lines: one not said yet if there is one, else the one said longest ago. */
 function say(m: Morning, c: Customer, lines: readonly string[], out: Happening[]): void {
+  lines = linesAt(lines, hourAt(m, m.time));
   const fresh = lines.filter((line) => !m.heard.includes(line));
   const line = fresh.length ? pick(m, fresh) : [...lines].sort((a, b) => m.heard.indexOf(a) - m.heard.indexOf(b))[0];
   m.heard = [...m.heard.filter((l) => l !== line), line];
@@ -411,6 +424,12 @@ function say(m: Morning, c: Customer, lines: readonly string[], out: Happening[]
   const text = spoken.replace(/\{p\}/g, String(m.settings.price)).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, man, woman) => (c.woman ? woman : man));
   c.says = { text, until: m.time + 3.5 };
   out.push({ type: 'said', id: c.id });
+}
+
+/** How many sips a customer has had. Whoever is leaving has finished, so the glass they bring back is empty. */
+export function sipsTaken(c: Pick<Customer, 'stage' | 't'>): number {
+  if (c.stage === 'leaving' || c.stage === 'gone') return MORNING.sips.length;
+  return c.stage === 'drinking' ? MORNING.sips.filter((at) => c.t >= at + MORNING.sip).length : 0;
 }
 
 /**
@@ -433,8 +452,16 @@ function leave(c: Customer): void {
   move(c, 'leaving');
 }
 
+/** What people say of this weather, without wishing for what the stall already has. */
+export function weatherLines(weather: Exclude<Weather, 'clear'>, perks: Perks): readonly string[] {
+  return WEATHER_LINES[weather].filter((line) =>
+    !(perks.pakora > 0 && line.startsWith('Pakoray '))
+    && !(perks.lassi > 0 && line.startsWith('Lassi '))
+    && !(perks.roof && line.startsWith('Chhat ')));
+}
+
 /** Small talk, which half the time is about the weather when there is some. */
-const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? WEATHER_LINES[m.weather] : usual);
+const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? weatherLines(m.weather, m.perks) : usual);
 
 /** The town, and what people in it like and would pay on this particular morning. */
 function todays(m: Morning) {
@@ -472,12 +499,20 @@ function sendTray(m: Morning, t: Tray): void {
     m.tally.cost += Math.round(costOfGoods(recipe, m.step, sweet) + m.perks.gas) + spiceCost(pot);
     m.tally.spice = (m.tally.spice ?? 0) + spiceCost(pot);
   }
-  const taste = Math.min(1, tasteOf(recipe, day.likes) + lift), fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair * (t.purse ?? 1);
+  const taste = Math.min(1, tasteOf(recipe, day.likes) + lift), fair = chaiWorth(m, recipe, day.likes) * (1 + lift) * day.fair * (t.purse ?? 1);
   (m.sent ??= []).push({ id: t.id, n, of: t.n, worth: Math.round(n * price * t.pay), mood: 0.6 * taste + 0.4 * value(price * t.pay, fair), taste });
   m.brewing = t.own ? 0 : n * pourOf(m);
   // two hours of a twelve hour day
   if (t.guddu) m.gone = m.time + spanOf(m) / 6;
 }
+
+/** What people think a cup is worth, and a little more for a chai with stars. */
+const chaiWorth = (m: Morning, r: Recipe, likes: readonly number[]): number => fairPrice(r, m.stars, likes) * (1 + LIFT[m.settings.stars?.chai ?? 0]);
+
+/** Counts a serving towards its dish's stars, if it was made well. */
+const wellMade = (m: Morning, id: string, taste: number): void => {
+  if (taste >= GOOD_CUP) (m.tally.made ??= {})[id] = (m.tally.made[id] ?? 0) + 1;
+};
 
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
@@ -487,7 +522,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   const own = c.who ? guestOf(m, c)?.cup : null;
   const recipe = own && cupsFrom(m.shelf, own, sweet) >= 1 ? own : m.settings.recipe;
   const day = todays(m), flavours = [...pot, ...(sweet ? [sweet] : [])];
-  const fair = fairPrice(recipe, m.stars, day.likes) * (1 + lift) * day.fair;
+  const fair = chaiWorth(m, recipe, day.likes) * (1 + lift) * day.fair;
   const wrong = worstPart(recipe, day.likes);
   const off = wrong ? Math.abs(recipe[wrong.part] - day.likes[wrong.part]) : 0;
   const theirs = c.who ? PEOPLE[c.who].cup : null;
@@ -502,6 +537,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   useCup(m.shelf, recipe, sweet);
   // a cup near what they like, at a price that feels fair, is what builds a name
   const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe, day.likes) + lift);
+  wellMade(m, 'chai', taste);
   const waited = Math.max(0, 1 - c.queued / (m.perks.patience * 1.5));
   m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
   c.served = true;
@@ -516,7 +552,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     return true;
   };
   let aside: readonly string[] | null = null;
-  if (m.perks.rusk && eats('rusk', m.perks.rusk * dishPull('rusk', m.settings, m.weather, m.event ?? null), 'rusk')) countSide(m.tally, 'rusk', 0);
+  if (m.perks.rusk && eats('rusk', m.perks.rusk * dishPull('rusk', m.settings, m.weather, m.event ?? null) * askPull('rusk', m.settings), 'rusk')) countSide(m.tally, 'rusk', askOver('rusk', m.settings));
   if (m.perks.snacks && theirDie(m, c, 2) < SNACK.odds[m.weather] && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
   // one plate and one second drink at the most, and a kulfi on top
   const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null), had = new Set<Course>();
@@ -524,7 +560,8 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     const { course, good } = SIDES[id];
     if (id === 'rusk' || odds[id] === undefined || had.has(course) || !eats(id, odds[id], good)) continue;
     had.add(course);
-    countSide(m.tally, id, kinded(id) ? kindNow(id, m.settings).extra : 0);
+    countSide(m.tally, id, sidePrice(id, m.settings) - SIDES[id].price);
+    wellMade(m, id, dishTaste(id, m.settings, m.weather, m.event ?? null));
   }
   // Baba Karam Din's plate is taken in place of one of yours
   if (m.baba && !had.has('plate') && theirDie(m, c, 3) < m.baba.odds) m.tally.baba = (m.tally.baba ?? 0) + 1;
@@ -568,7 +605,7 @@ function shut(m: Morning, out: Happening[]): void {
 /** What the morning so far has made of the stall's name. */
 function verdictOf(m: Morning): number {
   const t = m.tally, judged = t.sold + t.tooDear + t.poorCup + t.gaveUp;
-  return judged ? starsAfter(m.stars, t.happiness / (t.sold + (t.gaveUp + t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name) : m.stars;
+  return judged ? starsAfter(m.stars, (t.happiness + t.gaveUp * MOOD.longLine) / (t.sold + t.gaveUp + (t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name) : m.stars;
 }
 
 /** The name at closing, with what the day's choices added. */
@@ -627,7 +664,7 @@ function stepOne(m: Morning, out: Happening[]): void {
         continue;
       }
       // those with a name come for their cup, whatever it costs today
-      const day = todays(m), worth = (r: Recipe) => fairPrice(r, m.stars, day.likes) * day.fair * lifted;
+      const day = todays(m), worth = (r: Recipe) => chaiWorth(m, r, day.likes) * day.fair * lifted;
       if (!c.who && c.mind >= willing(price, worth(recipe))) {
         // with the same throw: would a good cup at this price have done it? Then it was the cup, not the price
         if (c.mind < willing(price, worth(day.likes))) {

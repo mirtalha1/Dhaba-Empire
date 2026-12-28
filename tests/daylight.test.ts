@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calls, daylight, hourOf, roadGap, schoolAt, trainAt, type Call } from '../src/views/daylight.ts';
+import { atStall, calls, daylight, hourOf, roadGap, schoolAt, trainAt, type Call } from '../src/views/daylight.ts';
+import { dayShape } from '../src/rules/day.ts';
 import { Sound } from '../src/sound/sound.ts';
 
 const WEATHERS = ['clear', 'fog', 'rain', 'heat', 'dust'] as const;
@@ -10,7 +11,7 @@ test('the light at six, at nine and at noon is plainly different', () => {
   const [six, nine, noon] = [0, 0.5, 1].map((k) => daylight(k, 'clear'));
   assert.ok(apart(six.tint, nine.tint) > 100, 'dawn is shaded');
   assert.ok(apart(six.top, noon.top) > 150, 'the sky turns over');
-  assert.ok(six.lamps === 1 && nine.lamps === 0, 'lamps are out by nine');
+  assert.ok(six.lamps === 0 && nine.lamps === 0, 'the stall opens by daylight, with nothing lit');
   assert.ok(noon.glare > nine.glare + 0.15, 'noon glares');
   assert.ok(six.sun.y - noon.sun.y > 0.7, 'the sun climbs');
   for (const weather of WEATHERS) assert.ok(apart(daylight(0, weather).tint, daylight(1, weather).tint) > 80, `${weather} still goes from dim to bright`);
@@ -61,8 +62,29 @@ test('a whole day goes from dawn through noon to sunset, and on into the night, 
     assert.ok(apart(a.tint, b.tint) < 8 && Math.abs(a.lamps - b.lamps) < 0.05 && Math.abs(a.wash - b.wash) < 0.06, `${weather} to ${until} at ${i}`);
   }
   const at = (hour: number) => daylight((hour - 6) / 17, 'clear', false, 23);
-  assert.ok(at(9).lamps === 0 && at(15).lamps === 0 && at(19).lamps > 0.5 && at(22).lamps === 1, 'lamps come on at dusk');
+  assert.ok(at(9).lamps === 0 && at(15).lamps === 0 && at(19).lamps === 0 && at(20).lamps > 0.5 && at(22).lamps === 1, 'lamps come on after seven');
   assert.ok(apart(at(12).tint, at(19).tint) > 80 && apart(at(19).tint, at(22).tint) > 60, 'noon, sunset and night are plainly different');
   assert.equal(hourOf(1, false, 19), 19);
   assert.ok(roadGap((17 - 6) / 13, false, 19) < roadGap((15 - 6) / 13, false, 19), 'busier at five than at three');
+});
+
+// Mir has reported this more than once: a stall with no light of its own, still open in the dark.
+test('a stall with no light of its own is only ever open by daylight', () => {
+  const bright = (c: number) => (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 3;
+  for (let day = 1; day <= 60; day++) for (const chapter of [1, 2, 3]) {
+    const { from, until } = dayShape(day, chapter, false, false);
+    assert.ok(from >= 6 && until <= 19, `day ${day} runs ${from} to ${until}`);
+  }
+  for (const weather of WEATHERS) for (let i = 0; i <= 400; i++) {
+    const light = daylight(i / 400, weather, false, 19), hour = hourOf(i / 400, false, 19).toFixed(1);
+    assert.equal(light.lamps, 0, `${weather}: something is lit at ${hour}`);
+    assert.ok(bright(light.tint) >= 170, `${weather}: too dark at ${hour}`);
+  }
+});
+
+test('whoever trades after dark without a meter has a lantern', () => {
+  assert.deepEqual(atStall([], true), ['laltain']);
+  assert.deepEqual(atStall(['meter'], true), ['meter']);
+  assert.deepEqual(atStall(['laltain'], true), ['laltain']);
+  assert.deepEqual(atStall(['roof'], false), ['roof']);
 });

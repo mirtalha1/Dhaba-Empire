@@ -23,21 +23,25 @@ type Key = readonly [k: number, top: number, low: number, wash: number, tint: nu
 
 /** Six in the morning to noon. */
 const MORNING: readonly Key[] = [
-  [0, 0x1f2660, 0xff7f55, 0.96, 0x8d83c4, 0, 1, 0.4, 0.09, 1.0, 0xff7a3c],
-  [0.14, 0x4a66ae, 0xffa766, 0.9, 0xd9b3b4, 0, 0.65, 0.28, 0.13, 0.82, 0xffa552],
-  [0.28, 0x6f9fd6, 0xffd694, 0.7, 0xffe2b4, 0, 0.1, 0.08, 0.19, 0.62, 0xffd58a],
+  [0, 0x4a66ae, 0xffa766, 0.92, 0xc8b4d8, 0, 0, 0.35, 0.09, 1.0, 0xff7a3c],
+  [0.14, 0x5c86c6, 0xffbc7e, 0.9, 0xecc8b8, 0, 0, 0.26, 0.13, 0.82, 0xffa552],
+  [0.28, 0x6f9fd6, 0xffd694, 0.7, 0xffe2b4, 0, 0, 0.08, 0.19, 0.62, 0xffd58a],
   [0.46, 0x5aa9e6, 0xffe3b8, 0, 0xffffff, 0, 0, 0, 0.27, 0.46, 0xffffff],
   [0.7, 0x4f9fe0, 0xd8efff, 0.45, 0xffffff, 0.04, 0, 0, 0.36, 0.3, 0xffffff],
   [1, 0xd6e6ea, 0xfffdf0, 0.94, 0xfff1c8, 0.24, 0, 0, 0.46, 0.1, 0xffffff],
 ];
-/** Noon to the night, by the hour on the clock: the glare, a warm afternoon, the sunset and the lamps coming on. */
+/**
+ * Noon to the night, by the hour on the clock: the glare, a warm afternoon, the sunset and the lamps coming on. A
+ * stall with no light of its own shuts at seven, so up to seven it is still evening light and nothing is lit.
+ */
 const LATER: readonly Key[] = [
   [12, 0xd6e6ea, 0xfffdf0, 0.94, 0xfff1c8, 0.24, 0, 0, 0.46, 0.1, 0xffffff],
   [13.5, 0xd6e6ea, 0xfffdf0, 0.9, 0xfff1c8, 0.2, 0, 0, 0.55, 0.12, 0xffffff],
   [15.5, 0x5aa0e0, 0xffe8c0, 0.45, 0xfff6e4, 0.05, 0, 0, 0.66, 0.3, 0xfff6e0],
   [17, 0x5b7fc0, 0xffc070, 0.75, 0xffd9a0, 0, 0, 0, 0.76, 0.55, 0xffc060],
-  [18.3, 0x4a3f86, 0xff8a3c, 0.92, 0xffc49c, 0, 0.35, 0, 0.82, 0.8, 0xff7a3c],
-  [19, 0x2e2a68, 0xd0607a, 0.75, 0xc69cc0, 0, 0.75, 0, 0.86, 1.1, 0xff5a3c],
+  [18.3, 0x5b6fb8, 0xff9a48, 0.92, 0xffc894, 0, 0, 0, 0.82, 0.76, 0xff8a3c],
+  [19, 0x565c9e, 0xff8a4a, 0.92, 0xffb888, 0, 0, 0, 0.84, 0.86, 0xff6a3c],
+  [19.7, 0x2e2a68, 0xd0607a, 0.75, 0xc69cc0, 0, 0.8, 0, 0.86, 1.1, 0xff5a3c],
   [20.3, 0x171c46, 0x8a527a, 0, 0x8a8ac8, 0, 1, 0, 0.86, 1.2, 0xff5a3c],
   [23, 0x0a0d2a, 0x2c2a58, 0.8, 0x6a70ac, 0, 1, 0, 0.86, 1.2, 0xff5a3c],
 ];
@@ -73,12 +77,16 @@ export function daylight(k: number, weather: Weather, evening = false, until = 1
     out.wash *= 0.4;
     out.glare *= 0.3;
     // grey all day, giving way to the dark as the sun goes
-    if (weather === 'rain' && !evening) out.tint = mix(mix(0x808cb4, 0xf0f2ff, Math.min(1, (hour - 6) / 4.3)), out.tint, Math.min(1, Math.max(0, (hour - 16) / 2)));
+    if (weather === 'rain' && !evening) out.tint = mix(mix(0xa0acc8, 0xf0f2ff, Math.min(1, (hour - 6) / 4.3)), out.tint, Math.min(1, Math.max(0, (hour - 16) / 2)));
     if (weather === 'fog' && !evening) out.mist = Math.max(out.mist, 0.3 * (1 - (hour - 6) / 6));
     else if (weather === 'fog') out.mist = Math.max(out.mist, 0.3 * (1 - at));
   }
   return out;
 }
+
+/** Whoever trades after dark with no meter of their own hangs a lantern: what is drawn at the stall. */
+export const atStall = (things: readonly string[], evening: boolean): readonly string[] =>
+  evening && !things.includes('meter') && !things.includes('laltain') ? [...things, 'laltain'] : things;
 
 /** When the trains go by, far off across the fields, as shares of the day. */
 export const TRAINS: readonly (readonly [number, number])[] = [[0.08, 0.2], [0.62, 0.74]];

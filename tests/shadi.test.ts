@@ -49,6 +49,7 @@ test('Guddu carries only if he is there, and is missed while he is gone', () => 
 
 test('three good days of one wedding bring the sehra', () => {
   const g = stall(barat() - 1);
+  g.settings.recipe = [3, 4, 3];
   for (let i = 0; i < 3; i++) {
     assert.ok(setDeg(g, 2, 0), `day ${i + 1}`);
     assert.ok(open(g));

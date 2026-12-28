@@ -10,7 +10,7 @@ export type EventId = TownEvent['id'];
 
 /** A new stall has a few ordinary mornings first, so that the cup can be learnt. */
 const QUIET = 6;
-const SHARE = 0.3;
+const SHARE = 0.42;
 
 export function eventOn(day: number, seed: number, city?: CityId, arrived = 1): TownEvent | null {
   if (day - arrived < QUIET || festivalOn(day)) return null;

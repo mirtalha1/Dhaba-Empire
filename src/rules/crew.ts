@@ -50,6 +50,9 @@ export function effort(g: Game, id: Crew): number {
   return (1 + LIFE[id].gain * lasting) * (h.glad ? LEAVE.happy : h.sulk ? LEAVE.slow : 1);
 }
 
+/** How much of the pouring depends on somebody else carrying the glasses. */
+const CARRIES = 0.2;
+
 /** What their day's work does to the stall, over and above what the things themselves do. */
 export function withCrew(perks: Perks, g: Game): Perks {
   const out = { ...perks }, has = hiredCrew(g);
@@ -58,7 +61,7 @@ export function withCrew(perks: Perks, g: Game): Perks {
   if (has.includes('nasreen')) out.more *= 1 + (effort(g, 'nasreen') - 1) * SHOWS;
   if (has.includes('guddu')) {
     const short = effort(g, 'guddu') - 1;
-    out.more *= 1 + short * SHOWS;
+    out.pour /= 1 + short * CARRIES;
     for (const t of THINGS as readonly { id: string; patience?: number; tip?: number }[]) {
       if (!t.id.startsWith('guddu') || !(g.things as readonly string[]).includes(t.id)) continue;
       out.patience += (t.patience ?? 0) * short;

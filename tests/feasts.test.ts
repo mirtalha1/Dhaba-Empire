@@ -40,26 +40,26 @@ test('the free table is laid once an evening, and those fed come back at Eid', (
   nextDay(g);
   assert.ok(choose(g, 'table', 'small'));
   assert.equal(g.feasts!.fed, 40);
-  g.day = 32;
+  g.day = 28;
   assert.ok(ids(g).includes('chand'));
   assert.ok(feastPerks(g).people > 1.3);
-  g.day = 33;
+  g.day = 29;
   assert.ok(ids(g).includes('back'));
   assert.ok(feastPerks(g).people > 1);
 });
 
 test('Eidi is for those who are hired, and they are quicker for a week', () => {
-  assert.deepEqual(ids(at(33)), []);
-  const g = at(33, ['bashir', 'guddu']);
+  assert.deepEqual(ids(at(29)), []);
+  const g = at(29, ['bashir', 'guddu']);
   assert.ok(choose(g, 'eidi', 'two'));
-  assert.equal(g.cash, 100000 - 1100);
+  assert.equal(g.cash, 100000 - 900);
   assert.ok(feastPerks(g).slow < 1);
   g.day = 45;
   assert.equal(feastPerks(g).slow, 1);
 });
 
 test('on 14 August the flag goes up and paper flags are sold, the rest wasted', () => {
-  const g = at(45);
+  const g = at(39);
   assert.deepEqual(ids(g), ['flag', 'jhandi']);
   assert.ok(choose(g, 'flag', 'big'));
   assert.ok(choose(g, 'jhandi', '80'));
@@ -73,7 +73,7 @@ test('on 14 August the flag goes up and paper flags are sold, the rest wasted', 
 });
 
 test('a goat is looked over, bought at the mandi and shared on Eid, or kept', () => {
-  const g = at(53);
+  const g = at(33);
   assert.ok(choose(g, 'mandi', '1'));
   assert.ok(choose(g, 'buy', 'teeth'));
   assert.ok(choose(g, 'buy', 'walk'));
@@ -85,22 +85,22 @@ test('a goat is looked over, bought at the mandi and shared on Eid, or kept', ()
   assert.equal(g.cash, 100000 - GOATS[0].ask);
   const back = parse(JSON.stringify(g));
   assert.ok(back && back !== 'newer' && back.feasts!.goat!.paid);
-  g.day = 55;
+  g.day = 36;
   const share = cards(g).find((c) => c.id === 'share')!;
   assert.ok(choose(g, 'share', share.options[0].id));
   assert.ok(!ownGoat(g));
 });
 
 test('with no goat there is still a share of a cow', () => {
-  const g = at(55);
+  const g = at(36);
   assert.deepEqual(ids(g), ['cow']);
   assert.ok(choose(g, 'cow', 'yes'));
   assert.ok(g.stars > 3);
 });
 
 test('on Basant a flat roof can be lent or let, and a kite fight can be won by holding the green', () => {
-  assert.ok(!ids(at(18)).includes('roof'));
-  const g = at(18, ['pakka']);
+  assert.ok(!ids(at(20)).includes('roof'));
+  const g = at(20, ['pakka']);
   g.since = [10];
   assert.ok(choose(g, 'roof', 'party'));
   assert.equal(g.cash, 102500);

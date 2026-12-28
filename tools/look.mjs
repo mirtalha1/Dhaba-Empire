@@ -84,6 +84,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
     }, shot);
   };
   // tap the way a player would
+  await page.click('[data-do="plan.price"]');
   await page.click('[data-do="market"]');
   await page.waitForTimeout(600);
   await shot('1b-market');
@@ -122,8 +123,13 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if ((await page.locator('#zoom canvas[data-copy="shelf"]').count()) !== 1) problems.push(`${name}: the shelf did not come up close`);
   await page.click('[data-do="zoom-close"]');
   await page.waitForTimeout(700);
+  await page.click('[data-do="plan.recipe"]');
   await page.click('[data-cup="1.4"]');
+  const columns = await page.evaluate(() => [...document.querySelectorAll('#panel .steps.cup > .rec > .pips, #panel .steps.cup > .pot > div')].map((e) => Math.round(e.getBoundingClientRect().left)));
+  if (new Set(columns).size > 1) problems.push(`${name}: the recipe rows do not line up: ${columns}`);
+  await page.click('[data-do="plan.price"]');
   await page.click('[data-price="1"]');
+  await page.click('[data-do="plan.recipe"]');
   if (!(await page.locator('#panel .goal').isVisible())) problems.push(`${name}: the day’s goal is not shown before opening`);
   await page.click('[data-do="open"]');
   // the first day is two minutes; this walk looks at so much that it is given five
@@ -189,6 +195,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   // the market can be reached while the stall is open, and what is bought goes on the shelf
   const milk = () => page.evaluate(() => window.chaiCheck.state().morning.shelf.milk);
   await page.click('[data-tab="stock"]');
+  await page.click('[data-do="stock.market"]');
   await page.waitForTimeout(700);
   const had = await milk();
   await page.click('[data-buy="milk.1"]');
@@ -338,6 +345,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
   if (has.length !== 37) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
+  await page.click('[data-do="plan.recipe"]');
   await page.click('[data-masala="adrak"]');
   await shot('9-things');
   await page.click('#closer');
@@ -348,6 +356,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('9c-things-rain');
   await page.click('#closer');
   await page.evaluate(() => window.chaiCheck.day(31, 'clear'));
+  await page.click('[data-do="plan.price"]');
   await page.click('[data-do="market"]');
   await page.waitForTimeout(600);
   await page.click('[data-do="topup"]');
@@ -541,6 +550,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.waitForTimeout(2500);
   const here = await page.evaluate(() => window.chaiCheck.state().stall);
   if (here.cash !== 9000 || here.day !== 5) problems.push(`online copy: an empty browser did not pick up the stall: ${JSON.stringify(here)}`);
+  await page.click('[data-do="plan.price"]');
   await page.click('[data-price="1"]');
   await page.waitForTimeout(2500);
   const sent = await page.evaluate(() => JSON.parse(window.stored.game));

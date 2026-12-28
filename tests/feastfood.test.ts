@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FEAST_FOOD, type FeastFoodId } from '../src/content/feastfood.ts';
-import { FESTIVALS } from '../src/content/calendar.ts';
+import { MOON } from '../src/content/calendar.ts';
 import { change, getReady, newGame, open, run, type Game } from '../src/rules/game.ts';
 import { feastPull, feastWant, feastWith } from '../src/rules/feastfood.ts';
 
@@ -16,7 +16,7 @@ test('every part is as wanted as the day says, and a plate made right draws more
 });
 
 test('how the iftari is made changes how many plates go', () => {
-  const day = FESTIVALS.find((f) => f.id === 'ramzan')!.from;
+  const day = MOON.first;
   const plates = (levels: number[]): number => {
     let all = 0;
     for (let seed = 1; seed < 9; seed++) {

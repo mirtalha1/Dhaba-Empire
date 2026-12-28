@@ -1,6 +1,6 @@
 // What earned today's money: the day is played again without one thing at a time, and the difference is what it was
 // worth. The same few mornings are used each time, so that a thing which changes nothing comes out at nothing.
-import { PAKORA, RUSK, SNACK, THINGS } from '../content/economy.ts';
+import { PAKORA, SNACK, THINGS } from '../content/economy.ts';
 import type { ThingId } from './things.ts';
 import { morningFor, newGame, type Game } from './game.ts';
 import { advance, type Morning } from './morning.ts';
@@ -20,7 +20,7 @@ function takings(m: Morning): number {
   const plates = [...new Set(['pakora', 'lassi', 'pink', 'naan', ...Object.keys(t.sides ?? {})])].reduce((a, id) => a + takenFor(t, id as DishId), 0);
   // what went to the bazaar is money too, though it is paid later
   const trays = (m.sent ?? []).reduce((a, x) => a + x.worth - x.n * p.gas, 0);
-  return trays + t.took + t.tips + (t.rusks ?? 0) * RUSK.price + (t.snacks ?? 0) * SNACK.price + plates - t.sold * p.gas - (t.spice ?? 0) - (p.pakora ? PAKORA.wage : 0) - (p.wage ?? 0) - (p.wire ?? 0);
+  return trays + t.took + t.tips + takenFor(t, 'rusk') + (t.snacks ?? 0) * SNACK.price + plates - t.sold * p.gas - (t.spice ?? 0) - (p.pakora ? PAKORA.wage : 0) - (p.wage ?? 0) - (p.wire ?? 0);
 }
 
 function average(g: Game, seed: number): number {

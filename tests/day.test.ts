@@ -53,7 +53,7 @@ test('every day has two choices and a goal, the same before opening as after', (
     assert.ok(two[0].at > 0 && two[0].until <= two[1].at && two[1].until <= 240);
     seen.push(...two.map((v) => v.id));
   }
-  assert.equal(new Set(seen).size, 13, 'all of them come round');
+  assert.equal(new Set(seen).size, 12, 'all of them come round');
   const g = stall(3);
   topUp(g, likelyCups(g));
   const said = goalToday(g);
@@ -133,7 +133,7 @@ test('a choice left alone costs nothing', () => {
   assert.equal(g.report!.choices, undefined);
 });
 
-test('cups given on trust are paid for three days later, or never are', () => {
+test('cups given on trust are paid for double the next day, or never are', () => {
   let paid = 0, never = 0;
   for (let seed = 1; seed <= 12; seed++) {
     const g = stall(seed);
@@ -143,12 +143,12 @@ test('cups given on trust are paid for three days later, or never are', () => {
     answerVisit(g, true);
     finish(g);
     const owed = g.debts![0];
-    assert.equal(owed.day, 5);
-    while (g.day < 5) { nextDay(g); start(g); finish(g); sums(g); }
+    assert.equal(owed.day, 3);
+    while (g.day < 3) { nextDay(g); start(g); finish(g); sums(g); }
     if (owed.pays) { paid++; assert.equal(g.report!.repaid, owed.rupees); } else { never++; assert.match(g.report!.choices!.at(-1)!, /did not come back/); }
     assert.deepEqual(g.debts, []);
   }
-  assert.ok(paid > never && never > 0, `${paid} paid, ${never} did not`);
+  assert.ok(paid > 0 && never > 0, `${paid} paid, ${never} did not`);
 });
 
 test('a goal met pays once, at closing', () => {

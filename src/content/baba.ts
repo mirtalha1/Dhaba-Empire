@@ -6,7 +6,7 @@ import type { Weather } from '../rules/weather.ts';
  * `from` is the first morning word of him can come: after Dada's notebook has. His cart stops a few more people.
  * Going halves on the season's sacks costs `stake`, and his share of each plate is that many times bigger while the season lasts.
  */
-export const BABA = { from: 15, more: 1.04, stake: 1500, halves: 1.75 } as const;
+export const BABA = { from: 8, more: 1.04, stake: 1000, halves: 1.75 } as const;
 
 export interface Dish { name: string; does: string; /** Paid to you on each plate he sells. */ share: number; odds: Readonly<Record<Weather, number>>; calls: readonly [string, string] }
 
