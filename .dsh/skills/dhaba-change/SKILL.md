@@ -20,11 +20,13 @@ root. If the request is a fault, use `dhaba-bug` as well.
    in `src/content`, logic in `src/rules`, pictures in `src/views`, and cards or buttons
    in `src/screens`. Keep drawing out of rules; on screen, read numbers from rules.
 4. Add or update a test that measures the new behaviour before calling it done.
-5. Run `npm test` and `npm run build`, then `npm run smoke`. If Playwright cannot
-   launch on this machine, prefix the browser commands with the `PLAYWRIGHT` and
-   `CHROME` paths from `docs/handoff.md` (see `dhaba-playtest`). For anything visual or
-   player-facing in the first week, run `node tools/firstweek.mjs` and look at the new
-   pictures in `shots/` at phone and 970 wide. For balance changes, use `dhaba-balance`.
+5. Run `npm run ready`; it is the one gate (build, tests, `smoke`, `sight`, first week,
+   pretend players and the 120-day run) and CI runs the same command. For visual, layout
+   or larger changes also run `npm run check` (ready plus the full walk) and look at the
+   new pictures in `shots/` at phone and 970 wide. If Playwright cannot launch on this
+   machine, use the `PLAYWRIGHT` and `CHROME` paths from `docs/handoff.md` (see
+   `dhaba-playtest`); the scripts also fall back to a cached Chromium. For balance
+   changes, follow `dhaba-balance`.
 6. Play the changed thing yourself in the browser, not just the unit tests. For a
    multi-screen or visual change, follow `dhaba-playtest`.
 7. Review your diff for unrelated changes and save compatibility. Do not edit

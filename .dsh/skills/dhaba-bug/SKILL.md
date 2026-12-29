@@ -21,10 +21,11 @@ All paths and commands below are from the repository root.
    not just a unit test.
 4. Find the cause before patching. Search for the same mistake elsewhere, as the
    rulebook asks. Never loosen an existing test just to make it pass.
-5. Fix the cause, run the new test, then `npm test`, `npm run build`, `npm run smoke`,
-   and the relevant first-week, `tools/look.mjs`, or `npm run players` check. If
-   Playwright cannot launch, use the `PLAYWRIGHT` and `CHROME` paths in
-   `docs/handoff.md` instead of installing a browser.
+5. Fix the cause, run the new test, then `npm run ready`. For a visual, layout or larger
+   fault run `npm run check` (ready plus the full walk) and look at the pictures in
+   `shots/`. If Playwright cannot launch, use the `PLAYWRIGHT` and `CHROME` paths in
+   `docs/handoff.md` instead of installing a browser; the scripts also fall back to a
+   cached Chromium.
 6. If this is a new class of mistake, add a row to `docs/rulebook.md`. Update
    `docs/handover.md` and the current-state lines of `docs/handoff.md`.
 7. Commit the fix on the current branch. Do not merge or publish.

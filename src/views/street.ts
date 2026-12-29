@@ -25,7 +25,7 @@ import { paintFineRide } from './paint/fine/vehicles.ts';
 import { paintFineFamilies } from './paint/fine/grow.ts';
 import { paintFineBricks, paintFineWork, townSpot } from './paint/fine/town.ts';
 import type { WorkId } from '../content/town.ts';
-import type { DecorKind } from '../content/decor.ts';
+import { PIECES, type DecorKind } from '../content/decor.ts';
 import { Pen } from './paint/fine/pen.ts';
 import { RIDES, type Ride } from './paint/vehicles.ts';
 
@@ -425,6 +425,27 @@ export class Street extends Phaser.Scene {
   /** The same box in screen pixels. */
   thingBox(what: OnStreet): { x: number; y: number; w: number; h: number } {
     const [left, top, w, h] = this.boxOf(what), { view } = this;
+    return { x: (left - view.x) * view.unit, y: (top - view.y) * view.unit, w: w * view.unit, h: h * view.unit };
+  }
+  /** Where a thing being tried on is drawn, in screen pixels from the corner of the picture, for the shop checks. */
+  tryBox(id: string): { x: number; y: number; w: number; h: number } {
+    const l = this.place, { x, width, base } = l.stall;
+    if (id === 'parking') return this.onScreen(3, l.road - 27, 10, 26);
+    if (id === 'billboard') {
+      const bx = Math.round(l.w * 0.07), by = l.horizon + 8;
+      return this.onScreen(bx, by - 24, 24, 25);
+    }
+    // a picture on two legs stands just past the signboard, to the right of the stall
+    if (PIECES.find((p) => p.id === id)?.kind === 'pic') return this.onScreen(x + width + 38, base - 31, 16, 25);
+    const small = ['slate', 'matka', 'rusks', 'packets', 'radio', 'thela', 'mitthu', 'tv', 'fridge', 'store'];
+    if (small.includes(id)) { const [left, top, w, h] = this.boxOf(id as OnStreet); return this.onScreen(left, top, w, h); }
+    // anything else is part of the stall itself; it is seen when the stall is in the picture
+    const tall = this.things.includes('hall') ? 56 : 38;
+    return this.onScreen(x + 4, base - tall, width - 8, tall);
+  }
+  /** A box on the street, in screen pixels from the corner of the picture. */
+  private onScreen(left: number, top: number, w: number, h: number): { x: number; y: number; w: number; h: number } {
+    const { view } = this;
     return { x: (left - view.x) * view.unit, y: (top - view.y) * view.unit, w: w * view.unit, h: h * view.unit };
   }
   onStone(x: number, y: number): boolean {

@@ -11,16 +11,18 @@ All paths and commands below are from the repository root.
 ## Steps
 
 1. Read `AGENTS.md`, `docs/handover.md`, `docs/handoff.md`, and `docs/rulebook.md`, then
-   run `npm run build` if the build may be stale. The browser scripts use the project's
-   Playwright through `tools/browser.mjs`. On this Ubuntu box, plain `npm run smoke`
-   fails until the `PLAYWRIGHT` and `CHROME` paths from `docs/handoff.md` are set;
-   prefix browser commands with them. Do not install a browser.
-2. Run `npm run smoke`. It checks 320, 390 and 970 wide, the tabs, opening the day,
-   finishing a day, and reloading the saved stall.
-3. For anything visible or in the first week, run `node tools/firstweek.mjs` and inspect
-   `shots/week-*.png`. For a broad walk, run `node tools/look.mjs` (or
-   `LOOK_ONLY=phone`, `LOOK_ONLY=small`, or `LOOK_ONLY=wide`) and inspect `shots/`. The
-   full walk can take over ten minutes.
+   run `npm run ready`. The browser scripts use the project's Playwright through
+   `tools/browser.mjs`; if the project's own browser is missing, `tools/browser.mjs`
+   falls back to a cached Chromium. If that still cannot launch, use the `PLAYWRIGHT`
+   and `CHROME` paths from `docs/handoff.md`. Do not install a browser.
+2. `npm run ready` includes `npm run smoke`, which checks 320, 390 and 970 wide, the
+   tabs, opening the day, finishing a day, and reloading the saved stall. It also runs
+   `npm run sight`, the 390/970 close-view and try-on check.
+3. For anything visible or in the first week, inspect `shots/week-*.png` and
+   `shots/sight-*.png`; `npm run firstweek` and `npm run sight` make them. For a broad
+   walk, run `node tools/look.mjs` (or `LOOK_ONLY=phone`, `LOOK_ONLY=small`, or
+   `LOOK_ONLY=wide`) or the full `npm run check`, and inspect `shots/`. The full walk
+   can take over ten minutes.
 4. If the scripts do not cover the change, play it yourself in the browser with `?check`.
    Check phone size and about 970 wide: taps, scrolling, the main button staying
    reachable, the picture filling its space, and no page or console errors.
@@ -28,6 +30,8 @@ All paths and commands below are from the repository root.
    `docs/old-game.md` for differences that are on purpose.
 6. Look at the pictures, not just pass/fail: the pixel-art look, close and far views,
    people not walking through things, rain, bubbles, and blank or flashing frames.
+   If `read_image` says the model does not declare image input, the DSH profile is
+   missing `input: [text, image]`; fix that before saying the pictures were looked at.
 7. Report in plain words what worked, what is wrong, how to trigger it, screenshot
    paths, and what you did not cover. Never say "all good" without saying what you
    played.

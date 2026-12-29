@@ -1,18 +1,27 @@
-# Handoff — Chai Dhaba 2 — 28 December 2026
+# Handoff — Chai Dhaba 2 — 29 December 2026
 
 For whoever picks this up next, person or AI. Read this after `docs/handover.md`, `docs/rulebook.md`, and `docs/review-2026-12-28.md` (the review being worked through). This file records the state after the first review pass and the follow-up play-test fixes. The working agreement is in `AGENTS.md`; project-specific workflows live in `.dsh/skills/`.
 
 ## Current state
 
 - **Live build:** https://mirtalha1.github.io/Dhaba-Empire/ — served from the `gh-pages` branch, built from `dist/`. Latest verified asset: `assets/index-eX9_ZmOO.js`.
-- **Working tree:** the game work is committed as `6d24105` on `claude/takeover-first-look`. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
-- **Tests:** `npm test` passes, **291 tests** (was 254 before the review work). `npm run build` passes.
-- **Playthrough:** `tools/firstweek.mjs` passes at 390 and 970 widths; screenshots in `shots/` were reviewed after the major passes.
-- **Test gate:** `npm run check` runs the build, the tests and the full browser walk `tools/look.mjs` (phone, small, wide, online copy and flicker). The stale Bashir step and the later walk expectations were repaired; `LOOK_ONLY=phone|small|wide` runs one walk size without the online copy or flicker. `npm run smoke` is the quick browser check (about a minute, 320/390/970 wide: loads, fits, tabs, one-tap open, day-over ledger, reload keeps the stall). `.github/workflows/check.yml` runs tests, build, smoke and the first-week walk on pull requests and uploads `shots/`.
+- **Working tree:** the review fixes and the 29 Dec workflow job are committed on `claude/takeover-first-look`. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
+- **Tests:** `npm test` passes, **291 tests** (was 254 before the review work). `npm run ready` passes: build, tests, smoke, visual check, first week, pretend players and the 120-day run. `npm run build` passes.
+- **Playthrough:** `tools/firstweek.mjs` passes at 390 and 970 widths; screenshots in `shots/` were reviewed after the major passes. `npm run sight` checks the 390/970 close view and try-on visibility; its pictures are `shots/sight-*.png`.
+- **Test gate:** `npm run ready` is the one gate: build, `npm test`, `npm run smoke`, `npm run sight`, `npm run firstweek`, `npm run players`, `npm run longrun`. CI runs that same command and uploads `shots/`. `npm run check` adds the full browser walk `tools/look.mjs` (phone, small, wide, online copy and flicker) for visual, layout or larger changes. `LOOK_ONLY=phone|small|wide` runs one walk size without the online copy or flicker. `npm run smoke` is still the quick browser check (320/390/970 wide: loads, fits, tabs, one-tap open, day-over ledger, reload keeps the stall).
 - **Local browser tool paths used here:**
   - `PLAYWRIGHT=/home/ubuntu/.cache/ms-playwright-go/1.57.0/package/index.mjs`
   - `CHROME=/home/ubuntu/.cache/ms-playwright/chromium-1234/chrome-linux/chrome`
-  - The browser scripts use those two when set, otherwise the project's `playwright` dev dependency (`npx playwright install chromium` once).
+  - The browser scripts use those two when set, otherwise the project's `playwright` dev dependency (`npx playwright install chromium` once), falling back to a Chromium already in `~/.cache/ms-playwright/chromium-*`.
+  - Screenshots can only be looked at when the DSH model route declares image input. The Command Code V4.1 Flash entry in `~/.dsh/cordis.patch.yml` was missing `input: [text, image]` on 29 Dec; it now has it. If `read_image` says the model does not declare image input, that is the cause, not the model.
+
+## Workflow job — 29 Dec (done)
+
+- **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.
+- **970 close-up check.** `tools/sight.mjs` enters the close view at 390 and 970 with the card open and checks the stall and its places are inside the visible picture and clear of the card. It takes `shots/sight-{phone,wide}-closer.png`.
+- **Try-on visibility check.** The same check tries every right-hand picture (calendar, Hunza poster, truck painting, Badshahi Masjid), truck parking and the board up the road, and checks the thing's own box is on screen and clear of the card. It takes `shots/sight-{phone,wide}-try-*.png`.
+- **Test hooks.** `chaiCheck.tryAt(id)` and `Street.tryBox(id)` report where a tried thing is drawn.
+- **Browser launch.** `tools/browser.mjs` falls back to a cached Chromium when the project's own download is missing, so `npm run ready` works on this box without setting `PLAYWRIGHT`/`CHROME`.
 
 ## Review jobs completed
 
@@ -79,10 +88,12 @@ Done from item 7:
 
 Nothing left from item 7. Note some items were handled by earlier jobs: day-over order (`For tomorrow:`), Plan detail, Sunday promise, Goal “Next to arrive”, and the seating-safe narrative cleanup below.
 
-## Review jobs 8–10 — not started
+## Review jobs 8–10 — still open
+
+Some item-8 work is already in `6d24105` (close-up framing, try-on focus, azan), and the 29 Dec workflow job now checks close-up framing and try-on visibility. The rest is still open:
 
 - **8. Pictures and sound:** closer framing/clear side card, See it for right-side decorations, azan/street life, bubble collisions, dial/smash sounds, `chaiCheck.day()` props sync.
-- **9. Speed and the test gate:** the test gate is repaired (see below); still open: repaint/tap latency, freeze in “What earned it?” on later days, live-update frequency, double-tap guard, reload re-rolling arrivals, storage/malformed-save errors, old-save fixtures, test duration, bundle warning.
+- **9. Speed and the test gate:** the gate is now `npm run ready` (see below); still open: repaint/tap latency, freeze in “What earned it?” on later days, live-update frequency, double-tap guard, reload re-rolling arrivals, storage/malformed-save errors, old-save fixtures, test duration, bundle warning.
 - **10. Phone and Windows polish:** favicon/fonts/manifest/icons/offline path, tap targets under 44px, landscape layout, safe-area padding on overlays, music after backgrounding, README/link/save docs.
 
 ## Follow-up fixes after Mir played (done)

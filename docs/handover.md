@@ -1,4 +1,4 @@
-# Handover, 28 December 2026
+# Handover, 29 December 2026
 
 For whoever works on the game next, person or AI. Read this, then `docs/rulebook.md`, then `docs/old-game.md`.
 
@@ -19,6 +19,7 @@ There are two versions:
 - One small job at a time. Nothing new while a reported fault is open.
 - Mir should not be the one finding faults. Before handing anything over, play a brand new game through the first week at phone size and in a window about 970 wide, look at the pictures, and compare them with this page. Mir plays on an Android phone and on a Windows computer with the game beside a chat, so 970 wide matters as much as full screen.
 - When Mir reports a fault, find why it happened, look for the same fault elsewhere, and add a test that measures the thing reported.
+- Before handing over, run `npm run ready`; CI runs the same command. Visual, layout or larger changes also run `npm run check`, and the pictures in `shots/` are opened.
 
 ## What Mir has asked for (these win over the old game)
 
@@ -55,26 +56,23 @@ There are two versions:
 
 - `src/content`: numbers and words. `src/rules`: the game's logic, no drawing. `src/views`: the picture. `src/screens`: cards and buttons. `src/main.ts` joins them. `src/save.ts`: saving.
 - `npm ci`, `npm run dev`, `npm test`, `npm run build`. Node 22.18 or newer, since the tests run TypeScript directly.
-- `npm run players`: pretend players, for money and pace. Run past day 100 after changing crowd, prices or helpers.
-- `node tools/firstweek.mjs` after a build: plays the first week at both sizes and puts pictures in `shots/`. It needs Playwright; set `PLAYWRIGHT` and `CHROME` to your copies.
-- `node tools/look.mjs`: a longer walk through every screen. It takes over ten minutes on a slow machine. It was not run to the end on this exact version, so an old step may need updating before it passes.
+- `npm run ready` before handing over: build, tests, `smoke`, `sight`, first week, pretend players and the run past day 100. CI runs the same command. `npm run check` adds the full walk `tools/look.mjs` (over ten minutes on a slow machine); `tools/browser.mjs` falls back to a cached Chromium if the project's own browser is missing.
+- `npm run players` and `npm run longrun`: pretend players, for money and pace; both are in `ready`.
+- `npm run smoke` (quick phone/970 browser check), `npm run sight` (390/970 close-up and try-on check), `node tools/firstweek.mjs` (first week at both sizes, pictures in `shots/`).
+- `node tools/look.mjs`: a longer walk through every screen; it is part of `npm run check` for visual, layout or larger changes.
 - Open the page with `?check` for `window.chaiCheck` (`state()`, `skip(seconds)`), which the tools use.
 - Saves are in the browser under `chai-dhaba-2`. When the page runs inside claude.ai it also keeps an online copy (`src/save.ts`); anywhere else that part switches itself off. Mir has real saves, so old ones must always load.
 - Phaser is version 4. Most guides online are for version 3; the package's own `skills/` folder has the right ones.
 
 ## Where things stand
 
-All tests pass on this branch. It has everything `main` has, plus: the Shop and big cards, goals, the Plan tab's parts, the udhaar khata, the old game's prices, wages, unlocks, calendar and dish stars, the big roadside slate, the third charpai, emptying jars and glasses, the daylight fix, the bare start, the growing town, and clear ends to saving.
+All tests pass on this branch, and `npm run ready` passes (the one gate; see `docs/handoff.md`). It has everything `main` has, plus: the Shop and big cards, goals, the Plan tab's parts, the udhaar khata, the old game's prices, wages, unlocks, calendar and dish stars, the big roadside slate, the third charpai, emptying jars and glasses, the daylight fix, the bare start, the growing town, and clear ends to saving. The 29 Dec workflow job added the single `npm run ready` gate and the 390/970 close-view and try-on checks.
 
 `laptop-work` is an older, partial copy of the same work. Do not build on it. Its comparison lists are in `docs/compare/`.
 
 ## Still open
 
 - Nobody has compared every control and behaviour of the two games side by side. Expect gaps. `docs/compare/` is a starting index, not the truth.
+- Review jobs 8–10 in `docs/handoff.md` are still open: pictures and sound, speed and the remaining save edges, and phone/Windows polish.
 - Mir has not played the latest changes yet.
-- Shop money: what is bought in the morning is shown, but check that the day-over page reads clearly ("Cash box at the start").
-- Three names for one job: "Stock up", "Top up" and "Stock up for N cups".
-- The day-over page puts tomorrow's weather and advice at the very bottom.
-- The udhaar button is only on the Stock tab, while Plan says "Buy stock first".
-- "Send the boy from the next shop": Mir asked who he is and whether he is paid. The text says the market costs a tenth more and that the tenth is his; check that it is clear on every screen that offers him.
 - Lines in Roman Urdu and the music have not been checked by a person who knows them, other than what Mir has seen in play.

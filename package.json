@@ -9,7 +9,11 @@
     "test": "node --test tests/*.test.ts",
     "players": "node tools/players.ts",
     "smoke": "node tools/smoke.mjs",
-    "check": "npm run build && npm test && node tools/look.mjs"
+    "sight": "node tools/sight.mjs",
+    "firstweek": "node tools/firstweek.mjs",
+    "longrun": "node tools/longrun.ts",
+    "ready": "npm run build && npm test && npm run smoke && npm run sight && npm run firstweek && npm run players && npm run longrun",
+    "check": "npm run ready && node tools/look.mjs"
   },
   "dependencies": {
     "phaser": "4.3.0"

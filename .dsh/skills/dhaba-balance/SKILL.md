@@ -16,16 +16,13 @@ All paths and commands below are from the repository root.
    and the two recurring characters.
 2. Make the change, then run the same commands. Compare like with like: same recipes,
    prices, seeds and lengths.
-3. If the change can affect the long game, also run past day 100 before and after:
-
-   ```bash
-   node --input-type=module -e "import { week } from './tools/players.ts'; for (const s of [1,2,3]) { const w=week(s,{recipe:[3,4,3],price:55},120); console.log('seed',s,'day',w.days.at(-1).day,'end Rs',w.cash,'stars',w.stars.toFixed(2)); }"
-   ```
+3. If the change can affect the long game, also run `npm run longrun` before and after
+   (three seeds, 120 days). It is also part of `npm run ready`.
 
 4. Check the rules that matter: nobody gets stuck at Rs 0, playing beats leaving, goals
    are reachable, the first week has at least one affordable improvement, and a new
-   stall is not too busy too soon. Run `npm test`, because many pacing expectations live
-   there.
+   stall is not too busy too soon. Run `npm run ready`, because many pacing expectations
+   live in its tests and the two pretend-player runs.
 5. Report ranges and the lowest run, not only the average. Say which seeds or markets
    got worse.
 6. Do not tune balance beyond what Mir asked for. If the numbers suggest a bigger

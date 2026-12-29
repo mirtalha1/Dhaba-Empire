@@ -13,11 +13,11 @@ below are from the repository root.
 
 1. Read `AGENTS.md`, `docs/handover.md`, `docs/handoff.md`, and `docs/rulebook.md`.
    Confirm Mir has played this change and said yes. If not, stop and ask.
-2. Confirm the work is committed on the current branch, then run `npm test`,
-   `npm run build`, `npm run smoke`, and for first-week or visual changes
-   `node tools/firstweek.mjs`. If Playwright cannot launch, use the `PLAYWRIGHT` and
-   `CHROME` paths in `docs/handoff.md` instead of installing a browser. For a large
-   change, run `npm run check` when practical. If any check fails, do not publish.
+2. Confirm the work is committed on the current branch, then run `npm run ready`. For a
+   visual, layout or larger change also run `npm run check` (ready plus the full walk).
+   If Playwright cannot launch, use the `PLAYWRIGHT` and `CHROME` paths in
+   `docs/handoff.md` instead of installing a browser; the scripts also fall back to a
+   cached Chromium. If any check fails, do not publish.
 3. Publish the contents of `dist/` to the `gh-pages` branch as `docs/handoff.md`
    describes, keeping or restoring `.nojekyll`. Do not copy `dist/` into `main`, do not
    merge to `main`, and do not force-push.

@@ -33,8 +33,8 @@ first, and wait.
   publish without explicit approval.
 - If the browser scripts cannot launch Playwright's Chromium, use the `PLAYWRIGHT`
   and `CHROME` paths in `docs/handoff.md`. Do not install a browser without asking.
-- Commit a completed job on the current branch as a save point. Never merge,
-  force-push, or rewrite history.
+- Commit one completed job as one save point on the current branch. Never bundle jobs,
+  merge, force-push, or rewrite history.
 
 ## Code map
 
@@ -60,13 +60,16 @@ The skills in `.dsh/skills/` hold the detailed workflows:
 
 ## Done means
 
-- The relevant rulebook checks pass, with new or updated tests for the change.
-- `npm test` and `npm run build` pass.
-- `npm run smoke` passes after a build. Visual or first-week changes also run
-  `node tools/firstweek.mjs`, and you look at the pictures.
-- Crowd, price, helper or pacing changes also run `npm run players` and a long run past
-  day 100.
-- Larger changes run `npm run check` when practical.
+- `npm run ready` passes. That one command builds, runs the tests, the quick browser
+  check, the visual check, the first week, the pretend players and the run past day 100.
+  The same command runs in CI.
+- Visual, layout or larger changes also run `npm run check` (ready plus the full walk in
+  `tools/look.mjs`), and you open the pictures in `shots/` yourself. If `read_image` says
+  this model has no image input, the DSH profile is missing `input: [text, image]`; fix
+  that before saying you looked.
+- The relevant rulebook checks pass, with new or updated tests for the change. A check
+  measures the thing reported, at the size and in the state reported.
+- Visual or first-week changes: the handoff shows the important screenshots.
 - `docs/handover.md` is updated with the new state. Add a row to `docs/rulebook.md`
   when the job adds a lasting rule. Keep the current-state lines of `docs/handoff.md`
   up to date too.
