@@ -177,15 +177,21 @@ test('Guddu stands beside a customer rather than on a neighbour, and runs to the
   }
 });
 
-// Found while looking at the all-items picture: the ambulance and Baba's cart both stood at the far right on the
-// same line, so the ambulance covered the cart (and Baba); the right street lamp could also land inside the cart.
-test('the ambulance is on the road shoulder clear of Baba\'s cart, and the right street lamp stands short of the cart', () => {
+// Mir, looking at the all-items picture: "why the ambulance is so small in this pic". The town's ambulance was a
+// parked 27x18 toy and the school van a 31x17 one; the first game's were 62x36 and 60x34, in the same units as its
+// 36x38 people. A 62-wide ambulance cannot park beside Baba's cart without covering the queue, so both pass on the
+// road again, as in the first game: the school van in the far lane with the bikes, the ambulance in the near lane
+// below the feet of everyone at the stall. The right street lamp still stands short of the cart.
+test('the town\'s rides are the first game\'s size in their own lanes, and the right street lamp stands short of the cart', async () => {
+  const { RIDES } = await import('../src/views/paint/vehicles.ts');
+  assert.ok(RIDES.gaari.w >= 62 && RIDES.gaari.h >= 36, `the ambulance is ${RIDES.gaari.w}x${RIDES.gaari.h}; the first game's is 62x36`);
+  assert.ok(RIDES.van.w >= 60 && RIDES.van.h >= 34, `the school van is ${RIDES.van.w}x${RIDES.van.h}; the first game's is 60x34`);
+  assert.equal(RIDES.van.h, RIDES.bike.h, 'the school van shares the far lane with the bikes and rickshaws, and should be no taller than they are');
   for (const l of [layout(160, 180, 0, true), layout(195, 180, 0, true), layout(243, 178, 0, true), layout(324, 180, 115, true)]) {
-    const base = l.stall.base, road = l.road, seen = l.stone.x + 16;
-    const cart = { left: l.stall.x + 105, right: l.stall.x + 129, top: base - 35, bottom: base - 1 };
-    const amb = { left: seen - 31, right: seen - 5, top: road + 6 - 16.4, bottom: road + 6 };
-    const apart = amb.left >= cart.right || amb.right <= cart.left || amb.top >= cart.bottom || amb.bottom <= cart.top;
-    assert.ok(apart, `ambulance ${JSON.stringify(amb)} covers the cart ${JSON.stringify(cart)} at w ${l.w}`);
+    const base = l.stall.base, seen = l.stone.x + 16;
+    // the ambulance passes in the near lane, below the road line and the feet of everyone standing at the stall
+    assert.ok(l.nearLane - RIDES.gaari.h >= base + 24, `the near-lane ambulance top ${l.nearLane - RIDES.gaari.h} is above the waiting feet line ${base + 24} at w ${l.w}`);
+    const cart = { left: l.stall.x + 105, right: l.stall.x + 129 };
     const lamp = seen - 44;
     assert.ok(lamp < cart.left - 1, `the right street lamp at ${lamp} is inside the cart at ${cart.left}..${cart.right}`);
   }

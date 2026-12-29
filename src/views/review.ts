@@ -95,11 +95,10 @@ export const REVIEW: readonly ReviewEntry[] = [
     top: (l) => yard(l) - 23, bottom: (l) => yard(l) + 3 },
   { id: 'batti', kind: 'work', what: 'Raah ki batti lamps', where: 'two lamp posts, x 16 and w-44', checks: ['work', 'place-order'],
     ground: (l) => yard(l) + 6, depth: (l) => yard(l) + 6, span: (l) => [[8, 19], [l.w - 52, l.w - 36]], top: (l) => yard(l) - 38, bottom: (l) => yard(l) + 6 },
-  { id: 'van', kind: 'work', what: 'School van', where: 'a moving ride on the road; no fixed piece', checks: ['work', 'vehicle'] },
+  { id: 'van', kind: 'work', what: 'School van', where: 'a moving ride in the far lane on the road, 60 wide by 34 tall (the first game\'s size); no fixed piece', checks: ['work', 'vehicle', 'ride-size'] },
   { id: 'pul', kind: 'work', what: 'Nehar ka pul bridge', where: 'across the canal at the horizon line', checks: ['work', 'place-order'],
     ground: (l) => horizon(l) + 12, depth: (l) => horizon(l) + 12, span: (l) => [[0, l.w]], top: (l) => horizon(l) + 3, bottom: (l) => horizon(l) + 12 },
-  { id: 'gaari', kind: 'work', what: 'Ambulance', where: 'on the road shoulder at the right, x seen-31..seen-5; in front of Baba\'s cart, not covering it', checks: ['work', 'place-order'],
-    ground: (l) => road(l) + 6, depth: (l) => road(l) + 6, span: (l) => [[seen(l) - 31, seen(l) - 5]], top: (l) => road(l) - 11, bottom: (l) => road(l) + 6 },
+  { id: 'gaari', kind: 'work', what: 'Ambulance', where: 'a moving ride in the near lane on the road, 62 wide by 36 tall (the first game\'s size), below the feet of everyone at the stall; no fixed piece', checks: ['work', 'vehicle', 'ride-size'] },
   { id: 'prop:bricks', kind: 'prop', what: 'Bricks for a work being built', where: 'a heap on the work\'s ground line (bridge bricks at yard+6)', checks: ['bricks'] },
 
   // ---- SEASONS: Baba's cart load, and the covered cart before he is welcomed ----

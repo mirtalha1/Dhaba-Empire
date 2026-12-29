@@ -1,5 +1,5 @@
-// Road traffic, drawn finely: painted trucks, a rickshaw and a motorbike. Each faces right and fills its box in ../vehicles.ts.
-import { paintFineVan } from './town.ts';
+// Road traffic, drawn finely: painted trucks, a rickshaw, a motorbike, the school van and the town's ambulance.
+// Each faces right and fills its box in ../vehicles.ts.
 import { C, mix, sheet, type Ctx } from '../draw.ts';
 import { RIDES, type Ride } from '../vehicles.ts';
 import { edged, type Pen } from './pen.ts';
@@ -263,10 +263,138 @@ function bike(c: Ctx, d: number): void {
   });
 }
 
+/**
+ * The school van for the girls from across the canal: cream body, gold band, their heads at the windows and the
+ * small tiger at the back. The first game's 60 by 34, in the same units as its 36 by 38 people; drawn at half that
+ * once, beside 32-unit-tall people, and it looked like a toy.
+ */
+function van(c: Ctx, d: number): void {
+  edged(c, d, (p) => {
+    // the body, the cab nose and the luggage rack the driver straps on top
+    p.rect(2, 5, 48, 24, '#fbf5e6');
+    p.rect(2, 5, 48, 1.4, '#ffffff');
+    p.rect(2, 26.4, 48, 1.6, '#d8cdb4');
+    p.poly([[50, 5], [54.8, 6.2], [58, 11], [58, 29.4], [50, 29.4]], '#fbf5e6');
+    p.line([[2.6, 5.8], [50, 5.8]], 0.8, '#e6dcc4');
+    p.rect(6.4, 3.4, 27, 1.2, '#6a4a2c');
+    p.rect(9, 1.6, 10, 2, '#b0703c').rect(9, 1.6, 10, 0.7, '#d99a5e');
+    p.rect(21, 1.8, 9, 1.8, C.red).rect(21, 1.8, 9, 0.6, '#ef5468');
+    // the gold band down the side, painted like the trucks
+    diamonds(p, 4.4, 20.2, 42, C.gold, C.teal);
+    p.rect(2, 25, 48, 1.6, C.gold);
+    // four windows with the girls inside, white dupattas round their heads, and the little brother in the second
+    const kids = [[C.skin[2], '#5d8a62'], [C.skin[0], C.pink], [C.skin[3], C.gold], [C.skin[1], '#7fa6c9']] as const;
+    [7, 18, 29, 40].forEach((x, i) => {
+      const [skin, top] = kids[i];
+      p.rect(x, 8.4, 9.4, 9.4, '#2d4456');
+      p.rect(x, 8.4, 9.4, 1.4, '#86c6d8');
+      p.rect(x + 0.6, 9.8, 1.2, 6.6, '#5a7a94');
+      p.poly([[x + 2.2, 13.8], [x + 2.6, 10.6], [x + 4.9, 9.4], [x + 7.2, 11], [x + 7.4, 13.6], [x + 6.6, 15.6], [x + 3.2, 15.6], [x + 2.4, 15]], '#fffaf0');
+      p.oval(x + 5, 13, 1.9, 2.2, skin);
+      p.rect(x + 4.5, 12.4, 0.5, 0.5, C.ink).rect(x + 6, 12.4, 0.5, 0.5, C.ink);
+      p.rect(x + 4.4, 14.2, 1.4, 0.4, '#a34b40');
+      p.rect(x + 3, 16.4, 3.4, 1.4, top);
+      p.rect(x + 8.2, 9, 1, 8.4, '#233246');
+    });
+    // the driver's cab, with a girl given the front seat and her dupatta over the glass
+    p.poly([[50.8, 8.2], [54.6, 8.2], [57, 12.6], [57, 18], [50.8, 18]], '#2d4456');
+    p.poly([[51.4, 9.2], [54.2, 9.2], [56.1, 12.8], [51.4, 12.8]], '#86c6d8');
+    p.rect(51.8, 9.4, 1, 3.4, '#cfeef6');
+    p.oval(54.2, 14.8, 2, 2.3, C.skin[2]);
+    p.poly([[51.6, 13.4], [53.2, 11.8], [56, 11.8], [57.2, 13.6], [56.6, 16.6], [51.6, 16.6]], '#fffaf0');
+    p.oval(54.6, 14.6, 1.5, 1.8, C.skin[2]);
+    p.rect(54, 14, 0.5, 0.5, C.ink).rect(55.4, 14, 0.5, 0.5, C.ink);
+    p.rect(49.2, 9.6, 1.4, 8.4, '#e8dfc8');
+    // the small tiger at the back, as Ustaad Yaqub was told to paint it
+    p.rect(3.4, 17.6, 5.4, 4.2, '#ff8a1c');
+    p.rect(3.4, 17.6, 5.4, 1, '#ffb45c');
+    for (const x of [4.2, 5.6, 7]) p.rect(x, 18, 0.8, 3.4, '#2a1430');
+    p.rect(3.6, 15.8, 1, 1.8, '#ff8a1c').rect(5.6, 15.8, 1, 1.8, '#ff8a1c');
+    p.rect(7.2, 16.2, 0.4, 0.4, C.white);
+    // lamps, bumper and the tail light
+    p.rect(2, 27, 56, 2.4, '#c9bda4');
+    p.rect(2, 27, 56, 0.8, '#e6ddc8');
+    p.rect(56.6, 21.6, 1.6, 3.4, '#fff3b0');
+    p.rect(2.4, 21, 1.4, 3, C.red);
+    p.line([[50, 18], [50, 27]], 0.6, '#a89878');
+    // the wheels, with their arches
+    wheel(p, 14, 29.3, 4.4, C.gold, '#3a2430');
+    wheel(p, 46, 29.3, 4.4, C.gold, '#3a2430');
+    p.line([[8.6, 25.4], [9.6, 23.8], [18.4, 23.8], [19.4, 25.4]], 1, '#a89878');
+    p.line([[40.6, 25.4], [41.6, 23.8], [50.4, 23.8], [51.4, 25.4]], 1, '#a89878');
+  });
+}
+
+/**
+ * The town's ambulance: white body with a red cross and band, a light bar over the cab, the driver in front. The
+ * first game's 62 by 36, in the same units as its 36 by 38 people; drawn at half that once, beside 32-unit-tall
+ * people, and it looked like a toy car.
+ */
+function ambulance(c: Ctx, d: number): void {
+  edged(c, d, (p) => {
+    // the rear body with the bed in it, the red band and the thin orange one under it
+    p.rect(2, 5.6, 44, 24.6, '#fdf8ec');
+    p.rect(2, 5.6, 44, 1.6, '#ffffff');
+    p.rect(2, 26.6, 44, 2.4, '#e2d7c0');
+    p.rect(2, 20.2, 45, 3, C.red);
+    p.rect(2, 20.2, 45, 0.7, '#ef5468');
+    p.rect(2, 23.4, 45, 1, '#ff8a1c');
+    // the red cross, big on the side
+    p.rect(11.6, 11.8, 3.6, 8.6, C.red).rect(9.4, 14.2, 8, 3.8, C.red);
+    p.rect(12.2, 12.4, 0.9, 6.6, '#ef5468');
+    // a louvred vent at the back and the seam of the rear doors
+    p.rect(3.4, 8.6, 4.6, 5.6, '#d9e4ea');
+    for (let y = 9.2; y < 14; y += 1.3) p.rect(4, y, 3.4, 0.5, '#7f95a2');
+    p.line([[8.8, 6.6], [8.8, 19.6]], 0.6, '#c8bfa8');
+    p.rect(8.2, 14.2, 1.2, 1.6, '#8d9da7');
+    // the side window with the attendant, and the oxygen bottle beside it
+    p.rect(28.6, 9.2, 10.4, 8.4, '#2d4456');
+    p.rect(28.6, 9.2, 10.4, 1.4, '#86c6d8');
+    p.rect(29.4, 10.2, 1.2, 5.8, '#5a7a94');
+    p.poly([[32.2, 12.4], [32.6, 10.2], [34.6, 9.6], [36.8, 10.6], [37.4, 12.4], [35.6, 12], [35.8, 14.6], [32.6, 14.6]], '#2b1b23');
+    p.oval(34.2, 13.4, 2.2, 2.4, C.skin[1]);
+    p.rect(35, 12.8, 0.5, 0.5, C.ink);
+    p.rect(33.2, 15.4, 2.6, 1.4, '#fffaf0');
+    p.rect(40.6, 12.6, 3.4, 6.4, '#bfe0e6');
+    p.rect(41, 11.6, 2.6, 1.4, '#4f9ec4');
+    p.rect(41.4, 14, 1.8, 1.8, '#e8f6f8');
+    // the roof, and the light bar with its flash
+    p.rect(2, 5.6, 45, 0.8, '#e6dcc4');
+    p.rect(39.6, 2, 9.6, 3.6, '#2f66d8');
+    p.rect(39.6, 2, 4.6, 3.6, '#e0261c');
+    p.rect(39.6, 2, 9.6, 0.8, '#ffffff');
+    p.rect(45.6, 2.6, 1.6, 1.6, '#fff6c8');
+    // the cab: nose to the town, the driver in a white coat, a mirror on its arm
+    p.poly([[46, 29.6], [46, 8], [50.4, 5.4], [57.6, 5.4], [60, 10], [60, 29.6]], '#fdf8ec');
+    p.poly([[46.6, 9], [50.6, 6.6], [57, 6.6], [59.2, 10.6], [59.2, 15.6], [46.6, 15.6]], '#7fc3d8');
+    p.poly([[47.4, 9.4], [50.8, 7.6], [56.4, 7.6], [58.2, 10.8], [58.2, 14.6], [47.4, 14.6]], '#2d4456');
+    p.line([[48.6, 12.6], [51.2, 8.8]], 0.8, '#86c6d8');
+    p.poly([[50.8, 11], [51.6, 8.8], [54, 8.4], [56, 9.6], [56.4, 11.2], [54, 10.6], [54.2, 14.2], [51, 14.2]], '#2b1b23');
+    p.oval(53.4, 11.8, 2.2, 2.5, C.skin[0]);
+    p.rect(54.2, 11.4, 0.6, 0.6, C.ink);
+    p.rect(51.6, 14, 4.6, 1.6, '#fffaf0');
+    p.rect(47.4, 16.4, 11.8, 2.6, C.red).rect(47.4, 16.4, 11.8, 0.7, '#ef5468');
+    // headlight, grille, bumper and the mirror
+    p.rect(57.6, 20.6, 2.4, 3.6, '#fff3b0').rect(58.4, 21.4, 1.2, 1.6, '#ffffff');
+    for (const y of [22, 24.4]) p.rect(55.8, y, 2.4, 0.8, '#8d9da7');
+    p.rect(2.4, 28.4, 57.6, 3, '#c9bda4');
+    p.rect(2.4, 28.4, 57.6, 0.8, '#e6ddc8');
+    p.rect(2.4, 18.4, 1.8, 4, C.red);
+    p.line([[57.6, 9.6], [59.6, 8.4], [59.6, 10.8]], 0.8, '#8697a2');
+    p.rect(59, 8, 1.8, 3.4, '#c3d0d6');
+    // the wheels and their arches
+    wheel(p, 14, 30.8, 4.8, C.gold, '#3a2430');
+    wheel(p, 48, 30.8, 4.8, C.gold, '#3a2430');
+    p.line([[8, 26.6], [9.4, 24.6], [18.6, 24.6], [20, 26.6]], 1.1, '#cfc3a8');
+    p.line([[42, 26.6], [43.4, 24.6], [52.6, 24.6], [54, 26.6]], 1.1, '#cfc3a8');
+  });
+}
+
 export function paintFineRide(ride: Ride, d: number): HTMLCanvasElement {
   const { w, h } = RIDES[ride];
   const out = sheet(w * d, h * d), c = out.getContext('2d')!;
-  if (ride === 'van') paintFineVan(c, d);
+  if (ride === 'van') van(c, d);
+  else if (ride === 'gaari') ambulance(c, d);
   else if (ride === 'rickshaw') rickshaw(c, d);
   else if (ride === 'bike') bike(c, d);
   else truck(c, d, Number(ride.slice(5)));

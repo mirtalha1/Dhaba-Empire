@@ -4,7 +4,11 @@ import type { Layout } from '../../layout.ts';
 import { C, type Ctx } from '../draw.ts';
 import { edged, type Pen } from './pen.ts';
 
-/** How far each stands forward, and where the foot of the heap goes while it is being made. */
+/**
+ * How far each fixed work stands forward, and where the foot of the heap goes while it is being made. The school
+ * van and the ambulance are rides on the road (see fine/vehicles.ts and traffic() in street.ts), so their spots
+ * here are only where the bricks stand while they are being made ready.
+ */
 export function townSpot(l: Layout, id: WorkId): { x: number; y: number; depth: number } {
   const seen = l.stone.x + 16;
   switch (id) {
@@ -14,7 +18,7 @@ export function townSpot(l: Layout, id: WorkId): { x: number; y: number; depth: 
     // the van is on the road, not parked
     case 'van': return { x: 18, y: l.yard + 8, depth: l.yard + 8 };
     case 'pul': return { x: 6, y: l.horizon + 12, depth: l.horizon + 12 };
-    // on the road shoulder, in front of Baba's cart, so the two do not cover each other when both are there
+    // the heap for the ambulance stands on the road shoulder at the right; the ambulance itself passes in the near lane
     case 'gaari': return { x: seen - 31, y: l.road + 6, depth: l.road + 6 };
   }
 }
@@ -46,20 +50,6 @@ function lamp(p: Pen, x: number, y: number, lit: boolean): void {
   if (lit) p.oval(x - 5.6, y - 34.6, 3.4, 1.8, 'rgba(255,240,160,.45)');
 }
 
-function van(p: Pen, x: number, y: number): void {
-  p.rect(x, y - 13, 24, 10.5, C.gold).poly([[x + 24, y - 11], [x + 28.5, y - 7.5], [x + 29, y - 2.5], [x + 24, y - 2.5]], C.gold);
-  p.rect(x, y - 14.4, 24, 1.6, '#fff8ec').rect(x, y - 5.4, 29, 1, C.red);
-  for (let i = 0; i < 4; i++) p.rect(x + 2 + i * 5.4, y - 11.4, 4, 3.8, '#2a3f6a').rect(x + 3 + i * 5.4, y - 10.2, 1.8, 2.6, '#fffaf0').oval(x + 3.9 + i * 5.4, y - 9.8, 0.9, 0.9, '#c98a5b');
-  p.oval(x + 6, y - 2, 2.6, 2.6, '#1c1226').oval(x + 22, y - 2, 2.6, 2.6, '#1c1226').oval(x + 6, y - 2, 1, 1, '#cfd8dc').oval(x + 22, y - 2, 1, 1, '#cfd8dc');
-}
-
-function ambulance(p: Pen, x: number, y: number): void {
-  p.rect(x, y - 15, 17, 12.5, '#fffaf0').poly([[x + 17, y - 12], [x + 22, y - 12], [x + 26, y - 7.5], [x + 26, y - 2.5], [x + 17, y - 2.5]], '#fffaf0');
-  p.rect(x, y - 6.6, 26, 1.4, C.red).rect(x + 6.6, y - 13.6, 2, 6, C.red).rect(x + 4.6, y - 11.6, 6, 2, C.red);
-  p.rect(x + 18.4, y - 11, 3.8, 3.4, '#7fb6d6').rect(x + 9, y - 16.4, 4, 1.4, C.blue);
-  p.oval(x + 5.4, y - 2, 2.6, 2.6, '#1c1226').oval(x + 20.6, y - 2, 2.6, 2.6, '#1c1226').oval(x + 5.4, y - 2, 1, 1, '#cfd8dc').oval(x + 20.6, y - 2, 1, 1, '#cfd8dc');
-}
-
 /** The canal through the fields, with the new bridge over it. */
 function bridge(p: Pen, x: number, y: number, width: number): void {
   p.rect(0, y - 3.4, width, 3.4, '#4f9ec4').rect(0, y - 3.4, width, 0.7, '#9fd4ea');
@@ -73,11 +63,6 @@ function heap(p: Pen, x: number, y: number): void {
   p.rect(x + 16.6, y - 7, 0.8, 7, '#7a4c2c').rect(x + 14, y - 11, 6.4, 4.6, C.gold).rect(x + 15, y - 10, 4.4, 0.7, C.outline).rect(x + 15, y - 8.4, 3.2, 0.7, C.outline);
 }
 
-/** The school van, to be driven along the road. */
-export function paintFineVan(c: Ctx, d: number): void {
-  edged(c, d, (p) => van(p, 0.8, 16.2));
-}
-
 export function paintFineWork(c: Ctx, l: Layout, d: number, id: WorkId, grown: number, night: boolean): void {
   const at = townSpot(l, id), seen = l.stone.x + 16;
   edged(c, d, (p) => {
@@ -86,7 +71,6 @@ export function paintFineWork(c: Ctx, l: Layout, d: number, id: WorkId, grown: n
     // the right lamp stands inside the cart's place if it goes any further right, so it stands short of it
     else if (id === 'batti') { lamp(p, at.x, at.y, night); lamp(p, seen - 44, at.y, night); }
     else if (id === 'pul') bridge(p, at.x, at.y, l.w);
-    else if (id === 'gaari') ambulance(p, at.x, at.y);
   });
 }
 

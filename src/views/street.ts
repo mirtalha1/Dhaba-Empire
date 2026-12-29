@@ -121,6 +121,8 @@ export class Street extends Phaser.Scene {
   private errand: { due: number; phase: 'leave' | 'away' | 'back'; leg?: number } | null = null;
   private errandFetch: Morning['fetch'] | null = null;
   private vehicles: Vehicle[] = [];
+  /** Set by the picture check: hold the traffic where it was put, so a staged ride stays in frame. */
+  private holdTraffic = false;
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
   private bar!: Bar;
@@ -386,6 +388,56 @@ export class Street extends Phaser.Scene {
   }
   /** How many are sitting down, for the check that nobody sits out in the rain. */
   sitting(): number { return [...this.actors.values()].filter((a) => a.pose.startsWith('sit')).length; }
+  /** The painted part of a canvas texture, in its own pixels (no transparent air round the drawing). */
+  private painted(t: Phaser.Textures.Texture): { x: number; y: number; w: number; h: number } | null {
+    const src = t.getSourceImage();
+    if (!(src instanceof HTMLCanvasElement)) return null;
+    const { width, height } = src, ctx = src.getContext('2d');
+    if (!ctx || !width || !height) return null;
+    const d = ctx.getImageData(0, 0, width, height).data;
+    let x0 = width, y0 = height, x1 = 0, y1 = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (d[(y * width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x + 1 > x1) x1 = x + 1; if (y + 1 > y1) y1 = y + 1; }
+    return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+  /** For the picture check: how big a person is drawn here, in street units. */
+  personSize(): { w: number; h: number } | null {
+    const people: Actor[] = [];
+    for (const c of this.morning?.customers ?? []) {
+      const a = this.actors.get(c.id);
+      if (a?.sprite.visible && (c.stage === 'waiting' || c.stage === 'drinking' || c.stage === 'pouring' || c.stage === 'water')) people.push(a);
+    }
+    people.push(this.keeper);
+    for (const a of people) {
+      const b = this.painted(a.sprite.texture);
+      if (!b || !a.sprite.scaleX) continue;
+      return { w: b.w * a.sprite.scaleX, h: b.h * a.sprite.scaleX };
+    }
+    return null;
+  }
+  /** For the picture check: the rides on the road, with the painted size of each and where it is drawn (street units). */
+  ridesInfo(): { ride: Ride; lane: 'far' | 'near'; x: number; y: number; drawn: { x: number; y: number; w: number; h: number } }[] {
+    const out: { ride: Ride; lane: 'far' | 'near'; x: number; y: number; drawn: { x: number; y: number; w: number; h: number } }[] = [];
+    for (const v of this.vehicles) {
+      const b = this.painted(v.sprite.texture), size = RIDES[v.ride], scale = v.sprite.scaleX;
+      if (!b || !scale || !v.sprite.visible) continue;
+      const x = v.dir < 0 ? size.w - (b.x + b.w) * scale : b.x * scale;
+      out.push({ ride: v.ride, lane: v.dir > 0 ? 'far' : 'near', x: v.x, y: v.sprite.y, drawn: { x: v.x + x, y: v.sprite.y - size.h + b.y * scale, w: b.w * scale, h: b.h * scale } });
+    }
+    return out;
+  }
+  /** For the picture check: stop the traffic and put these rides on the road where they can be measured and seen. */
+  stageRides(rides: readonly { ride: Ride; x: number }[]): void {
+    this.holdTraffic = true;
+    for (const v of this.vehicles) v.sprite.destroy();
+    this.vehicles = [];
+    const l = this.place, d = this.scaleFor('road').fine;
+    for (const { ride, x } of rides) {
+      const key = this.texture(`${ride}-${d}`, () => paintFineRide(ride, d));
+      const dir: 1 | -1 = ride === 'gaari' ? -1 : 1, y = dir > 0 ? l.farLane : l.nearLane;
+      const sprite = this.add.image(x, y, key).setScale(1 / d).setOrigin(0, 1).setDepth(y).setFlipX(dir < 0);
+      this.vehicles.push({ sprite, ride, x, dir });
+    }
+  }
   /** Where Guddu is, for the checks that he serves and runs errands. */
   gudduInfo(): { x: number; y: number; visible: boolean; serving: boolean; errand: string | null } | null {
     const a = this.guddu;
@@ -584,7 +636,8 @@ export class Street extends Phaser.Scene {
     // what the town has built, and the bricks for what it is building: "work:nal", "work:shajar:5", "bricks:van"
     for (const prop of this.props) {
       const [kind, id, stage] = prop.split(':') as [string, WorkId, string | undefined];
-      if (kind === 'work') list.push(piece(`work-${id}-${stage ?? ''}`, townSpot(l, id).depth, (c) => paintFineWork(c, l, d, id, Number(stage ?? 10) / 10, this.night)));
+      // the school van and the ambulance are moving rides on the road (traffic), not fixed pieces
+      if (kind === 'work' && id !== 'van' && id !== 'gaari') list.push(piece(`work-${id}-${stage ?? ''}`, townSpot(l, id).depth, (c) => paintFineWork(c, l, d, id, Number(stage ?? 10) / 10, this.night)));
       else if (kind === 'bricks') list.push(piece(`bricks-${id}`, id === 'pul' ? l.yard + 6 : townSpot(l, id).depth, (c) => paintFineBricks(c, l, d, id)));
     }
     const out = (id: string) => this.props.includes(id);
@@ -1496,6 +1549,7 @@ export class Street extends Phaser.Scene {
   }
 
   private traffic(dt: number): void {
+    if (this.holdTraffic) return;
     const l = this.place;
     for (const lane of ['far', 'near'] as const) {
       if ((this.nextRide[lane] -= dt) > 0 || this.vehicles.some((v) => (v.dir > 0) === (lane === 'far'))) continue;
@@ -1505,8 +1559,11 @@ export class Street extends Phaser.Scene {
       this.nextRide[lane] = (lane === 'far' ? 4 + Math.random() * 9 : 10 + Math.random() * 14) * spaced * roadGap(this.passed, this.night, this.until);
       // keep left: the lane by the stall runs rightward and takes the small ones, so they do not hide the customers
       const dir = lane === 'far' ? 1 : -1;
-      // once the town has its school van, it goes by among the small ones
-      const ride: Ride = lane === 'far' ? (this.props.includes('work:van') && Math.random() < 0.25 ? 'van' : Math.random() < 0.7 ? 'bike' : 'rickshaw') : (`truck${Math.floor(Math.random() * 4)}` as Ride);
+      // once the town has its school van, it goes by among the small ones; its ambulance passes in the near lane,
+      // below the feet of everyone at the stall
+      const ride: Ride = lane === 'far'
+        ? (this.props.includes('work:van') && Math.random() < 0.25 ? 'van' : Math.random() < 0.7 ? 'bike' : 'rickshaw')
+        : (this.props.includes('work:gaari') && Math.random() < 0.25 ? 'gaari' : (`truck${Math.floor(Math.random() * 4)}` as Ride));
       const d = this.scaleFor('road').fine, key = this.texture(`${ride}-${d}`, () => paintFineRide(ride, d));
       const x = dir > 0 ? -RIDES[ride].w : l.w;
       const y = lane === 'far' ? l.farLane : l.nearLane;

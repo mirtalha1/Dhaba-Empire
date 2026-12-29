@@ -182,6 +182,11 @@ async function stageFull(page, { day, extra = {} }) {
     const s = window.__dhabaStreet, e = window.__everything, t = s.actors.get(e.target), g = s.gudduInfo();
     return !!t && !!g && g.serving && Math.hypot(g.x - t.x, g.y - t.y) < 14;
   }, null, { timeout: 10000 }).catch(() => {});
+  // the town's ambulance is a moving ride in the near lane: stop it where the all-items picture can see and measure it
+  await page.evaluate(() => {
+    const s = window.__dhabaStreet, l = s.place;
+    s.stageRides([{ ride: 'gaari', x: Math.max(4, l.stone.x + 16 - 122) }]);
+  });
   await page.waitForTimeout(500);
 }
 
@@ -220,6 +225,16 @@ async function checkFull(page, { name, width, scene, words }) {
     // overlap is the same colour as the mirror above the head
     if (gap < 30) problems.push(`${name} ${scene}: the ${h.name} hangs over the customer at the counter end (overlap ${JSON.stringify(inside)} vs mirror ${JSON.stringify(item)})`);
     console.log(`${name} ${scene} ${h.name}: overlap ${JSON.stringify(inside)}, mirror ${JSON.stringify(item)}, gap ${gap}`);
+  }
+  // the ambulance and the school van are the first game's size (62x36 and 60x34), not the toy-sized art they once were
+  const rides = await page.evaluate(() => ({ rides: window.__dhabaStreet.ridesInfo(), person: window.__dhabaStreet.personSize() }));
+  const amb = rides.rides.find((r) => r.ride === 'gaari'), one = rides.person;
+  if (!amb) problems.push(`${name} ${scene}: the ambulance ride was not drawn in the all-items picture`);
+  else {
+    if (one && (amb.drawn.h < one.h * 1.05 || amb.drawn.w < one.w * 2.5)) problems.push(`${name} ${scene}: the ambulance is drawn ${amb.drawn.w.toFixed(1)} x ${amb.drawn.h.toFixed(1)} beside a ${one.w.toFixed(1)} x ${one.h.toFixed(1)} person — too small for a van`);
+    if (amb.lane !== 'near') problems.push(`${name} ${scene}: the ambulance should pass in the near lane, not the ${amb.lane} lane`);
+    if (amb.drawn.y < now.stall.base + 24) problems.push(`${name} ${scene}: the ambulance top at ${amb.drawn.y.toFixed(1)} is above the waiting feet line ${(now.stall.base + 24).toFixed(1)} and covers the queue`);
+    console.log(`${name} ${scene} gaari: drawn ${amb.drawn.w.toFixed(1)}x${amb.drawn.h.toFixed(1)} in ${amb.lane} lane, top ${amb.drawn.y.toFixed(1)}; person ${one ? `${one.w.toFixed(1)}x${one.h.toFixed(1)}` : 'missing'}`);
   }
   console.log(`${name} ${scene}: ${now.things.length} things, ${now.overlaps.length} overlaps, ${now.helpers.length} helper overlaps, ${now.behind} behind, ${now.table} in table, ${now.cot} in cot, cart to ${now.thelaRight.toFixed(1)} of ${(now.w - now.covered).toFixed(1)} visible`);
   return now;
@@ -424,6 +439,46 @@ for (const [name, width, height, dpr, touch] of sizes.filter(([s]) => !onlySize 
       if (bandGap > 35) problems.push(`${name} train: the train is drawn over the pole at y ${info.band.y}: band ${JSON.stringify(cols.band)} vs pole ${JSON.stringify(cols.above)}`);
       console.log(`${name} train: pole x ${info.poleX.toFixed(1)}, pole ${JSON.stringify(cols.above)}, beside ${JSON.stringify(cols.aside)}, train band ${JSON.stringify(cols.band)}, gap ${bandGap}`);
     }
+    await page.close();
+  }
+
+  // ---- 5. The town's rides: the school van and the ambulance at the first game's size, in their own lanes ----
+  if (!only || only === 'rides') {
+    const page = await open(width, height, dpr, touch);
+    await start(page, { seed: 2, day: 39, weather: 'clear', extra: { works: { done: { van: { day: 1, by: 'dada' }, gaari: { day: 1, by: 'dada' } } } } });
+    await clock(page, 'freeze');
+    await page.evaluate(() => {
+      const c = window.chaiCheck, m = c.state().game.morning;
+      // later in the morning, past the first azan, so its toast does not stand over the road in the picture
+      m.due = []; m.customers = []; delete m.thirsty; delete m.ice; m.visits = []; m.trays = []; m.soldOut = null; m.waterId = null; m.time = 80; m.brewing = 999;
+      c.give(0);
+    });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => {
+      const s = window.__dhabaStreet, l = s.place;
+      s.stageRides([{ ride: 'van', x: Math.max(2, l.stall.x - 64) }, { ride: 'gaari', x: Math.max(4, l.stone.x + 16 - 122) }]);
+    });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `shots/stage-${name}-rides.png` });
+    const info = await page.evaluate(() => {
+      const s = window.__dhabaStreet, l = s.place;
+      return { rides: s.ridesInfo(), person: s.personSize(), place: { base: l.stall.base, road: l.road, far: l.farLane, near: l.nearLane } };
+    });
+    const van = info.rides.find((r) => r.ride === 'van');
+    const amb = info.rides.find((r) => r.ride === 'gaari');
+    if (!info.person) problems.push(`${name} rides: no person at the stall to compare the rides with`);
+    else {
+      for (const [label, r, least] of [['school van', van, 0.95], ['ambulance', amb, 1.05]]) {
+        if (!r) problems.push(`${name} rides: the ${label} was not drawn`);
+        else if (r.drawn.h < info.person.h * least || r.drawn.w < info.person.w * 2.5) problems.push(`${name} rides: the ${label} is drawn ${r.drawn.w.toFixed(1)} x ${r.drawn.h.toFixed(1)} beside a ${info.person.w.toFixed(1)} x ${info.person.h.toFixed(1)} person — too small for a vehicle`);
+      }
+    }
+    if (van && van.lane !== 'far') problems.push(`${name} rides: the school van should pass in the far lane, not the ${van.lane} lane`);
+    if (amb) {
+      if (amb.lane !== 'near') problems.push(`${name} rides: the ambulance should pass in the near lane, not the ${amb.lane} lane`);
+      if (amb.drawn.y < info.place.base + 24) problems.push(`${name} rides: the ambulance top at ${amb.drawn.y.toFixed(1)} is above the waiting feet line ${(info.place.base + 24).toFixed(1)} and covers the queue`);
+    }
+    console.log(`${name} rides: van ${van ? `${van.drawn.w.toFixed(1)}x${van.drawn.h.toFixed(1)} in ${van.lane}` : 'missing'}, gaari ${amb ? `${amb.drawn.w.toFixed(1)}x${amb.drawn.h.toFixed(1)} in ${amb.lane}` : 'missing'}, person ${info.person ? `${info.person.w.toFixed(1)}x${info.person.h.toFixed(1)}` : 'missing'}`);
     await page.close();
   }
 }

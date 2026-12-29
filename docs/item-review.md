@@ -34,6 +34,9 @@ left out; `npm run stage` draws the all-items scene at 390 and 970.
      mirror above the head);
    - Baba's cart is inside the visible picture (phone and card-open wide), and the 970 picture is
      staged with the menu card open;
+   - the ambulance is staged in the near lane and its painted art is measured against a person's
+     (`ridesInfo()`, `personSize()`): it must be a little taller than a person, over 2.5 people long,
+     in the near lane, and its top must stay below the waiting feet line so it covers nobody;
    - screenshots: `shots/stage-{phone,wide}-everything.png`.
    `STAGE_ALL=1 npm run stage` (or `STAGE_ONLY=mandi` / `STAGE_ONLY=petrol`) adds the mandi + Shaadi
    day (`stage-*-mandi.png`) and the petrol-price day (`stage-*-petrol.png`).
@@ -41,12 +44,19 @@ left out; `npm run stage` draws the all-items scene at 390 and 970.
    room's tin roof at both sizes.
 6. **Helpers are in the crowd measure.** `crowding()` and the staged checks now include helpers, and
    `helperOverlaps()` reports Guddu standing on a neighbour or any hand standing on a customer.
+7. **The town's rides are the first game's size, in their own lanes.** The `rides` scene stages the
+   school van in the far lane and the ambulance in the near lane at 390 and 970, with no customers on
+   the road, and measures their painted art against the keeper's (`ridesInfo()`, `personSize()`). At
+   least as tall as a person (the ambulance a little taller) and over 2.5 people long; the van must
+   be in the far lane and no taller than the bikes it shares it with, the ambulance in the near lane
+   with its top below the waiting feet line. Pictures: `shots/stage-{phone,wide}-rides.png`.
 
 The full review commands are:
 
 ```sh
 npm test                                  # includes tests/review.test.ts
 STAGE_ALL=1 npm run stage                 # everything + mandi + petrol, 390 and 970
+STAGE_ONLY=rides npm run stage             # the school van and ambulance at both sizes
 node tools/look.mjs                       # full walk (slow)
 ```
 
@@ -67,7 +77,8 @@ node tools/look.mjs                       # full walk (slow)
 | festival goods stool / cricket / load-shedding stool | at `base+6`, in front of the right counter end at `base+4`, hiding the customer and cup | stool moves to `base+3`, just behind the customer at `base+4` |
 | goat | at `base+9`, in front of the first left waiter (`base+5`) | at `base+4`, behind the waiting line |
 | balloon seller | at `base+12`, on top of the first right waiter at `base+9` | at `base+8`, just behind the waiter |
-| ambulance (`gaari`) and Baba's cart | both sat at the far right on the same line; the ambulance covered the cart and Baba when both were present (found by the all-items scene) | ambulance on the road shoulder at `road+6`, `seen-31..seen-5`; cart stays at `base-1`; the two are vertically clear |
+| ambulance (`gaari`) and Baba's cart | both sat at the far right on the same line; the parked ambulance covered the cart and Baba (found by the all-items scene) and hid the milestone | the ambulance is a moving ride in the near lane, 62×36, as in the first game: below the feet of everyone at the stall, so it covers neither the cart, the queue nor the milestone; the cart stays at `base-1` |
+| ambulance (`gaari`) and school van (`van`) size | drawn at half the first game's size — 27×18 and 31×17, beside people drawn 32 tall; the first game's ambulance is 62×36 and its school van 60×34, in the same units as its 36×38 people — so they looked like toys (Mir: “why the ambulance is so small in this pic”) | the first game's sizes again, both as moving rides: the ambulance in the near lane (below every waiting foot, so it cannot cover the queue), the school van in the far lane with the bikes; `rides` scene measures the painted art against a person; `tests/review.test.ts` holds the old-game sizes and the near-lane clearance; all-items picture stages the ambulance |
 | right street lamp (`batti`) | at `seen-18`, it could land inside Baba's cart on phone/wide layouts | moved to `seen-44`, short of the cart |
 | Baba's cart on the phone | with Baba here, the phone picture still used the bare-stall width, cutting the cart off at the right | `fit()` reserves `CART_ROOM` whenever Baba is here, not only when the wide card is open |
 | 970 staged scenes | clicking the active Today tab folded the menu card away, so the staged 970 picture was not what the game shows | `start()` switches away and back on the fresh page; the all-items scene asserts the card is covering its part of the picture |
@@ -82,7 +93,9 @@ node tools/look.mjs                       # full walk (slow)
   room leaves no space for the clock” since the shop job. This is deliberate, not a missing item.
 - **Upgrades** (`nasreen2/3`, `bashir2/3`, `guddu2/3`) change wages, speed, trays and the portrait;
   they do not paint a new street object. Registered as rules/portrait only.
-- **School van** is a moving ride on the road; there is no fixed fixture. Registered as a vehicle.
+- **School van and ambulance** are moving rides on the road; there is no fixed fixture for either.
+  Registered as vehicles with a `ride-size` check. The heap of bricks while each is being made ready
+  still stands on its old spot.
 - **Internal prop clutter, no person involved:** the CHAI board post cuts across the qehwa bench;
   the flag pole overlaps the CHAI board; the nimbu basket covers the tawa edge; the auto laltain at
   dusk can overlap a keepsake; the rolled mat sits over the table's low rail. These are cosmetic
@@ -103,7 +116,7 @@ node tools/look.mjs                       # full walk (slow)
 |---|---|---|
 | things | 66 | all-items scene; stall/table things inside the stall piece; helpers as actors; cots/roofs/jhandi/tarp/tandoor/parking/billboard/meter as fixtures; room/upper pieces; `slate2` as a prop; upgrades rules/portrait |
 | decorations | 29 | all-items scene with one per kind (`chamak`, `tiles`, `takiya`, `sheesh`, `taj`, `sehra`, `masjid`, `jhalar`); every piece is registered; the register test covers fixture ownership for floor/crest/keepsake/pic/hang |
-| works | 6 | all-items scene has all six done (cooler, trees, lamps, van ride, bridge, ambulance); register order check covers each ground line |
+| works | 6 | all-items scene has all six done; the four fixed works are drawn in it, the ambulance is staged in the near lane and checked there, the two rides are staged and measured in the `rides` scene; register order check covers each fixed ground line |
 | roofs / cots / tarpaulin | 3 roofs, 3 cots, tarp | roof scene (thatch/tin/pakka) and all-items scene (dry cots and tarps); rain fixture states in the register test |
 | helpers | keeper, cook, Bashir, Guddu, Baba (+ stand-ins) | all-items scene and `helperOverlaps()`; Guddu serving/errand unit tests |
 | events / festivals / props | 5 events, 5 festivals | all-items scene (Eid: balloons, goat, table, flag, bunting, festival goods); `STAGE_ALL=1` adds mandi+Shaadi and petrol; every event/festival is registered |

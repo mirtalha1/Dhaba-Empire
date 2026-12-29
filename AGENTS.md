@@ -73,7 +73,8 @@ The skills in `.dsh/skills/` hold the detailed workflows:
 - A picture fault gets a deterministic scene in `tools/stage.mjs` (or an extended one), so
   `npm run ready` measures it: stand-ins overlapping, anyone behind the table line, the
   train over the poles, roof posts over a customer, the mirror over a counter end, helpers
-  on customers, water spoken but not drunk, all items at once. Looking at a random
+  on customers, water spoken but not drunk, all items at once, the van and ambulance sized
+  like vehicles beside a person. Looking at a random
   screenshot is not a check. A check that only counts people standing still does not cover
   cups coming back, cups being handed over, the water beat or z-order.
 - Anything that stands up is its own fixture (or its own prop piece) sorted by the ground
