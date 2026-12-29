@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { THINGS } from '../src/content/economy.ts';
 import { PIECES } from '../src/content/decor.ts';
 import { buyThing, newGame, offeredNow, open, type Game } from '../src/rules/game.ts';
-import { byShopOrder, chainOf, earning, GROUPS, levelOf, orderOf, saveFor, saving, savingShare, wares } from '../src/rules/shop.ts';
+import { byShopOrder, chainOf, earning, GROUPS, levelOf, orderOf, saveFor, saving, savingShare, TRY_ROAD, tryFocus, wares } from '../src/rules/shop.ts';
 
 const stall = (day = 1): Game => ({ ...newGame(1, 0), day, cash: 100, steps: day > 3 ? [4] : [] });
 
@@ -15,6 +15,22 @@ test('everything the stall can have is in the shop, in a group, with a price or 
     assert.ok(w.price! > 0 || w.lock, w.id);
     if (w.state === 'later') assert.ok(w.lock, w.id);
   }
+});
+
+test('every unlock names who brings it and why', () => {
+  for (const t of THINGS) {
+    assert.ok(typeof t.bringer === 'string' && t.bringer.length >= 30, `${t.id}: ${t.bringer}`);
+    assert.notEqual(t.bringer, t.does, t.id);
+  }
+  assert.equal(new Set(THINGS.map((t) => t.bringer)).size, THINGS.length, 'no two things share a bringer line');
+  assert.equal(THINGS.find((t) => t.id === 'rusks')!.does, 'Comes with 10 rusks; refills are sold in the market.');
+  for (const w of wares(stall()).filter((w) => w.of === 'thing')) assert.ok(w.bringer, w.id);
+});
+
+test('things that stand far from the stall are tried on from the road, not the close view', () => {
+  for (const id of TRY_ROAD) assert.equal(tryFocus(id), 'road', id);
+  for (const id of ['calendar', 'matka', 'tandoor', 'tin']) assert.equal(tryFocus(id), 'stall', id);
+  assert.equal(tryFocus(null), 'road');
 });
 
 test('what the shop calls on sale is what can be bought, and something small is there on the first morning', () => {

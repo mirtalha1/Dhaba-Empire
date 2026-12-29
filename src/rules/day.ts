@@ -2,6 +2,7 @@
 // evening light; the first days go by quickly and later ones take their time. With a light line of its own the
 // stall stays open into the night.
 import { DAY, MORNING } from '../content/economy.ts';
+import { weekday } from './week.ts';
 
 const early = (day: number) => DAY.first.find(([until]) => day <= until);
 /** The player's seconds from dawn to evening on this day. */
@@ -45,3 +46,11 @@ export const hourAt = (m: { seconds?: number; from?: number; until?: number }, t
  */
 export const DAY_RUSH = [1.35, 1.4, 1.2, 0.7, 0.5, 0.65, 1.05, 1.1, 0.55, 0.5, 1.15, 1.3, 0.9] as const;
 export const NIGHT_RUSH = [0.85, 0.75, 0.65, 0.55] as const;
+
+/** Friday's own shape: the noon prayers empty the road, and the road makes up for it straight after. */
+export function dayRush(base: readonly number[], day: number): readonly number[] {
+  if (!weekday(day).prayer) return base;
+  const dipped = base.map((v, i) => (i === 5 ? v * 0.25 : i === 6 ? v * 1.7 : i === 7 ? v * 1.3 : v));
+  const sum = base.reduce((a, v) => a + v, 0), kept = dipped.reduce((a, v) => a + v, 0);
+  return dipped.map((v) => (kept ? (v * sum) / kept : v));
+}

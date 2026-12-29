@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atStall, calls, daylight, hourOf, roadGap, schoolAt, trainAt, type Call } from '../src/views/daylight.ts';
+import { atStall, azanAt, AZAN_SPAN, AZANS, calls, daylight, hourOf, roadGap, schoolAt, trainAt, type Call } from '../src/views/daylight.ts';
 import { dayShape } from '../src/rules/day.ts';
 import { Sound } from '../src/sound/sound.ts';
 
@@ -23,6 +23,17 @@ test('nothing in the light jumps from one moment to the next', () => {
     const a = daylight((i - 1) / 300, weather, evening), b = daylight(i / 300, weather, evening);
     assert.ok(apart(a.tint, b.tint) < 8 && Math.abs(a.lamps - b.lamps) < 0.05 && Math.abs(a.wash - b.wash) < 0.05, `${weather} at ${i}`);
   }
+});
+
+test('four azans pass through the day, each for a short while', () => {
+  assert.equal(AZANS.length, 4);
+  for (const at of AZANS) {
+    assert.ok(azanAt(at), `azan at ${at}`);
+    assert.equal(azanAt(at)!.p, 0);
+    assert.ok(azanAt(at + AZAN_SPAN * 0.5));
+    assert.equal(azanAt(at + AZAN_SPAN + 0.01), null);
+  }
+  assert.equal(azanAt(0.25), null);
 });
 
 test('who is about and what is heard change with the hours', () => {
@@ -54,6 +65,7 @@ test('every sound of the day can be made', () => {
     sound.around([]);
   }
   sound.whistle();
+  for (const noise of ['tap', 'coin', 'buy', 'open', 'close', 'win', 'dhol', 'bleat', 'salute', 'call', 'dial', 'smash'] as const) sound.play(noise);
 });
 
 test('a whole day goes from dawn through noon to sunset, and on into the night, without a jump', () => {

@@ -46,7 +46,7 @@ export const CART_ROOM = 189;
  */
 export function pixelSize(dpr: number, unit: number, near: boolean): number {
   const most = Math.max(2, Math.round(1.35 * dpr));
-  return Math.min(unit, Math.max(2, near ? most : Math.min(most, Math.floor(unit / 2))));
+  return Math.min(unit, Math.max(2, near ? Math.min(most, Math.floor(unit / 3)) : Math.min(most, Math.floor(unit / 2))));
 }
 
 /**

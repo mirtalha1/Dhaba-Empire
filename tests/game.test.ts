@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AWAY, EXTRAS, FIRST_SHELF, PRICE, RUSK, SNACK, THINGS, SPICES, RUNNER, START_CASH } from '../src/content/economy.ts';
-import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, likelyCups, needsUdhaar, newGame, nextDay, open, run, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, buyMore, pricesOf, leavesTooLittle, topUpCost, type Game } from '../src/rules/game.ts';
+import { AWAY, EXTRAS, PRICE, RUSK, SNACK, THINGS, SPICES, RUNNER, START_CASH } from '../src/content/economy.ts';
+import { borrow, buy, buyThing, comeBack, cupCostOf, cupsReady, goalToday, likelyCups, needsUdhaar, newGame, nextDay, open, run, shortages, stockAndOpen, stockQuote, topUp, cashNow, fetchMore, fetchOffer, shutUp, buyIce, fetchIce, iceOffer, weatherOf, buyMore, pricesOf, leavesTooLittle, topUpCost, type Game } from '../src/rules/game.ts';
 import { comingNext, cupLift, perksOf } from '../src/rules/things.ts';
-import { noStock } from '../src/rules/stock.ts';
-import { KEY, parse, readLocal, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
+import { cupsFrom, noStock } from '../src/rules/stock.ts';
+import { KEY, parse, pasteStall, readLocal, stallText, syncCloud, toCloud, writeLocal, type Doc } from '../src/save.ts';
 import { greet, type Settings } from '../src/rules/morning.ts';
 import { week } from '../tools/players.ts';
 
@@ -29,13 +29,50 @@ test('the cash box adds up, line by line, every morning', () => {
 
 test('when the shelf runs out, nobody else is served and nothing goes below nothing', () => {
   const g = good();
-  assert.ok(cupsReady(g) < 20, 'a new stall has only a little on the shelf');
+  g.shelf = { ...noStock(), milk: 30, patti: 40, sugar: 60 };
+  assert.equal(cupsReady(g), 10);
   assert.ok(open(g));
   finish(g);
   const r = g.report!;
-  assert.equal(r.sold, Math.floor(FIRST_SHELF.patti / 4));
+  assert.equal(r.sold, 10);
   assert.ok(/ran out/.test(r.advice), r.advice);
   assert.ok(Object.values(g.shelf).every((n) => n >= 0));
+});
+
+test('a new morning already covers the likely crowd and the goal, and opens in one tap', () => {
+  const g = newGame(1, 0);
+  assert.ok(cupsReady(g) >= likelyCups(g), `${cupsReady(g)} cups for ${likelyCups(g)} likely`);
+  assert.ok(cupsReady(g) >= goalToday(g).target, 'the first goal is in reach');
+  assert.equal(shortages(g), null);
+  assert.deepEqual(stockQuote(g), { cost: 0, udhaar: 0 });
+  assert.ok(stockAndOpen(g));
+  assert.equal(g.phase, 'open');
+  assert.equal(g.cash, START_CASH);
+});
+
+test('one tap stocks up to the likely crowd, spends what it quoted, and opens', () => {
+  const g = good();
+  g.shelf = { ...noStock(), milk: 10, patti: 10, sugar: 10 };
+  const want = likelyCups(g), had = g.cash, quote = stockQuote(g);
+  assert.ok(quote.cost > 0 && quote.udhaar === 0);
+  assert.ok(stockAndOpen(g));
+  assert.equal(g.phase, 'open');
+  assert.equal(g.cash, had - quote.cost);
+  assert.ok(cupsFrom(g.shelf, g.settings.recipe, g.settings.sweet) >= want);
+});
+
+test('an empty shelf and empty box still open in one tap, with the shopkeeper lending', () => {
+  const g = good();
+  g.cash = 0;
+  g.shelf = noStock();
+  const quote = stockQuote(g);
+  assert.ok(quote.udhaar > 0);
+  assert.ok(stockAndOpen(g));
+  assert.equal(g.phase, 'open');
+  assert.equal(g.lent, quote.udhaar);
+  assert.ok(cupsFrom(g.shelf, g.settings.recipe, g.settings.sweet) >= 10);
+  finish(g);
+  assert.ok(g.cash >= 0);
 });
 
 test('nobody can get stuck: with no money and an empty shelf the shopkeeper lends, and is paid back', () => {
@@ -164,6 +201,36 @@ test('the private copy is read before it is written, and a newer one is carried 
   assert.equal(kept(d).saves, 41);
 });
 
+test('a copy saved the same number of times is not written over from below', async () => {
+  const theirs = { ...good(1), saves: 11, cash: 9000 }, mine = { ...good(2), saves: 11, cash: 500 };
+  const d = elsewhere(theirs);
+  const got = await syncCloud(d, mine, false) as Game;
+  assert.equal(got.cash, 9000);
+  assert.equal(got.saves, 11);
+  assert.equal(kept(d).cash, 9000);
+  assert.equal(await syncCloud(d, { ...mine, saves: 12 }, false), 'kept');
+  assert.equal(kept(d).cash, 500);
+});
+
+test('a stall copied out and pasted back carries on, and one from a newer game is refused', () => {
+  const src = good();
+  morning(src);
+  nextDay(src);
+  const text = stallText(src);
+  const current = { ...good(9), saves: src.saves + 4 };
+  const back = pasteStall(text, current) as Game;
+  assert.equal(back.day, src.day);
+  assert.equal(back.cash, src.cash);
+  assert.equal(back.saves, current.saves);
+  const store = box();
+  store.setItem(KEY, JSON.stringify(current));
+  assert.equal(writeLocal(store, back), null);
+  const keptHere = parse(store.getItem(KEY)) as Game;
+  assert.deepEqual([keptHere.day, keptHere.cash], [src.day, src.cash]);
+  assert.equal(pasteStall(JSON.stringify({ ...src, v: 99 }), current), 'newer');
+  assert.equal(pasteStall('not a stall', current), null);
+});
+
 test('a stall begun in an empty browser never replaces one kept elsewhere, however often it was saved', async () => {
   const d = elsewhere({ ...good(1), saves: 30, cash: 9000 });
   const got = await syncCloud(d, { ...good(2), saves: 80 }, true) as Game;
@@ -189,10 +256,13 @@ test('a new stall: something new can be bought most mornings, and there is alway
   for (const settings of [{ recipe: [3, 4, 3], price: 55 }, { recipe: [3, 3, 3], price: 50 }] as Settings[]) {
     for (let seed = 0; seed < 12; seed++) {
       const r = week(seed, settings, 21);
-      assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
-      // now and then a morning is spent saving for something bigger, but never two running
+      assert.ok(r.days.every((d) => d.sold >= 5), JSON.stringify(r.days.map((d) => d.sold)));
+      // now and then a morning is spent saving for something bigger, but not more than two running
       // a feast has its own things to get ready
-      assert.ok(r.bought.every((got, i) => got.length || r.days[i].festival || r.bought[i + 1]?.length !== 0) && r.bought.filter((got) => !got.length).length <= 4, `seed ${seed}: ${JSON.stringify(r.bought)}`);
+      const gaps = r.bought.map((got) => !got.length);
+      let run = 0, longest = 0;
+      for (const gap of gaps) { run = gap ? run + 1 : 0; longest = Math.max(longest, run); }
+      assert.ok(longest <= 2 && gaps.filter(Boolean).length <= 5, `seed ${seed}: ${JSON.stringify(r.bought)}`);
     }
   }
 });

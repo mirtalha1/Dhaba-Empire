@@ -3,8 +3,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { launch } from './browser.mjs';
 
-const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const root = path.resolve('dist'), types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const server = http.createServer((q, r) => {
   const at = q.url.split('?')[0], file = path.join(root, path.normalize(at === '/' ? '/index.html' : at));
@@ -12,7 +12,7 @@ const server = http.createServer((q, r) => {
 });
 await new Promise((done) => server.listen(0, done));
 fs.mkdirSync('shots', { recursive: true });
-const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
+const b = await launch();
 let bad = 0;
 for (const [width, height] of [[390, 760], [970, 760]]) {
   const page = await b.newPage({ viewport: { width, height } }), errors = []; page.on('pageerror', (e) => errors.push(e.message));
@@ -26,7 +26,7 @@ for (const [width, height] of [[390, 760], [970, 760]]) {
       await tap(`#panel [data-group="${id}"]`);
       await tap('#panel [data-thing]:enabled');
     }
-    await tap('#tabs [data-tab="today"]'); await tap('[data-do="topup"]'); await tap('[data-do="open"]');
+    await tap('#tabs [data-tab="today"]'); await tap('[data-do="open"]');
     for (let k = 0; k < 6; k++) { await page.evaluate(() => window.chaiCheck.skip(5)); }
     await page.waitForTimeout(150); await page.screenshot({ path: `shots/week-${width}-${d}b.png` });
     for (let k = 0; k < 60 && (await st()).phase === 'open'; k++) await page.evaluate(() => window.chaiCheck.skip(10));

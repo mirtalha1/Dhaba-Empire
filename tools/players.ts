@@ -1,7 +1,7 @@
 // Pretend players: play many mornings with a fixed habit and see what it earns. Run with `npm run players`.
 import { PRICE, START_CASH, NAME } from '../src/content/economy.ts';
 import { advance, openMorning, usualStall, type Settings } from '../src/rules/morning.ts';
-import { advanceChapter, answer, borrow, buyThing, getReady, priceOfThing, likelyCups, needsUdhaar, newGame, nextDay, open, run, setCup, topUp, topUpCost, type Game } from '../src/rules/game.ts';
+import { advanceChapter, answer, buyThing, getReady, priceOfThing, newGame, nextDay, run, setCup, stockAndOpen, stockQuote, type Game } from '../src/rules/game.ts';
 import { PEOPLE, WHO } from '../src/content/characters.ts';
 import { SPICE_IDS, potWith, type Spice, type ThingId } from '../src/rules/things.ts';
 import { GUR, SPICES } from '../src/content/economy.ts';
@@ -35,7 +35,7 @@ export function play(settings: Settings, seeds = 60, mornings = 1) {
 export function furnish(g: Game): ThingId[] {
   const got: ThingId[] = [];
   advanceChapter(g);
-  for (const t of offeredNow(g)) if (g.cash - priceOfThing(g, t.id) >= topUpCost(g, likelyCups(g)) && buyThing(g, t.id)) got.push(t.id);
+  for (const t of offeredNow(g)) if (g.cash - priceOfThing(g, t.id) >= stockQuote(g).cost && buyThing(g, t.id)) got.push(t.id);
   return got;
 }
 
@@ -48,14 +48,12 @@ export function week(seed: number, settings: Settings, mornings = 7) {
     bought.push(furnish(g));
     // on a festival, get ready what it sells, if that still leaves enough to stock the shelf
     const on = festivalOn(g.day);
-    if (on?.festival.prep && g.cash - on.festival.prep.cost >= topUpCost(g, likelyCups(g))) getReady(g);
+    if (on?.festival.prep && g.cash - on.festival.prep.cost >= stockQuote(g).cost) getReady(g);
     // whatever is on the shelf that suits the morning best goes in the pot
     const have = SPICE_IDS.filter((id) => g.things.includes(id) && SPICES[id].love[weatherOf(g)] > 0).sort((a, b) => SPICES[b].love[weatherOf(g)] - SPICES[a].love[weatherOf(g)]);
     g.settings.masala = have.reduceRight<Spice[]>((pot, id) => potWith(pot, id), []);
     g.settings.sweet = g.things.includes('gur') && GUR.love[weatherOf(g)] >= 0.05 ? 'gur' : null;
-    if (needsUdhaar(g)) borrow(g);
-    topUp(g, likelyCups(g));
-    open(g);
+    stockAndOpen(g);
     while (g.phase === 'open') run(g, 10);
     days.push({ ...g.report! });
     nextDay(g);
@@ -88,9 +86,7 @@ export function friends(seed: number, mornings: number, reply: 'yes' | 'no', lis
       // yes waits until there is money for it
       if (answer(g, who, card.ask ? reply : 'ok')) told.push({ day: g.day, who, title: card.title });
     }
-    if (needsUdhaar(g)) borrow(g);
-    topUp(g, likelyCups(g));
-    open(g);
+    stockAndOpen(g);
     while (g.phase === 'open') run(g, 10);
     if (listens) listen(g);
     lowest = Math.min(lowest, g.cash);

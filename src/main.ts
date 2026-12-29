@@ -12,9 +12,9 @@ import { DAY, EXTRAS, PRICE, THINGS } from './content/economy.ts';
 import { PIECES } from './content/decor.ts';
 import { PARTS } from './rules/cup.ts';
 import { portrait } from './views/portrait.ts';
-import { saveFor, saving, wares, type Group } from './rules/shop.ts';
+import { saveFor, saving, tryFocus, wares, type Group } from './rules/shop.ts';
 import { coinIcon, skyIcon } from './screens/icons.ts';
-import { townSize, buyingPrices, extraPrice, answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, open, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, leavesTooLittleAt, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { townSize, buyingPrices, extraPrice, answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, stockAndOpen, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, leavesTooLittleAt, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf, mandiOn } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -33,7 +33,7 @@ import { looks, putUp } from './rules/decor.ts';
 import { openParcel, readLetter, writePage, canMake } from './rules/dada.ts';
 import { LETTER, PAGES } from './content/dada.ts';
 import { paintCopy } from './views/paint/copy.js';
-import { calls, trainAt } from './views/daylight.ts';
+import { calls, azanAt, trainAt } from './views/daylight.ts';
 import type { DecorKind } from './content/decor.ts';
 import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
@@ -56,7 +56,7 @@ import type { FeastFoodId } from './content/feastfood.ts';
 import type { PlateId, WorkId } from './content/town.ts';
 import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew.ts';
 import type { Weather } from './rules/weather.ts';
-import { KEY, cloudDoc, parse, readLocal, syncCloud, writeLocal } from './save.ts';
+import { KEY, cloudDoc, parse, pasteStall, readLocal, stallText, syncCloud, writeLocal } from './save.ts';
 import { TODAY, actHtml, panelHtml, setCooking, tabName, tabsHtml, updateLive, type PlanTab, type StockTab, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
@@ -70,6 +70,9 @@ const app = $('app'), panel = $('panel'), scene = $('scene'), over = $('over'), 
 const fresh = () => newGame(Math.floor(Math.random() * 1e9), Date.now());
 const saved = readLocal(localStorage);
 let g: Game = saved && saved !== 'newer' ? saved : fresh();
+/** A day and weather picked by the checks, so screenshots show what they say they do. */
+let forced: { day: number; weather: Weather } | null = null;
+const shownWeather = (): Weather => (forced && forced.day === g.day ? forced.weather : weatherOf(g));
 /** A save from a newer version of the game is left alone: nothing is written over it. */
 const tooNew = saved === 'newer';
 let aisle: Aisle = 'chai', stockPart: StockTab = 'pantry';
@@ -80,6 +83,8 @@ let moving: View['moving'] = null;
 /** While looking in on the first stall: its morning, watched and not counted. */
 let visiting: Morning | null = null;
 let said: View['said'] = null;
+/** The unread story opened to be read, if one is. */
+let story: Who | null = null;
 /** How many pages back the daybook is open. */
 let leaf = 0;
 /** The size of kameti place picked, before a slip is drawn. */
@@ -96,20 +101,26 @@ const sound = new Sound(localStorage.getItem(SOUND_KEY), (text) => localStorage.
 /** How far through the day it is: 0 while setting up, 1 once it is over. */
 const passed = (): number => (g.morning ? Math.min(1, g.morning.time / spanOf(g.morning)) : 0);
 const shuts = (): number => g.morning?.until ?? (g.morning ? 12 : 19);
-let trainHeard = false;
+let trainHeard = false, azanHeard = '';
 /** The tune and the sounds from round about move on with the hours. */
 function hear(): void {
+  if (visiting) { sound.quiet(false); sound.follow(mood()); return; }
+  const k = passed(), az = g.phase === 'open' ? azanAt(k) : null;
+  sound.quiet(!!az);
   sound.follow(mood());
-  if (visiting) return;
-  const k = passed();
-  sound.around(calls(k, weatherOf(g), eveningOf(g), shuts()));
+  sound.around(calls(k, shownWeather(), eveningOf(g), shuts()));
+  const key = az ? `${g.day}:${az.at}` : '';
+  if (az && azanHeard !== key) {
+    azanHeard = key;
+    toast(g.things.includes('radio') ? 'The azan. The radio stays quiet until it is over.' : 'The azan. The street goes quiet for a moment.');
+  }
   const train = g.phase === 'open' && !g.city && trainAt(k) !== null;
   if (train && !trainHeard) sound.whistle();
   trainHeard = train;
 }
 /** The tune for what is going on: a fair, rain on the roof, lamps lit, or an ordinary morning. */
 function mood(): Mood {
-  const sky = weatherOf(g), on = festivalOn(g.day), event = eventOf(g)?.id;
+  const sky = shownWeather(), on = festivalOn(g.day), event = eventOf(g)?.id;
   const fair = (on && on.festival.id !== 'ramzan') || (on?.festival.id === 'ramzan' && on.n === 6) || event === 'cricket' || event === 'shaadi' || event === 'convoy';
   if (!visiting && g.phase === 'open' && fair) return 'mela';
   if (sky === 'rain') return 'rain';
@@ -118,21 +129,140 @@ function mood(): Mood {
   const k = passed();
   return visiting ? 'day' : k < 0.24 ? 'dawn' : k < 0.66 ? 'day' : 'noon';
 }
+function newerBox(): void {
+  const box = document.createElement('div');
+  box.id = 'toonew';
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-modal', 'true');
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<h3>Saved stall is from a newer game</h3><p>This browser has a stall saved by a newer version of Chai Dhaba 2. It has been left as it was. Reload to open the game again, or open the newer link to carry on with this stall.</p>';
+  const again = document.createElement('button');
+  again.textContent = 'Reload';
+  again.addEventListener('click', () => location.reload());
+  card.append(again);
+  box.append(card);
+  document.body.append(box);
+}
+async function putClipboard(text: string, area?: HTMLTextAreaElement): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    if (!area) return false;
+    area.focus();
+    area.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    }
+  }
+}
+async function copyStall(): Promise<void> {
+  const text = stallText(mine ?? g);
+  if (await putClipboard(text)) {
+    sound.play('coin');
+    toast('Stall copied. Paste it on your other device.');
+    return;
+  }
+  stallBox('copy', 'The text below is your whole stall. Copy it and paste it on your other device.');
+}
+function stallBox(mode: 'copy' | 'paste', noteText = ''): void {
+  document.getElementById('stallbox')?.remove();
+  const box = document.createElement('div');
+  box.id = 'stallbox';
+  const copying = mode === 'copy';
+  box.innerHTML = `<div class="card"><h3>${copying ? 'Copy my stall' : 'Paste a stall'}</h3>
+    <p class="soft">${copying
+      ? 'This text is your whole stall. Copy it and paste it on your other phone or computer.'
+      : 'Paste the text you copied on your other phone or computer. The stall will carry on here as it was.'}</p>
+    <textarea id="stalltext" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off"${copying ? ' readonly' : ''}></textarea>
+    <p class="stallnote" role="status"></p>
+    <button data-stall="${copying ? 'copy' : 'use'}">${copying ? 'Copy text' : 'Use this stall'}</button>
+    <button class="quiet" data-stall="close">Back to the stall</button></div>`;
+  const area = box.querySelector<HTMLTextAreaElement>('#stalltext')!;
+  const note = box.querySelector<HTMLElement>('.stallnote')!;
+  area.value = copying ? stallText(mine ?? g) : '';
+  note.textContent = noteText;
+  if (copying) {
+    area.addEventListener('focus', () => area.select());
+    area.select();
+  } else {
+    area.focus();
+    void (async () => {
+      try {
+        const t = await navigator.clipboard.readText();
+        if (!area.value && t) {
+          area.value = t;
+          note.textContent = 'Pasted from the clipboard. Tap Use this stall.';
+        }
+      } catch {
+        // the player can paste it into the box by hand
+      }
+    })();
+  }
+  box.addEventListener('click', (e) => {
+    const hit = (e.target as Element).closest<HTMLElement>('[data-stall]');
+    if (!hit) {
+      if (e.target === box) box.remove();
+      return;
+    }
+    const deed = hit.dataset.stall;
+    if (deed === 'close') {
+      box.remove();
+      return;
+    }
+    if (deed === 'copy') {
+      void putClipboard(area.value, area).then((ok) => {
+        note.textContent = ok ? 'Copied. Paste it on your other device.' : 'Select the text and copy it by hand.';
+        if (ok) sound.play('coin');
+      });
+      return;
+    }
+    if (deed === 'use') {
+      const got = pasteStall(area.value, mine ?? g);
+      if (got === 'newer') {
+        note.textContent = 'That stall is from a newer version of the game. Open the newer version to use it.';
+        return;
+      }
+      if (!got) {
+        note.textContent = 'That is not a saved stall. Paste the whole text from the first { to the last }.';
+        return;
+      }
+      if (mine) {
+        mine = null;
+        document.body.classList.remove('practising');
+      }
+      box.remove();
+      adopt(got);
+      save();
+      sound.play('coin');
+      toast('Stall pasted. It is yours here now.');
+    }
+  });
+  document.body.append(box);
+}
 function soundBox(): void {
   document.getElementById('soundbox')?.remove();
   const box = document.createElement('div');
   box.id = 'soundbox';
   const radio = g.things.includes('radio'), w = sound.wishes;
+  const opt = (what: string, title: string, sub: string, on: boolean) => `<button class="opt" role="switch" aria-checked="${on}" data-sound="${what}"><span>${title}<small>${sub}</small></span><span class="sw"></span></button>`;
   const chip = (what: string, label: string, on: boolean, says = '') => `<button data-sound="${what}" class="${on ? 'on' : ''}" aria-pressed="${on}">${label}${says ? `<small>${says}</small>` : ''}</button>`;
-  const trial = mine
-    ? '<h3>Practice dhaba</h3><p class="soft">You are in the copy. A day lasts one minute, and nothing here is kept.</p><button data-sound="practice">Back to my own dhaba</button>'
-    : g.day < 2 ? '' : '<h3>Practice dhaba</h3><button data-sound="practice">Try things in a copy<small>A day lasts one minute. Your own dhaba waits as it is.</small></button>';
-  const over = g.day < 2 || mine ? '' : erasing
-    ? '<h3>Start over?</h3><p class="soft">Your stall is erased. There is no way back.</p><button data-do="keep">Keep my stall</button><button class="danger" data-do="erase-yes">Erase it and start again</button>'
-    : '<button class="link" data-do="erase">Start over</button>';
-  box.innerHTML = `<div class="card"><h3>Sound</h3>${chip('music', w.music ? 'Music is on' : 'Music is off', w.music)}${chip('effects', w.effects ? 'Stall noises are on' : 'Stall noises are off', w.effects)}
-    ${radio ? `<h3>The radio</h3>${chip('tune:', 'Follow the day', !w.tune)}${TUNE_NAMES.map((t) => chip(`tune:${t.id}`, t.name, w.tune === t.id, t.says)).join('')}` : '<p class="soft">With a radio on the stall you can pick the tune yourself.</p>'}
-    ${trial}<button class="quiet" data-sound="close">Back to the stall</button>${over}</div>`;
+  const trial = opt('practice', 'Practice dhaba', mine ? 'You are in the copy. A day lasts one minute, and nothing here is kept.' : 'A copy of your dhaba where a day lasts one minute. Try anything: nothing in it counts.', !!mine);
+  const tunes = radio ? `<h3>The radio</h3><div class="chips">${chip('tune:', 'Follow the day', !w.tune)}${TUNE_NAMES.map((t) => chip(`tune:${t.id}`, t.name, w.tune === t.id, t.says)).join('')}</div>` : '';
+  const moving = '<h3>My stall</h3><button class="opt" data-sound="copy-stall"><span>Copy my stall<small>Take it to another device or link</small></span><b>Copy</b></button><button class="opt" data-sound="paste-stall"><span>Paste a stall<small>Bring a copied stall here</small></span><b>Paste</b></button>';
+  if (erasing) {
+    box.innerHTML = `<div class="card"><h2>Start over?</h2><p class="soft">Your stall is erased. There is no way back.</p><button class="quiet danger" data-do="erase-yes">Erase it and start again</button><button class="go" data-do="keep">Keep my stall</button></div>`;
+  } else {
+    box.innerHTML = `<div class="card"><h2>Settings</h2>
+      ${opt('music', 'Music', radio ? 'Plays what the radio is set to' : 'Rubab, bansuri, santoor and dhol', w.music)}
+      ${opt('effects', 'Stall noises', 'Coins, bells and taps', w.effects)}
+      ${tunes}${moving}${trial}
+      ${mine ? '' : '<button class="quiet" data-do="erase">Start over</button>'}
+      <button class="go" data-sound="close">Back to the stall</button></div>`;
+  }
   box.addEventListener('click', (e) => {
     const what = (e.target as Element).closest<HTMLElement>('[data-sound]')?.dataset.sound;
     const deed = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
@@ -142,17 +272,21 @@ function soundBox(): void {
       return deed === 'erase-yes' && !erasing ? box.remove() : soundBox();
     }
     if (what === 'close' || e.target === box) { erasing = false; return box.remove(); }
+    if (what === 'copy-stall') { box.remove(); erasing = false; sound.wake(); void copyStall(); return; }
+    if (what === 'paste-stall') { box.remove(); erasing = false; sound.wake(); return stallBox('paste'); }
     if (what === 'practice') { box.remove(); erasing = false; return practise(!mine); }
     if (!what) return;
     sound.wake();
     if (what === 'music') sound.set({ music: !sound.wishes.music });
     else if (what === 'effects') sound.set({ effects: !sound.wishes.effects });
-    else sound.set({ tune: (what.slice(5) || null) as Mood | null });
+    else if (what.startsWith('tune:')) { sound.set({ tune: (what.slice(5) || null) as Mood | null }); sound.play('dial'); }
+    else sound.play('tap');
     soundBox();
   });
   document.body.append(box);
 }
-$('soundbtn').addEventListener('click', () => { sound.wake(); erasing = false; soundBox(); });
+$('soundbtn').addEventListener('click', () => { if (tooNew) return; sound.wake(); erasing = false; soundBox(); });
+if (tooNew) newerBox();
 for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => sound.wake(), { capture: true });
 addEventListener('visibilitychange', () => sound.tend());
 
@@ -212,13 +346,13 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, story, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
   if ($('money').textContent !== text) $('money').textContent = text;
   // the sky and the day, on a chip over the picture
-  const sky = weatherOf(g), chip = `${g.day} ${sky}${mine ? ' practice' : ''}`;
+  const sky = shownWeather(), chip = `${g.day} ${sky}${mine ? ' practice' : ''}`;
   if ($('today').dataset.v !== chip) {
     $('today').dataset.v = chip;
     $('today').innerHTML = `<img src="${skyIcon(sky)}" alt=""><b>Day ${g.day}</b><span>${weekday(g.day).name} · ${TODAY[sky][0]}</span>${mine ? '<em>Practice</em>' : ''}`;
@@ -235,7 +369,7 @@ function hud(): void {
 /** A morning at the old stall as it goes on without you: the same road and weather, its own things and friends. */
 function homeMorning(): Morning {
   const home = g.home!;
-  const m = openMorning(g.seed + g.day * 7 + 1, { stars: home.stars, weather: weatherOf(g), shelf: fullShelf(), step: stepPrices(packPrices(g.day, g.seed)), perks: perksOf(inUse(home.things, weatherOf(g))) }, g.settings, [], guestsFor(home.people, g.day, g.seed, home.since));
+  const m = openMorning(g.seed + g.day * 7 + 1, { stars: home.stars, weather: weatherOf(g), shelf: fullShelf(), step: stepPrices(packPrices(g.day, g.seed)), perks: perksOf(inUse(home.things, weatherOf(g))), weekday: g.day, served: home.served ?? 0 }, g.settings, [], guestsFor(home.people, g.day, g.seed, home.since));
   advance(m, 45);
   return m;
 }
@@ -285,7 +419,7 @@ function show(): void {
     feasts.done.flag ? `flag-${feasts.done.flag}` : '',
     ...(g.city ? [] : standing()),
   ].filter(Boolean);
-  street.setDay(weatherOf(g), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props, townSize(g));
+  street.setDay(shownWeather(), seasonOf(g.day).crop, on?.festival.id ?? null, g.ready === g.day || !!feasts.flags, g.city ?? 'lalamusa', eveningOf(g), eventOf(g)?.id ?? null, props, townSize(g));
   // the colours are seen as they are while the stall is being chosen for, and a thing tried on stands there for now
   const choosing = tab === 'grow' && g.phase === 'before';
   street.plain = choosing;
@@ -386,6 +520,7 @@ function adopt(other: Game): void {
   person = null;
   khataOpen = false;
   said = null;
+  story = null;
   moving = null;
   visiting = null;
   comeBack(g, Date.now());
@@ -459,6 +594,7 @@ function clearOver(): void {
 }
 
 function press(e: Event): void {
+  if (tooNew) return;
   const button = (e.target as Element).closest('button');
   if (!button) return;
   const { cup, price, buy: pack, more, pcup, thing, masala, brew: brewed, sweet, cook, dish, chan, kind, ask, feastfood, spot, manager, take, feast, athome, homething, look, save: want, try: tryId, group, aisle: part, tab: to, do: what } = button.dataset;
@@ -586,13 +722,14 @@ function press(e: Event): void {
     if (buy(g, good as Good, n === '1' ? 1 : -1)) sound.play('tap');
   } else {
     // a second tap on a big button must not press whatever has just appeared under it
-    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'khata', 'closekhata', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
+    if (['open', 'next', 'fetch', 'shut', 'shut-yes', 'stay-open', 'ice', 'ice-less', 'ice-more', 'stall', 'market', 'shop', 'closecopy', 'copy', 'parcel', 'letter', 'write', 'erase', 'erase-yes', 'topup', 'borrow', 'page', 'closepage', 'khata', 'closekhata', 'story', 'ans', 'say-yes', 'say-no', 'heard', 'ready', 'advance', 'part', 'moving', 'move', 'stay', 'visit', 'back'].includes(act) && performance.now() - changedAt < 500) return;
     if (act === 'open') {
-      if (open(g)) {
+      if (stockAndOpen(g)) {
         sound.play('open');
         changing = closing = false;
         said = null;
       }
+      story = null;
       owed = 0;
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
@@ -667,8 +804,14 @@ function press(e: Event): void {
     else if (act === 'closekhata') khataOpen = false;
     else if (act === 'same' && person) setCup(g, person, null);
     else if (act === 'ans') {
-      const asked = cardOf(about, g.people[about])?.ask;
-      if (answer(g, about, reply) && asked && reply !== 'ok') said = { who: about, text: asked.said[reply] };
+      const card = cardOf(about, g.people[about]);
+      if (answer(g, about, reply)) {
+        if (story === about) story = null;
+        if (card?.ask && reply !== 'ok') said = { who: about, text: card.ask.said[reply] };
+      }
+    } else if (act === 'story') {
+      story = about;
+      sound.play('tap');
     } else if (act === 'heard') said = null;
     else if (act === 'wire') {
       if (g.phase === 'before') g.wire = (about as string) === 'tv' ? 'tv' : 'bulbs';
@@ -687,7 +830,7 @@ function press(e: Event): void {
       else if (word === 'out') { if (takeOut(g)) sound.play('coin'); }
       else if (word === 'break') {
         const bought = breakPot(g);
-        if (bought) { sound.play('buy'); toast(`${bought.name}: yours. Shabaash!`); got(bought.id); }
+        if (bought) { sound.play('smash'); setTimeout(() => sound.play('win'), 260); toast(`${bought.name}: yours. Shabaash!`); got(bought.id); }
       }
     } else if (act === 'deg') {
       const now = degToday(g), ask = (about as string) === 'ask' ? Number(reply) : (now?.ask ?? 1);
@@ -722,10 +865,12 @@ function press(e: Event): void {
       goTo('today');
       moving = null;
       visiting = null;
+      story = null;
       clearOver();
     } else if (act === 'next') {
       nextDay(g);
       said = null;
+      story = null;
       plan = 'recipe';
       goTo('today');
       clearOver();
@@ -771,7 +916,7 @@ function toast(text: string): void {
 function tryOn(id: string | null): void {
   if (id === trying) return;
   trying = id;
-  look(id ? 'stall' : 'road');
+  look(tryFocus(id));
 }
 /** Something bought is no longer being saved for or tried on. */
 function got(id: string): void {
@@ -901,6 +1046,7 @@ const place = (el: HTMLElement, x: number, y: number) => {
 /** Whether there is anyone to see at this spot: up close, most of the street is out of the picture. */
 const inSight = (x: number, y: number) => x * zoom > -8 && x * zoom < scene.clientWidth - covered + 8 && y * zoom > 0 && y * zoom < scene.clientHeight;
 
+const hit = (a: DOMRect, b: DOMRect): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 function coin(h: Extract<Happening, { type: 'paid' }>): void {
   const at = street.headOf(h.id);
   if (!at || !inSight(at.x, at.y)) return;
@@ -909,6 +1055,16 @@ function coin(h: Extract<Happening, { type: 'paid' }>): void {
   el.textContent = !h.rupees ? `+Rs ${h.tip} tip` : h.tip ? `+Rs ${h.rupees} and Rs ${h.tip} tip` : `+Rs ${h.rupees}`;
   over.append(el);
   place(el, at.x, at.y + 6 * street.unit);
+  // keep the coin off the words or coins already there
+  const box = el.getBoundingClientRect(), sceneBox = scene.getBoundingClientRect();
+  let top = parseFloat(el.style.top) || 0;
+  for (const b of over.querySelectorAll<HTMLElement>('.bub, .coin')) {
+    if (b === el) continue;
+    const r = b.getBoundingClientRect();
+    if (r.right < box.left || r.left > box.right) continue;
+    top = Math.min(top, r.top - sceneBox.top - 2);
+  }
+  el.style.top = `${Math.max(el.offsetHeight + 4, top)}px`;
   setTimeout(() => el.remove(), 1400);
 }
 
@@ -916,6 +1072,7 @@ function speak(): void {
   // only the two newest remarks, so the picture is never buried in words
   const talking = ((visiting ?? g.morning)?.customers ?? []).filter((c) => c.says).sort((a, b) => b.says!.until - a.says!.until).slice(0, 2);
   for (const [id, el] of bubbles) if (!talking.some((c) => c.id === id)) { el.remove(); bubbles.delete(id); }
+  const shown: DOMRect[] = [];
   for (const c of talking) {
     const at = street.headOf(c.id);
     if (!at || !inSight(at.x, at.y)) { bubbles.get(c.id)?.remove(); bubbles.delete(c.id); continue; }
@@ -932,6 +1089,14 @@ function speak(): void {
       el.replaceChildren(...(name ? [tag] : []), c.says!.text);
     }
     place(el, at.x, at.y);
+    const box = el.getBoundingClientRect();
+    if (shown.some((r) => hit(r, box))) { el.remove(); bubbles.delete(c.id); continue; }
+    shown.push(box);
+    const sceneBox = scene.getBoundingClientRect();
+    for (const co of over.querySelectorAll<HTMLElement>('.coin')) {
+      if (!hit(co.getBoundingClientRect(), box)) continue;
+      co.style.top = `${Math.max(co.offsetHeight + 4, box.top - sceneBox.top - 2)}px`;
+    }
   }
 }
 
@@ -1094,4 +1259,4 @@ render();
 requestAnimationFrame(frame);
 
 // used by the automatic checks to move time on without waiting five minutes
-if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), crowding: () => street.crowding(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), reach: () => { const box = game.canvas.getBoundingClientRect(), r = street.reach(); return { left: box.left + r.left * zoom, right: box.left + r.right * zoom }; }, someone: () => { const box = game.canvas.getBoundingClientRect(), at = street.someone((g.morning?.customers ?? []).filter((c) => !c.family && (c.stage === 'drinking' || c.stage === 'waiting')).map((c) => c.id)); return at && { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { g.day = d; show(); street.setDay(weather, seasonOf(d).crop, festivalOn(d)?.festival.id ?? null, g.ready === d, g.city ?? 'lalamusa', eveningOf(g, d), eventOf(g, d)?.id ?? null); }, give: (rupees: number) => { g.cash += rupees; render(); } };
+if (new URLSearchParams(location.search).has('check')) (window as unknown as { chaiCheck: unknown }).chaiCheck = { stallAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stallSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, thingAt: (what: OnStreet) => { const box = game.canvas.getBoundingClientRect(), at = street.thingBox(what); return { x: box.left + (at.x + at.w / 2) * zoom, y: box.top + (at.y + at.h / 2) * zoom }; }, stoneAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.stoneSpot; return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, skip: (s: number) => tick(s), glasses: () => street.glasses(), inTheTable: () => street.inTheTable(), inACot: () => street.inACot(), crowding: () => street.crowding(), keeperAt: () => { const box = game.canvas.getBoundingClientRect(), at = street.keeperSpot(); return { x: box.left + at.x * zoom, y: box.top + at.y * zoom }; }, sitting: () => street.sitting(), guddu: () => street.gudduInfo(), reach: () => { const box = game.canvas.getBoundingClientRect(), r = street.reach(); return { left: box.left + r.left * zoom, right: box.left + r.right * zoom }; }, someone: () => { const box = game.canvas.getBoundingClientRect(); const ids = (g.morning?.customers ?? []).filter((c) => !c.family && (c.stage === 'drinking' || c.stage === 'waiting')).map((c) => c.id); for (const id of ids) { const at = street.someone([id]); if (!at) continue; const x = box.left + at.x * zoom, y = box.top + at.y * zoom; if (document.elementFromPoint(x, y)?.closest('#game')) return { x, y }; } return null; }, state: () => ({ phase: g.phase, stall: { cash: g.cash, stars: g.stars, day: g.day, things: g.things }, morning: g.morning, game: g }), day: (d: number, weather: Weather) => { forced = { day: d, weather }; g.day = d; render(); }, give: (rupees: number) => { g.cash += rupees; render(); } };

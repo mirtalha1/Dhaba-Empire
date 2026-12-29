@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { DAY, PRICE } from '../src/content/economy.ts';
 import { dayShape, hourAt, spanOf } from '../src/rules/day.ts';
-import { answerVisit, asked, cashNow, change, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
+import { answerVisit, asked, canServe, cashNow, change, dayForecast, expectedGiveUps, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
 import { STAND, WAIT } from '../src/rules/places.ts';
 import { goalFor, goalMet } from '../src/rules/goals.ts';
 import { planVisits, type VisitId } from '../src/rules/visits.ts';
@@ -30,6 +30,19 @@ test('days start at two minutes and grow to five, and the night opens with the m
     assert.equal(hourAt(m, 0, false), 6);
     assert.equal(hourAt(m, spanOf(m), false), 19);
   }
+});
+
+test('the forecast and stock plan count only what the kettle and standing places can serve', () => {
+  const g = newGame(2, 0);
+  g.day = 30;
+  g.report = { day: 30, sold: 5000, missed: 0, drank: 0, before: 0, bought: 0, took: 0, tips: 0, gas: 0, lent: 0, after: 0, soured: 0, starsBefore: 0, stars: 0, advice: '' } as Game['report'];
+  const cap = canServe(g), f = dayForecast(g);
+  assert.ok(cap > 0);
+  assert.equal(footfall(g), cap, 'crowd stops at what can be served');
+  assert.equal(likelyCups(g), cap, 'stock is planned for no more than can be served');
+  assert.equal(f.stop, cap);
+  assert.equal(f.cups, cap);
+  assert.ok(expectedGiveUps(g) >= Math.round(cap * 0.25));
 });
 
 test('a night’s trading is charged for, and the box still adds up', () => {
@@ -176,6 +189,7 @@ test('no two places to wait or to drink are on top of one another', () => {
 
 test('a richer cup, a lower price or a missing spice says what will run short', () => {
   const g = stall();
+  g.shelf = { milk: 0, patti: 0, sugar: 0, gur: 0 };
   g.settings.recipe = [3, 3, 3];
   assert.ok(topUp(g, likelyCups(g)));
   assert.equal(shortages(g), null);
@@ -197,6 +211,7 @@ test('a richer cup, a lower price or a missing spice says what will run short', 
 
 test('while open, a cup made richer says it will run short and the boy can be sent', () => {
   const g = stall();
+  g.shelf = { milk: 0, patti: 0, sugar: 0, gur: 0 };
   g.settings.recipe = [3, 3, 3];
   assert.ok(topUp(g, likelyCups(g)));
   assert.ok(open(g));

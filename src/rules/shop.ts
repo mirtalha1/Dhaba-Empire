@@ -30,6 +30,8 @@ export interface Ware {
   group: Group;
   kind?: DecorKind;
   name: string;
+  /** Who brings it and why it is here, for a thing; a decoration has none. */
+  bringer?: string;
   does: string;
   /** Nothing for what is won and never sold. */
   price?: number;
@@ -99,19 +101,36 @@ function waits(g: Game, p: { step?: number; ch?: number; day?: number }): { lock
   return { from: p.step, lock: `After ${cups} cups sold and ${days} days` };
 }
 
-/** What the next step of the first chapter still needs, in one line, and how much it brings. */
-export function nextNew(g: Game): string {
+/** What the next step of the first chapter still needs, in one line, and the pieces the Goal tab shows for it. */
+export interface NextArrival {
+  title: string;
+  name?: string;
+  more?: boolean;
+  need?: string;
+  cups?: readonly [number, number];
+  days?: readonly [number, number];
+}
+export function nextArrival(g: Game): NextArrival | null {
   const n = stepsOf(g).length + 1, step = STEPS[n];
   if (!step || chapterOf(g) > 1) {
     const ch = chapterOf(g) + 1;
-    return ch <= CHAPTERS.length && THINGS.some((t) => 'ch' in t && t.ch === ch) ? `More for the stall comes with ${CHAPTERS[ch - 1].name}.` : '';
+    return ch <= CHAPTERS.length && THINGS.some((t) => 'ch' in t && t.ch === ch) ? { title: `More for the stall comes with ${CHAPTERS[ch - 1].name}.` } : null;
   }
   const brings = THINGS.filter((t) => 'step' in t && t.step === n && !g.things.includes(t.id));
   const lead = brings.find((t) => GROUP_OF[t.id] === 'helpers') ?? brings[0];
-  if (!lead) return '';
+  if (!lead) return null;
   const cups = step.cups - (g.served ?? 0), closed = step.days - (stallDay(g) - (g.phase === 'done' ? 0 : 1));
   const need = [cups > 0 ? `${cups} more ${cups === 1 ? 'cup' : 'cups'} sold` : '', closed > 0 ? `${closed} more ${closed === 1 ? 'day' : 'days'}` : ''].filter(Boolean).join(' and ');
-  return need ? `${lead.name}${brings.length > 1 ? ' and other new things come' : ' comes'} after ${need}.` : `${lead.name}${brings.length > 1 ? ' and other new things come' : ' comes'} tomorrow.`;
+  const name = `${lead.name}${brings.length > 1 ? ' and other new things' : ''}`;
+  return {
+    title: need ? `${name}${brings.length > 1 ? ' come' : ' comes'} after ${need}.` : `${name}${brings.length > 1 ? ' come' : ' comes'} tomorrow.`,
+    name, more: brings.length > 1, need: need || undefined,
+    cups: [Math.min(step.cups, Math.max(0, g.served ?? 0)), step.cups],
+    days: [Math.min(step.days, Math.max(0, step.days - closed)), step.days],
+  };
+}
+export function nextNew(g: Game): string {
+  return nextArrival(g)?.title ?? '';
 }
 
 export function wares(g: Game): Ware[] {
@@ -120,7 +139,7 @@ export function wares(g: Game): Ware[] {
   for (const t of THINGS) {
     // whoever minds the old stall is not there to be hired at the new one
     if (g.city && g.home && t.id.startsWith(g.home.manager)) continue;
-    const base = { id: t.id, of: 'thing' as const, group: GROUP_OF[t.id] ?? 'stall', name: t.name, does: t.does, price: priceOfThing(g, t.id) };
+    const base = { id: t.id, of: 'thing' as const, group: GROUP_OF[t.id] ?? 'stall', name: t.name, bringer: t.bringer, does: t.does, price: priceOfThing(g, t.id) };
     if (g.things.includes(t.id)) out.push({ ...base, state: 'yours' });
     else if (things.includes(t.id)) out.push({ ...base, state: 'buy' });
     else {
@@ -161,3 +180,7 @@ export function saveFor(g: Game, id: string | null): void {
   if (id && wares(g).some((w) => w.id === id && w.state !== 'yours' && w.price !== undefined)) g.saving = id;
   else delete g.saving;
 }
+
+/** Things seen from far away, not at the stall: trying one on stays at the road view. */
+export const TRY_ROAD: readonly string[] = ['parking', 'billboard'];
+export const tryFocus = (id: string | null): 'road' | 'stall' => (id && !TRY_ROAD.includes(id) ? 'stall' : 'road');

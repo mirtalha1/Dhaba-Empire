@@ -119,7 +119,22 @@ export function paintFineStall(c: Ctx, l: Layout, d: number, things: readonly st
     for (let i = 0; i < 4; i++) p.rect(x0 + 36 + i * 2, top - 0.9, 0.5, 0.9, C.white);
   });
 
-  paintThings(c, x0, w, b, d, has, wet, left);
+  paintThings(c, x0, w, b, d, things, has, wet, left);
+}
+
+/** Where each pot spice jar sits on the front of the table, and how wide its picture is. */
+const POT_JARS: readonly (readonly [string, number])[] = [
+  ['elaichi', 3.8], ['adrak', 4.8], ['gur', 3.4], ['pudina', 5], ['malai', 6.2], ['dalcheeni', 4.8], ['zafran', 3],
+];
+export function potJarSpots(x0: number, width: number, top: number, things: readonly string[]): { id: string; x: number; y: number; w: number }[] {
+  const owned = POT_JARS.filter(([id]) => things.includes(id));
+  const gap = 0.5, total = owned.reduce((a, [, w]) => a + w, 0) + Math.max(0, owned.length - 1) * gap;
+  let x = x0 + 10.4 + Math.max(0, (width - 11.2 - total) / 2);
+  return owned.map(([id, w]) => {
+    const spot = { id, x, y: top + 2.6, w };
+    x += w + gap;
+    return spot;
+  });
 }
 
 // each letter as three across and five down
@@ -130,7 +145,7 @@ const LETTERS: Record<string, string> = { C: '111100100100111', H: '101101111101
  * walks: customers are always in front of it. When it rains, what the wet would spoil and no roof covers goes under a
  * plastic sheet, and the clay lamps are taken in.
  */
-function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (id: string) => boolean, wet: boolean, left: (id: string) => number): void {
+function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things: readonly string[], has: (id: string) => boolean, wet: boolean, left: (id: string) => number): void {
   const top = b - 12, roofed = has('chhappar') || has('tin') || has('pakka');
   const shade = (x: number, rx: number) => new Pen(c, d).oval(x, b - 0.6, rx, 1.3, 'rgba(42,20,48,.28)');
 
@@ -238,58 +253,49 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, has: (
     });
   }
 
-  // a low stand past the signpost for what goes in the pot: each jar as it is bought
-  // the dearer things go on a second board above the first
-  const upper = has('dalcheeni') || has('malai') || has('zafran');
-  const jars = upper || has('elaichi') || has('adrak') || has('gur') || has('pudina');
-  const long = has('pudina') || upper ? 18 : 14;
-  if (jars && wet) paintFineCover(c, x0 + w + 28, b, long, upper ? 20 : 13, d);
-  else if (jars) {
-    const x = x0 + w + 28;
-    shade(x + long / 2, long / 2 + 1);
-    edged(c, d, (p) => {
-      for (const leg of [x + 1, x + long - 2]) p.rect(leg, b - 5, 1, 5, C.dwood);
-      p.rect(x, b - 6.2, long, 1.4, C.wood);
-      p.rect(x, b - 6.2, long, 0.4, C.lwood);
-      if (upper) {
-        for (const post of [x + 0.2, x + long - 1]) p.rect(post, b - 14.6, 0.8, 8.4, C.dwood);
-        p.rect(x, b - 14.6, long, 1.2, C.wood);
-        p.rect(x, b - 14.6, long, 0.35, C.lwood);
-      }
-      if (has('malai')) {
-        p.poly([[x + 1.6, b - 16.8], [x + 7.4, b - 16.8], [x + 6.4, b - 14.6], [x + 2.6, b - 14.6]], '#cf6b3c');
-        p.rect(x + 1.4, b - 17.3, 6.2, 0.8, '#e58a5c');
-        p.oval(x + 4.5, b - 17.6, 2.6, 0.9, '#fffdf4');
-        p.oval(x + 3.8, b - 18.2, 1.1, 0.6, '#fff8e6');
-      }
-      if (has('dalcheeni')) {
-        for (const [px, tall] of [[9.6, 6.4], [10.7, 7.4], [11.8, 6], [12.6, 6.8]]) p.rect(x + px, b - 14.6 - tall, 0.8, tall, px % 2 > 1 ? '#7f3f1e' : '#a0522d');
-        p.poly([[x + 9, b - 18], [x + 13.8, b - 18], [x + 13.3, b - 14.6], [x + 9.5, b - 14.6]], 'rgba(217,238,242,.6)');
-        p.line([[x + 9, b - 18], [x + 13.8, b - 18]], 0.35, '#ffffff');
-      }
-      if (has('zafran')) {
-        p.rect(x + 14.6, b - 17.6, 3, 3, C.red);
-        p.rect(x + 14.6, b - 17.6, 3, 0.7, C.gold);
-        p.oval(x + 16.1, b - 16.1, 0.6, 0.6, '#e8601c');
-      }
-      if (has('pudina')) {
-        for (const [px, py] of [[14.8, 11], [16.4, 12], [17.6, 10.8], [15.6, 12.8], [17, 13], [16, 10.4]]) p.oval(x + px, b - py, 1.1, 0.8, py > 12 ? '#5ac46a' : '#2f9a48');
-        p.poly([[x + 14.6, b - 9.6], [x + 17.8, b - 9.6], [x + 17.2, b - 6.2], [x + 15.2, b - 6.2]], '#d9eef2');
-      }
-      if (has('elaichi')) {
-        p.poly([[x + 0.8, b - 6.2], [x + 0.8, b - 10], [x + 1.8, b - 11], [x + 3.6, b - 11], [x + 4.6, b - 10], [x + 4.6, b - 6.2]], '#d9eef2');
-        for (const [px, py] of [[1.4, 7], [2.7, 7.3], [2, 8.4], [3.4, 8.2], [1.7, 9.6], [3, 9.5]]) p.oval(x + px, b - py, 0.6, 0.45, '#7fae4a');
-        p.rect(x + 1.4, b - 12.2, 2.6, 1.3, C.green);
-      }
-      if (has('adrak')) {
-        p.poly([[x + 5.2, b - 9], [x + 10, b - 9], [x + 9.4, b - 6.2], [x + 5.8, b - 6.2]], '#a9743a');
-        p.line([[x + 5.4, b - 7.8], [x + 9.8, b - 7.8]], 0.35, '#7a4f22');
-        for (const [px, py, r] of [[6.4, 9.6, 1], [8, 10.2, 1.2], [9.2, 9.4, 0.8], [7.3, 11, 0.6]]) p.oval(x + px, b - py, r, r * 0.8, '#d8b377');
-        p.oval(x + 8.4, b - 10.6, 0.4, 0.4, '#f3dcae');
-      }
-      if (has('gur')) {
-        p.poly([[x + 10.4, b - 6.2], [x + 10.8, b - 9], [x + 12, b - 9.8], [x + 13.4, b - 9], [x + 13.8, b - 6.2]], '#8a4b16');
-        p.line([[x + 11.4, b - 8.6], [x + 12.4, b - 9.2]], 0.5, '#c57c32');
+  // the pot's jars sit along the front of the table with the other ingredients
+  const potJars = potJarSpots(x0, w, top, things);
+  if (potJars.length) {
+    const first = potJars[0], last = potJars[potJars.length - 1], wide = last.x + last.w - first.x;
+    if (wet && !roofed) paintFineCover(c, first.x - 1, first.y, wide + 2, 8, d);
+    else edged(c, d, (p) => {
+      for (const j of potJars) {
+        const ex = j.x, by = j.y;
+        if (j.id === 'elaichi') {
+          p.poly([[ex, by], [ex, by - 3.8], [ex + 1, by - 4.8], [ex + 2.8, by - 4.8], [ex + 3.8, by - 3.8], [ex + 3.8, by]], '#d9eef2');
+          for (const [dx, dy] of [[0.6, 0.8], [1.9, 1.1], [1.2, 2.2], [2.6, 2], [0.9, 3.4], [2.2, 3.3]]) p.oval(ex + dx, by - dy, 0.6, 0.45, '#7fae4a');
+          p.rect(ex + 0.6, by - 6, 2.6, 1.3, C.green);
+        }
+        if (j.id === 'adrak') {
+          p.poly([[ex, by - 2.8], [ex + 4.8, by - 2.8], [ex + 4.2, by], [ex + 0.6, by]], '#a9743a');
+          p.line([[ex + 0.2, by - 1.6], [ex + 4.6, by - 1.6]], 0.35, '#7a4f22');
+          for (const [dx, dy, r] of [[1.2, 3.4, 1], [2.8, 4, 1.2], [4, 3.2, 0.8], [2.1, 4.8, 0.6]]) p.oval(ex + dx, by - dy, r, r * 0.8, '#d8b377');
+          p.oval(ex + 3.2, by - 4.4, 0.4, 0.4, '#f3dcae');
+        }
+        if (j.id === 'gur') {
+          p.poly([[ex, by], [ex + 0.4, by - 2.8], [ex + 1.6, by - 3.6], [ex + 3, by - 2.8], [ex + 3.4, by]], '#8a4b16');
+          p.line([[ex + 1, by - 2.4], [ex + 2, by - 3]], 0.5, '#c57c32');
+        }
+        if (j.id === 'pudina') {
+          for (const [dx, dy] of [[1.1, 4.8], [2.7, 5.8], [3.9, 4.6], [1.9, 6.6], [3.3, 6.8], [2.3, 4.2]]) p.oval(ex + dx, by - dy, 1.1, 0.8, dy > 5.8 ? '#5ac46a' : '#2f9a48');
+          p.poly([[ex + 0.9, by - 3.4], [ex + 4.1, by - 3.4], [ex + 3.5, by], [ex + 1.5, by]], '#d9eef2');
+        }
+        if (j.id === 'malai') {
+          p.poly([[ex + 0.2, by - 2.2], [ex + 6, by - 2.2], [ex + 5, by], [ex + 1.2, by]], '#cf6b3c');
+          p.rect(ex, by - 2.7, 6.2, 0.8, '#e58a5c');
+          p.oval(ex + 3.1, by - 3, 2.6, 0.9, '#fffdf4');
+          p.oval(ex + 2.4, by - 3.6, 1.1, 0.6, '#fff8e6');
+        }
+        if (j.id === 'dalcheeni') {
+          for (const [ox, tall] of [[9.6, 6.4], [10.7, 7.4], [11.8, 6], [12.6, 6.8]]) p.rect(ex + ox - 9, by - tall, 0.8, tall, ox % 2 > 1 ? '#7f3f1e' : '#a0522d');
+          p.poly([[ex, by - 3.4], [ex + 4.8, by - 3.4], [ex + 4.3, by], [ex + 0.5, by]], 'rgba(217,238,242,.6)');
+          p.line([[ex, by - 3.4], [ex + 4.8, by - 3.4]], 0.35, '#ffffff');
+        }
+        if (j.id === 'zafran') {
+          p.rect(ex, by - 3, 3, 3, C.red);
+          p.rect(ex, by - 3, 3, 0.7, C.gold);
+          p.oval(ex + 1.5, by - 1.5, 0.6, 0.6, '#e8601c');
+        }
       }
     });
   }
@@ -482,16 +488,23 @@ const KETTLE = 5, TIN = 5, JAR = 3.5;
 // each figure as three across and five down, chalked a pixel at a time
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
 
-/** A block of ice on a scrap of sacking, 8 by 6, sitting on the ground. */
+/** Where the ice sits in the mouth of the matka, in street units. */
+export const matkaIceAt = (stall: { x: number; base: number }): { x: number; y: number } => ({ x: stall.x - 7.5, y: stall.base - 17.4 });
+
+/** Ice cubes packed into the mouth of the matka, round the steel cup. */
 export function paintFineIce(d: number): HTMLCanvasElement {
-  const out = sheet(8 * d, 6 * d);
+  const out = sheet(7 * d, 3.4 * d);
   edged(out.getContext('2d')!, d, (p) => {
-    p.poly([[0.5, 5.4], [1.4, 4.2], [6.6, 4.2], [7.5, 5.4]], '#9a7a4c');
-    p.poly([[1.6, 4.8], [1.6, 2.2], [5.4, 2.2], [5.4, 4.8]], '#cfeaf6');
-    p.poly([[1.6, 2.2], [2.8, 0.9], [6.6, 0.9], [5.4, 2.2]], '#eefaff');
-    p.poly([[5.4, 2.2], [6.6, 0.9], [6.6, 3.5], [5.4, 4.8]], '#9fcbe0');
-    p.line([[2.4, 2.8], [2.4, 4]], 0.4, '#ffffff');
-    p.line([[3.2, 1.7], [4.6, 1.7]], 0.35, '#ffffff');
+    const cube = (x: number, y: number, s: number) => {
+      p.poly([[x, y + s * 0.35], [x + s * 0.25, y], [x + s, y], [x + s, y + s * 0.65], [x + s * 0.75, y + s], [x, y + s * 0.7]], '#bfe4f4');
+      p.poly([[x + s * 0.1, y + s * 0.35], [x + s * 0.3, y + s * 0.1], [x + s * 0.9, y + s * 0.1], [x + s * 0.75, y + s * 0.35]], '#eefaff');
+      p.poly([[x + s * 0.75, y + s * 0.35], [x + s * 0.95, y + s * 0.15], [x + s * 0.95, y + s * 0.65], [x + s * 0.75, y + s * 0.9]], '#8fc2d9');
+      p.line([[x + s * 0.28, y + s * 0.4], [x + s * 0.28, y + s * 0.72]], 0.22, '#ffffff');
+    };
+    cube(0.25, 0.55, 1.7);
+    cube(5.05, 0.55, 1.7);
+    cube(2.1, 1.55, 1.15);
+    cube(4.0, 1.7, 1);
   });
   return out;
 }
@@ -592,27 +605,6 @@ export function paintFineCup(d: number, level: number): HTMLCanvasElement {
     p.line([[1.8, 1.8], [1.9, 4.6]], 0.35, '#ffffff');
   }, 0, 0, '#5a7a86');
   return out;
-}
-
-export function paintFineUmbrella(c: Ctx, l: Layout, d: number): void {
-  const { x: x0, base: b } = l.stall;
-  const x = x0 + 29, y = b - 47;
-  edged(c, d, (p) => {
-    p.rect(x + 18, y, 0.9, b - 12 - y, '#3a2c3a');
-    p.rect(x + 18, y, 0.3, b - 12 - y, '#7a6a7a');
-    const rim: Pt[] = [];
-    for (let i = 0; i <= 8; i++) rim.push([x - 27 + i * 6.75, y + 5]);
-    const tip: Pt = [x, y - 7];
-    for (let i = 0; i < 8; i++) {
-      const [ax, ay] = rim[i], [bx] = rim[i + 1], col = i % 2 ? C.dred : C.red;
-      p.poly([tip, [ax + (tip[0] - ax) * 0.35, ay - 6.4], [ax, ay], [(ax + bx) / 2, ay + 2], [bx, ay], [bx + (tip[0] - bx) * 0.35, ay - 6.4]], col);
-      p.line([tip, [ax + (tip[0] - ax) * 0.35, ay - 6.4], [ax, ay]], 0.35, mix(col, C.ink, 0.45));
-      p.oval((ax + bx) / 2, ay + 0.2, 0.8, 0.8, C.gold);
-      p.oval(ax, ay + 0.8, 0.4, 0.9, C.gold);
-    }
-    p.line([[x - 14, y - 2.4], [x - 5, y - 5.4]], 0.6, '#f0566c');
-    p.rect(x - 0.4, y - 9.5, 0.9, 2.8, '#3a2c3a');
-  });
 }
 
 /** A charpai: a wooden frame laced with string, its seat six units off the ground. `front` is the line its front legs stand on. */

@@ -1,4 +1,4 @@
-import { NAME, PRICE, ROAD_LIKES } from '../content/economy.ts';
+import { NAME, PRICE, ROAD_LIKES, SWELL } from '../content/economy.ts';
 
 export type Recipe = [milk: number, patti: number, sugar: number];
 export const PARTS = ['milk', 'patti', 'sugar'] as const;
@@ -26,8 +26,11 @@ export function worstPart(r: Recipe, likes: Likes = ROAD_LIKES): { part: 0 | 1 |
   return off ? { part, way: off > 0 ? 1 : -1 } : null;
 }
 
-export const starsAfter = (stars: number, happiness: number, name = 0): number => {
+/** The most stars one morning can add, growing as more cups have been sold. */
+export const starCap = (served = 0): number => (SWELL.find(([at]) => served < at) ?? [0, 0.25])[1];
+
+export const starsAfter = (stars: number, happiness: number, name = 0, served = 0): number => {
   const target = Math.min(5, Math.max(0, happiness * 5.6 - 0.3 + name));
-  const move = Math.min(NAME.mostPerMorning, Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
+  const move = Math.min(starCap(served), Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
   return Math.min(5, Math.max(0, stars + move));
 };

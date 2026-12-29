@@ -5,16 +5,17 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { ICE, MOOD, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
+import { GOODS, ICE, MOOD, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
-import { DAY_RUSH, NIGHT_RUSH, hourAt, spanOf } from './day.ts';
+import { DAY_RUSH, NIGHT_RUSH, dayRush, hourAt, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
 import { dishComplaint, dishPull, dishTaste, type DishId } from './dishes.ts';
 import { GOOD_CUP, LIFT, type Made } from './dishstars.ts';
 import { askOver, askPull, countSide, SIDE_IDS, SIDES, sideOdds, sidePrice, type Course } from './sides.ts';
 import { DISH_PULL } from '../content/dishes.ts';
 import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
-import { eventById, likesOn, type EventId, type TownEvent } from './events.ts';
+import { eventById, weatherLikes, type EventId, type TownEvent } from './events.ts';
+import { weekday } from './week.ts';
 import { MATCH_RUSH } from '../content/events.ts';
 import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, BREW_LINES, GUR_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { TOWNS, type CityId } from '../content/cities.ts';
@@ -24,7 +25,7 @@ import { KEEP_APART, ENDS, STAND, WAIT, apartBy, endFor, mayBeBeside, type Spot 
 import type { Guest, GuestCup } from './people.ts';
 import { makeRng, roll } from './rng.ts';
 import type { Sent, Tray } from './bazaar.ts';
-import { costOfGoods, cupsFrom, shortest, stepPrices, packPrices, useCup, type Good, type Stock, type Sweet } from './stock.ts';
+import { costOfGoods, cupsFrom, GOOD_IDS, shortest, stepPrices, packPrices, useCup, type Good, type Stock, type Sweet } from './stock.ts';
 import type { Weather } from './weather.ts';
 
 export type Stage = 'coming' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
@@ -165,6 +166,8 @@ export interface Morning {
   /** What has run out, and when; and what had run out before more was fetched. */
   soldOut: { good: Good; time: number } | null;
   ranOut?: { good: Good; time: number };
+  /** More on its way from the market, and the moment the runner gets back with it. */
+  fetch?: { packs: Stock; due: number };
   nextId: number;
   /** Lines already said, oldest first. Carried from one morning to the next. */
   heard: string[];
@@ -193,6 +196,9 @@ export interface Morning {
   seconds?: number;
   from?: number;
   until?: number;
+  /** The weekday this morning is, 1 for Monday, and cups already sold before it. */
+  weekday?: number;
+  served?: number;
   /** What the choices of the day have done to the stall's name, added when it shuts. */
   nudge?: number;
   /** The day's goal, the choices that come up, and the milk that will have turned by night. */
@@ -239,10 +245,13 @@ const throwDie = (m: Morning): number => {
 };
 
 /** Who will come by this morning: on their own, in twos and in threes. */
-function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null, matka = false, shape?: { seconds: number; crowd: number; until: number }): { due: Arrival[]; thirsty: Arrival[] } {
+function arrivals(random: () => number, stars: number, weather: Weather, perks: Perks, festival: FestivalId | null, town: CityId, event: TownEvent | null, matka = false, shape?: { seconds: number; crowd: number; until: number }, day = 1): { due: Arrival[]; thirsty: Arrival[] } {
   // Lalamusa has a whole day's comings and goings; elsewhere the town's own shape is drawn out over its hours
   const whole = shape && town === 'lalamusa' ? (shape.until === 23 ? [...DAY_RUSH, ...NIGHT_RUSH] : DAY_RUSH) : null;
-  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1) * (shape?.crowd ?? 1), rush: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : whole ?? TOWNS[town].rush;
+  const base: readonly number[] = festival === 'ramzan' ? IFTAR_RUSH : event?.late ? MATCH_RUSH : whole ?? TOWNS[town].rush;
+  // Friday's prayers empty the road, then everyone comes out together
+  const rush = dayRush(base, day);
+  const crowd = perks.more * TOWNS[town].crowd * (festival ? festivalById(festival).people : 1) * (shape?.crowd ?? 1);
   const span = shape?.seconds ?? MORNING.seconds;
   const luck = 0.92 + random() * 0.16, sky = peopleIn(weather, perks);
   const many = Math.round(MORNING.people * (0.85 + stars * 0.1) * luck * sky * crowd);
@@ -329,6 +338,8 @@ export interface Stall {
   crowd?: number;
   from?: number;
   until?: number;
+  weekday?: number;
+  served?: number;
 }
 
 /** A shelf that will not run out: for trying things where stock is not the question. */
@@ -337,7 +348,7 @@ export const usualStall = (stars: number, weather: Weather = 'clear'): Stall => 
 
 export function openMorning(seed: number, stall: Stall, settings: Settings, heard: readonly string[] = [], guests: readonly Guest[] = []): Morning {
   const random = makeRng(seed);
-  const road = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined, stall.seconds ? { seconds: stall.seconds, crowd: stall.crowd ?? 1, until: stall.until ?? 12 } : undefined);
+  const road = arrivals(random, stall.stars, stall.weather, stall.perks, stall.festival ?? null, stall.town ?? 'lalamusa', stall.event ? eventById(stall.event) : null, stall.ice !== undefined, stall.seconds ? { seconds: stall.seconds, crowd: stall.crowd ?? 1, until: stall.until ?? 12 } : undefined, stall.weekday ?? 1);
   const thirsty = road.thirsty, due = stall.perks.families ? families(road.due, seed, stall.seconds ?? MORNING.seconds, stall.weather) : road.due;
   guests.forEach((g, i) => { const woman = PEOPLE[g.who].woman; due.push({ at: g.at * ((stall.seconds ?? MORNING.seconds) / MORNING.seconds), party: 900 + i, member: 0, woman, takeaway: false, side: woman ? 1 : -1, mind: 0, who: g.who }); });
   due.sort((a, b) => a.at - b.at);
@@ -366,6 +377,8 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     town: stall.town,
     ready: !!stall.ready,
     event: stall.event ?? null,
+    weekday: stall.weekday ?? 1,
+    served: stall.served ?? 0,
     ...(stall.ice !== undefined && { thirsty, ice: stall.ice * ICE.cups }),
     ...(stall.larder && { larder: { ...stall.larder } }),
     ...(stall.seconds && { seconds: stall.seconds, from: stall.from, until: stall.until }),
@@ -463,10 +476,10 @@ export function weatherLines(weather: Exclude<Weather, 'clear'>, perks: Perks): 
 /** Small talk, which half the time is about the weather when there is some. */
 const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? weatherLines(m.weather, m.perks) : usual);
 
-/** The town, and what people in it like and would pay on this particular morning. */
+  /** The town, and what people in it like and would pay on this particular morning. */
 function todays(m: Morning) {
   const town = TOWNS[m.town ?? 'lalamusa'], event = m.event ? eventById(m.event) : null;
-  return { likes: likesOn(town.likes, event), fair: town.fair * (event?.fair ?? 1), tips: event?.tips ?? 0 };
+  return { likes: weatherLikes(town.likes, m.weather, event), fair: town.fair * (event?.fair ?? 1), tips: event?.tips ?? 0 };
 }
 
 /** How near the chai on the stall comes to what people like this morning, spice and brew counted. */
@@ -552,10 +565,11 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     return true;
   };
   let aside: readonly string[] | null = null;
-  if (m.perks.rusk && eats('rusk', m.perks.rusk * dishPull('rusk', m.settings, m.weather, m.event ?? null) * askPull('rusk', m.settings), 'rusk')) countSide(m.tally, 'rusk', askOver('rusk', m.settings));
-  if (m.perks.snacks && theirDie(m, c, 2) < SNACK.odds[m.weather] && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
+  const hunger = weekday(m.weekday ?? 1).food ?? 1;
+  if (m.perks.rusk && eats('rusk', m.perks.rusk * hunger * dishPull('rusk', m.settings, m.weather, m.event ?? null) * askPull('rusk', m.settings), 'rusk')) countSide(m.tally, 'rusk', askOver('rusk', m.settings));
+  if (m.perks.snacks && theirDie(m, c, 2) < Math.min(1, SNACK.odds[m.weather] * hunger) && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
   // one plate and one second drink at the most, and a kulfi on top
-  const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null), had = new Set<Course>();
+  const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null, hunger), had = new Set<Course>();
   for (const id of SIDE_IDS) {
     const { course, good } = SIDES[id];
     if (id === 'rusk' || odds[id] === undefined || had.has(course) || !eats(id, odds[id], good)) continue;
@@ -605,7 +619,7 @@ function shut(m: Morning, out: Happening[]): void {
 /** What the morning so far has made of the stall's name. */
 function verdictOf(m: Morning): number {
   const t = m.tally, judged = t.sold + t.tooDear + t.poorCup + t.gaveUp;
-  return judged ? starsAfter(m.stars, (t.happiness + t.gaveUp * MOOD.longLine) / (t.sold + t.gaveUp + (t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name) : m.stars;
+  return judged ? starsAfter(m.stars, (t.happiness + t.gaveUp * MOOD.longLine) / (t.sold + t.gaveUp + (t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name, m.served ?? 0) : m.stars;
 }
 
 /** The name at closing, with what the day's choices added. */
@@ -626,6 +640,11 @@ export function closeEarly(m: Morning): void {
 
 function stepOne(m: Morning, out: Happening[]): void {
   m.time += STEP;
+  // the runner is back with what was sent for
+  if (m.fetch && m.time >= m.fetch.due) {
+    for (const good of GOOD_IDS) m.shelf[good] += m.fetch.packs[good] * GOODS[good].pack;
+    delete m.fetch;
+  }
   // more has been fetched, or the cup now takes less of what was left
   if (m.soldOut && cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet) >= 1) {
     m.ranOut ??= m.soldOut;

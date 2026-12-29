@@ -47,6 +47,15 @@ test('the shop shows what can be bought first, locked ones next and owned ones l
   };
   assert.ok(at('Radio') < at('After 350 cups sold and 9 days'));
   assert.ok(at('After 350 cups sold and 9 days') < at('Matka of cool water'));
+  assert.match(html, /<span class="tag lock">Locked · After 350 cups sold and 9 days<\/span>/);
+  assert.match(html, /<span class="tag">Yours<\/span>/);
+});
+
+test('a hired helper shows a working tag, and their own name rather than the hiring line', () => {
+  const g: Game = { ...newGame(4, 0), day: 50, since: [30], things: ['bashir'] };
+  const html = panelHtml(view(g, 'helpers'));
+  assert.match(html, /<b>Bashir Chacha <span class="dots"/);
+  assert.match(html, /<span class="tag good">Working<\/span>/);
 });
 
 test('open, the more-needed words count the takings too', () => {
@@ -80,4 +89,30 @@ test('what is not on sale yet never says saving once the money is there', () => 
   saveFor(g, 'charpai');
   const html = panelHtml(view(g, 'comfort'));
   assert.ok(html.includes('Money ready') && !html.includes('Saving 100%') && html.includes('Stop saving'));
+});
+
+test('Plan and Shop show who brings each new thing and why', () => {
+  const matka = THINGS.find((t) => t.id === 'matka')!;
+  const second = { ...newGame(1, 0), day: 2, cash: 2000 } as Game;
+  const plan = panelHtml({ ...view(second, 'stall'), tab: 'today' });
+  assert.ok(plan.includes(`New: ${matka.name}`));
+  assert.ok(plan.includes(`<small class="bringer">${matka.bringer}</small>`));
+
+  const slate = THINGS.find((t) => t.id === 'slate')!;
+  const first = panelHtml({ ...view(newGame(1, 0), 'stall'), tab: 'today' });
+  assert.ok(first.includes(`For your stall: ${slate.name}`));
+  assert.ok(first.includes(`<small class="bringer">${slate.bringer}</small>`));
+
+  const radio = THINGS.find((t) => t.id === 'radio')!;
+  const shop = { ...newGame(5, 0), day: 20, steps: [4, 7], cash: 5000 } as Game;
+  assert.ok(panelHtml(view(shop, 'comfort')).includes(radio.bringer));
+
+  const meter = THINGS.find((t) => t.id === 'meter')!;
+  const big = { ...newGame(2, 0), day: 40, since: [10, 20], steps: [4, 7, 10], things: ['pakka'], cash: 2500 } as Game;
+  const building = panelHtml(view(big, 'building'));
+  assert.ok(building.includes(meter.bringer));
+
+  const next = THINGS.find((t) => t.id === 'bashir2')!;
+  const helpers = { ...newGame(4, 0), day: 50, since: [30], things: ['bashir'] } as Game;
+  assert.ok(panelHtml(view(helpers, 'helpers')).includes(next.bringer));
 });

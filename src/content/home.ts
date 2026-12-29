@@ -18,7 +18,7 @@ export const BACK_HOME: Partial<Record<Who, { asked?: string; met: string; yes?:
     asked: 'slates',
     met: 'Master Akram folds his newspaper. “Lahore ki chai? Yahan wali yaad nahi aati, beta?”',
     yes: 'Master Akram brings two of his children in school uniform. “Inhon ne salaam karna tha.”',
-    no: 'Master Akram is on his way to the station. “Darakht ke neeche ab nau bachay hain. Kabhi aa ke dekhna.”',
+    no: 'Master Akram is on his way to the station. “Station ke paas ab nau bachay hain. Kabhi aa ke dekhna.”',
   },
   amma: {
     asked: 'vet',

@@ -45,7 +45,7 @@ export function zoomHtml(g: Game, what: Thing): string {
   if (what === 'thela') return `<div class="note story">${babaWords(g)}</div>${shut}`;
   if (what === 'tv') return wireOf(g.things, g.wire).resting === 'tv' ? `<h2>The TV is off</h2><p>The neighbour’s wire is carrying your bulbs. It runs only two things at once: choose on Plan, or buy your own meter.</p>${shut}` : `${tvHtml()}${shut}`;
   const left = cupsFrom(shelfNow(g), g.settings.recipe, g.settings.sweet), title = what === 'fridge' ? 'The fridge' : what === 'store' ? 'The pantry' : 'Your shelf';
-  const about = what === 'fridge' ? `It keeps ${roomOf(g.things)} litres of anything cold fresh overnight. ` : what === 'store' ? 'Bought by the sack, so doodh, patti and cheeni cost a tenth less. ' : '';
+  const about = what === 'fridge' ? `It keeps ${roomOf(g.things)} litres of anything cold fresh overnight. ` : what === 'store' ? 'Bought by the sack, so doodh (milk), patti (tea) and cheeni (sugar) cost 15% less. ' : '';
   const jars = keeps(g.things).map((id) => `${EXTRAS[id].name}: ${larderNow(g)[id] ? servings(id, larderNow(g)[id]!) : 'none'}.`).join(' ');
   const goods = GOOD_IDS.filter((id) => id !== 'gur' || g.things.includes('gur')).map((id) => `${GOODS[id].name}: ${amount(id, shelfNow(g)[id])}.`).join(' ');
   return `<h2>${title}</h2>${picture('shelf')}<p>${about}There is enough for ${left} ${left === 1 ? 'cup' : 'cups'}.</p><p class="soft">${goods} ${jars}</p>${shut}`;

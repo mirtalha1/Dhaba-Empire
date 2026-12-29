@@ -1,9 +1,11 @@
 // Which mornings are out of the ordinary. The same seed and day always give the same answer.
 import { EVENTS } from '../content/events.ts';
+import { WEATHER_WANTS } from '../content/economy.ts';
 import type { CityId } from '../content/cities.ts';
 import { festivalOn } from './calendar.ts';
 import type { Recipe } from './cup.ts';
 import { makeRng } from './rng.ts';
+import type { Weather } from './weather.ts';
 
 export type TownEvent = (typeof EVENTS)[number];
 export type EventId = TownEvent['id'];
@@ -13,7 +15,12 @@ const QUIET = 6;
 const SHARE = 0.42;
 
 export function eventOn(day: number, seed: number, city?: CityId, arrived = 1): TownEvent | null {
-  if (day - arrived < QUIET || festivalOn(day)) return null;
+  if (festivalOn(day)) return null;
+  const first = day - arrived;
+  // the first week keeps its own dates: a truck convoy on the third morning, a cricket match on the sixth
+  if (first === 2 && (!city || city === 'shahdara')) return eventById('convoy');
+  if (first === 5 && !city) return eventById('cricket');
+  if (first < QUIET) return null;
   const random = makeRng((seed ^ Math.imul(day, 0x9e3779b1)) >>> 0);
   random();
   if (random() >= SHARE) return null;
@@ -34,3 +41,10 @@ export const eventHelp = (e: TownEvent, things: readonly string[]): string => he
 /** What people like on this day, from what they like on any other. */
 export const likesOn = (usual: readonly number[], e: TownEvent | null): Recipe =>
   usual.map((v, i) => Math.max(1, Math.min(5, v + (e ? e.likes[i] : 0)))) as Recipe;
+
+/** The town's usual cup, moved by this weather and any town event, each bar by at most one step. */
+export const weatherLikes = (usual: readonly number[], weather: Weather, e: TownEvent | null = null): Recipe =>
+  usual.map((v, i) => {
+    const shift = WEATHER_WANTS[weather][i] - WEATHER_WANTS.clear[i] + (e ? e.likes[i] : 0);
+    return Math.max(1, Math.min(5, v + Math.max(-1, Math.min(1, shift))));
+  }) as Recipe;

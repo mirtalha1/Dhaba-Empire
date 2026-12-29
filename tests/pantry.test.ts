@@ -14,8 +14,11 @@ test('the Stock tab opens on the pantry, before, during and after the day', () =
   const g: Game = { ...newGame(5, 0), day: 12, things: ['rusks', 'packets'], larder: { rusk: 7, packet: 0 } };
   const before = panelHtml(view(g));
   assert.match(before, /<h2>Pantry<\/h2>/);
+  assert.match(before, /Shelf covers <b>\d+ cups<\/b> · about <b>\d+<\/b> may want one/);
+  assert.match(before, /<span class="tag warn">Short by/);
   assert.match(before, /7 rusks/);
   assert.match(before, /None left/);
+  assert.match(before, /<span class="tag warn">Out<\/span>/);
   assert.ok(!before.includes('data-buy='), 'nothing is bought in the pantry');
   assert.match(before, /data-do="stock.market"[^>]*>Go to the market/);
   assert.ok(open(g));

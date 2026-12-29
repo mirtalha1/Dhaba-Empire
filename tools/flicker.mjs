@@ -18,7 +18,6 @@ export async function flicker(browser, url) {
     const tall = () => page.evaluate(() => Math.round(document.getElementById('scene').getBoundingClientRect().height));
     const heights = [];
     const open = async (what, fn) => { await act(what, fn); heights.push(`${what} ${await tall()}`); };
-    await act('stock', click('[data-do="topup"]'));
     await act('price tab', click('[data-do="plan.price"]'));
     await act('market', click('[data-do="market"]'));
     await act('stall', click('[data-tab="today"]'));

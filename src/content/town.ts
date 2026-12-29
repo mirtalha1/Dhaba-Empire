@@ -80,7 +80,7 @@ export const PLATES: Record<PlateId, { name: string; why: string; brings: string
 };
 
 export const INTRO = {
-  text: 'Three people are sitting on your front charpai, very straight, the way people sit when they want something. Master Akram has his old school register. Baji Shabana holds the money box, because nobody argues with Baji Shabana. Amma Sakina says she only came to rest her feet. On the first page of the register it says: what this road needs.',
+  text: 'Three people have stopped in front of your stall, very straight, the way people stand when they want something. Master Akram has his old school register. Baji Shabana holds the money box, because nobody argues with Baji Shabana. Amma Sakina says she only came to catch her breath. On the first page of the register it says: what this road needs.',
   quote: 'Beta, sarkar ko gyarah khat likhe. Jawab aik ka aaya: khat mil gaya.',
   by: 'Master Akram',
   how: 'Nobody asks you for anything. What you pay for is built by the road, where you can see it, one at a time.',

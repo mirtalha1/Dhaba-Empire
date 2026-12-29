@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { evening, join, kametiOpen, needy, sizes, swap, TURNS } from '../src/rules/kameti.ts';
+import { INTRO } from '../src/content/kameti.ts';
 import { newGame, type Game } from '../src/rules/game.ts';
 
 const account = () => ({ on: false, fresh: true, more: 0, good: 0, bad: 0, owed: 0, cups: 0, back: 0 });
@@ -9,6 +10,11 @@ function stall(): Game {
   Object.assign(g, { day: 40, cash: 100000, bazaar: { darzi: account(), hajjam: account() } });
   return g;
 }
+
+test('the kameti invitation keeps its paragraphs as text, not raw markup', () => {
+  assert.equal(INTRO.text.length, 2);
+  for (const paragraph of INTRO.text) assert.ok(!/[<>]/.test(paragraph), paragraph);
+});
 
 test('over a round of eight evenings you take out what you put in, whichever slip you drew', () => {
   for (let slip = 0; slip < TURNS; slip++) {

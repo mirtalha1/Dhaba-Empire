@@ -2,18 +2,18 @@
 
 /** What is kept on the shelf. A cup uses as many steps of each as its recipe says. */
 export const GOODS = {
-  milk: { name: 'Doodh (milk)', step: 20, unit: 'ml', pack: 25, rupees: 100, swing: [0.9, 1.15] },
-  patti: { name: 'Patti (tea)', step: 1, unit: 'g', pack: 50, rupees: 100, swing: [0.9, 1.1] },
-  sugar: { name: 'Cheeni (sugar)', step: 6.25, unit: 'g', pack: 40, rupees: 40, swing: [0.85, 1.25] },
+  milk: { name: 'Doodh (milk)', step: 20, unit: 'ml', pack: 25, rupees: 100, swing: [0.9, 1.15], words: ['Thin', 'Light', 'Medium', 'Rich', 'Creamy'] },
+  patti: { name: 'Patti (tea)', step: 1, unit: 'g', pack: 50, rupees: 100, swing: [0.9, 1.1], words: ['Very light', 'Light', 'Medium', 'Strong', 'Very strong'] },
+  sugar: { name: 'Cheeni (sugar)', step: 6.25, unit: 'g', pack: 40, rupees: 40, swing: [0.85, 1.25], words: ['Barely sweet', 'Little', 'Medium', 'Sweet', 'Very sweet'] },
   // sweetens in place of cheeni, the same weight for the same sweetness, at twice the money
-  gur: { name: 'Gur (jaggery)', step: 6.25, unit: 'g', pack: 40, rupees: 80, swing: [0.85, 1.25] },
+  gur: { name: 'Gur (jaggery)', step: 6.25, unit: 'g', pack: 40, rupees: 80, swing: [0.85, 1.25], words: ['Barely sweet', 'Little', 'Medium', 'Sweet', 'Very sweet'] },
 } as const;
 
 /** Gas for one cup, paid out of the takings. */
 export const GAS = 5;
 
-/** The shelf of a brand new stall, in steps: enough for a few cups, not for a whole morning. */
-export const FIRST_SHELF = { milk: 50, patti: 50, sugar: 80, gur: 0 } as const;
+/** The shelf of a brand new stall, in steps: enough for the first morning's likely crowd. */
+export const FIRST_SHELF = { milk: 75, patti: 100, sugar: 80, gur: 0 } as const;
 
 /** What share of the milk left over has turned by the next morning. */
 export const SOURS = 0.5;
@@ -46,75 +46,75 @@ export const STEPS = [{ cups: 0, days: 0 }, { cups: 60, days: 3 }, { cups: 200, 
 export const TARP = { full: 1.02, back: 0.75, shade: 1.12 } as const;
 
 export const THINGS = [
-  { id: 'garland', step: 0, rupees: 150, name: 'Genda garland', does: 'Marigolds along the table. A few more people stop.', more: 1.01 },
-  { id: 'rusks', step: 1, rupees: 700, name: 'Jar of cake rusk', does: 'Some buyers take one with their chai. It comes full, and the market sells more.', rusk: 0.25 },
-  { id: 'packets', step: 1, rupees: 300, name: 'Strips of nimko and biscuits', does: 'Hung up as at any khokha. Some buyers take a packet with their chai, and packets never spoil. It comes with 12.', snacks: 1 },
-  { id: 'slate', step: 0, rupees: 400, name: 'Price slate', does: 'People see the price as they come up, so more stop.', more: 1.05 },
-  { id: 'matka', step: 0, day: 2, rupees: 400, name: 'Matka of cool water', does: 'A free drink of water, so people wait longer in the line. On hot days you can buy ice for it.', patience: 6 },
-  { id: 'sacking', step: 0, day: 3, rupees: 500, name: 'Wet sacking for the milk', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
-  { id: 'radio', step: 1, rupees: 1500, name: 'Radio', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
-  { id: 'board', step: 1, rupees: 800, name: 'CHAI signboard', does: 'Read from far up the road, so more people stop.', more: 1.3 },
-  { id: 'gulab', step: 1, rupees: 300, name: 'Gulab in a painted pot', does: 'A rose by the table. A few more people stop.', more: 1.01 },
-  { id: 'kettle', step: 1, rupees: 1200, name: 'Brass kettle', does: 'Pours quicker, so the line moves faster.', pour: 2.5 },
-  { id: 'burner', step: 1, rupees: 900, name: 'Better burner', does: 'Each cup costs Rs 2 less in gas.', gas: 2 },
-  { id: 'jhandi', step: 2, rupees: 600, name: 'Jhandiyan', does: 'Paper flags on a string, bright from the road. More people stop.', more: 1.01 },
-  { id: 'paint', step: 4, rupees: 5000, name: 'Truck paint for the table', does: 'Painted the way the trucks are. More people stop, and some tip.', more: 1.05, tip: 0.05 },
-  { id: 'elaichi', step: 0, rupees: 300, name: 'Jar of elaichi', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
-  { id: 'adrak', step: 1, rupees: 350, name: 'Basket of adrak', does: 'Ginger for the pot. It warms people up in fog and rain.' },
-  { id: 'gur', step: 3, rupees: 800, name: 'Lump of gur', does: 'Jaggery to sweeten with, in place of cheeni. Best on foggy mornings, and it costs twice as much. Comes with 500 g.' },
-  { id: 'charpai', step: 2, rupees: 1200, name: 'A charpai', does: 'People sit down to drink. More stop, and some tip. In rain it’s put away unless you have a tarpaulin.', more: 1.25, tip: 0.04 },
-  { id: 'chhappar', step: 2, rupees: 2500, name: 'Thatch roof on four posts', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
-  { id: 'nasreen', step: 2, rupees: 3000, name: 'Nasreen Apa and her karahi', does: 'She fries pakoray beside you for Rs 350 a day. They sell best in rain and fog.', pakora: 1 },
-  { id: 'laltain', step: 2, rupees: 900, name: 'A laltain on a stick', does: 'Lit before sunrise, so the early ones see you. More stop.', more: 1.01 },
-  { id: 'charpai2', ch: 2, rupees: 4500, name: 'A second charpai', does: 'Room for two more to sit, and more stop.', more: 1.2, tip: 0.04 },
-  { id: 'charpai3', ch: 3, rupees: 11000, name: 'A third charpai', does: 'Set out in front of the table, so everyone can sit. Many more stop. The tarpaulin does not reach it, so in rain it’s put away.', more: 1.167, tip: 0.04, needs: 'charpai2' },
-  { id: 'slate2', ch: 2, rupees: 10000, name: 'Big slate by the road', does: 'The whole menu in chalk, on legs at the roadside, read from the buses and trucks. It takes the place of the one on the table, and more people stop.', more: 1.067, needs: 'slate' },
-  { id: 'tarp', step: 3, rupees: 2200, name: 'A tarpaulin over the charpais', does: 'Stretched on two bamboos. People stay seated under it in the rain, and fewer stay away in rain, dust or heat.', needs: 'charpai' },
-  { id: 'dari', step: 3, rupees: 600, name: 'A striped dari', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
-  { id: 'tin', step: 4, rupees: 8000, name: 'Tin roof', does: 'Tin sheets in place of the thatch, worth saving for. Nothing drips, and more people stop.', rain: 1, more: 1.1 },
-  { id: 'tawa', step: 2, rupees: 2500, name: 'A tawa for parathas', does: 'Nasreen Apa makes hot parathas for those who came out without breakfast. It comes with atta and ghee for 10.', serves: 'paratha', needs: 'nasreen' },
-  { id: 'nimbu', step: 2, rupees: 1200, name: 'Nimbu and a jug', does: 'Nimbu pani for hot and dusty days. Lemons go soft if they are left over.', serves: 'nimbu' },
-  { id: 'qehwa', ch: 2, rupees: 1800, name: 'A pot for Peshawari qehwa', does: 'Green tea with elaichi, for foggy mornings, rain and weddings.', serves: 'qehwa' },
-  { id: 'samosa', ch: 2, rupees: 4000, name: 'A second karahi, for samose', does: 'Nasreen Apa fills and fries potato samose too.', serves: 'samosa', needs: 'nasreen' },
-  { id: 'mitthu', step: 3, rupees: 800, name: 'Mitthu in a cage', does: 'A green parrot who has learned to say chai. People stop to hear him.', more: 1.01, needs: 'roof' },
-  { id: 'parandi', step: 3, rupees: 300, name: 'Parandi tassels', does: 'Bright tassels along the eaves. A few more stop.', more: 1.01, needs: 'roof' },
-  { id: 'ghari', step: 3, rupees: 400, name: 'An old clock', does: 'People with a bus to catch can see they have time, and wait longer.', patience: 4, needs: 'roof' },
-  { id: 'plant', step: 3, rupees: 500, name: 'Money plant in a bottle', does: 'For barkat, as everyone says. People tip for it.', tip: 0.03, needs: 'roof' },
-  { id: 'diya', step: 3, rupees: 400, name: 'Clay lamps', does: 'Little lamps along the front, lit at dusk. It looks cared for, and people tip.', tip: 0.02 },
-  { id: 'pudina', step: 3, rupees: 500, name: 'A bunch of pudina', does: 'Mint for the pot. It is what people want in the heat.' },
-  { id: 'bulbs', step: 3, rupees: 1200, name: 'Coloured bulbs', does: 'A string of bulbs along the roof. Seen from far off, especially at night. It runs off a wire.', more: 1.01, needs: 'roof' },
-  { id: 'aina', step: 3, rupees: 700, name: 'A truck-art mirror', does: 'For a man to set his turban, or a woman her dupatta. A few more stop.', more: 1.01, needs: 'roof' },
-  { id: 'lassi', step: 3, rupees: 3000, name: 'A lassi matka and dahi', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
+  { id: 'garland', step: 0, rupees: 150, name: 'Genda garland', bringer: 'A flower seller welcomes a new stall with a marigold garland.', does: 'Marigolds along the table. A few more people stop.', more: 1.01 },
+  { id: 'rusks', step: 1, rupees: 700, name: 'Jar of cake rusk', bringer: 'The baker from the bazaar brings a jar of cake rusk for the chai.', does: 'Comes with 10 rusks; refills are sold in the market.', rusk: 0.25 },
+  { id: 'packets', step: 1, rupees: 300, name: 'Strips of nimko and biscuits', bringer: 'A grocer from the corner hangs nimko and biscuit strips, as at any khokha.', does: 'Hung up as at any khokha. Some buyers take a packet with their chai, and packets never spoil. It comes with 12.', snacks: 1 },
+  { id: 'slate', step: 0, rupees: 400, name: 'Price slate', bringer: 'The sign painter from the adda brings a price slate for your new stall.', does: 'People see the price as they come up, so more stop.', more: 1.05 },
+  { id: 'matka', step: 0, day: 2, rupees: 400, name: 'Matka of cool water', bringer: 'The potter from the bus stop leaves a matka for the hot days.', does: 'A free drink of water, so people wait longer in the line. On hot days you can buy ice for it.', patience: 6 },
+  { id: 'sacking', step: 0, day: 3, rupees: 500, name: 'Wet sacking for the milk', bringer: 'The milkman brings wet sacking to cover the can, so less turns overnight.', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
+  { id: 'radio', step: 1, rupees: 1500, name: 'Radio', bringer: 'The barber’s old radio: film songs and the news, so people tip more often.', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
+  { id: 'board', step: 1, rupees: 800, name: 'CHAI signboard', bringer: 'A carpenter at the adda paints a CHAI board, read from far up the road.', does: 'Read from far up the road, so more people stop.', more: 1.3 },
+  { id: 'gulab', step: 1, rupees: 300, name: 'Gulab in a painted pot', bringer: 'A neighbour from the mohalla brings a rose in a painted pot for the table.', does: 'A rose by the table. A few more people stop.', more: 1.01 },
+  { id: 'kettle', step: 1, rupees: 1200, name: 'Brass kettle', bringer: 'The bazaar blacksmith beats out a brass kettle that pours quicker.', does: 'Pours quicker, so the line moves faster.', pour: 2.5 },
+  { id: 'burner', step: 1, rupees: 900, name: 'Better burner', bringer: 'The stove repairman fits a better burner, to save Rs 2 of gas a cup.', does: 'Each cup costs Rs 2 less in gas.', gas: 2 },
+  { id: 'jhandi', step: 2, rupees: 600, name: 'Jhandiyan', bringer: 'A kite seller strings up paper jhandiyan, bright from the road.', does: 'Paper flags on a string, bright from the road. More people stop.', more: 1.01 },
+  { id: 'paint', step: 4, rupees: 5000, name: 'Truck paint for the table', bringer: 'A truck painter from the adda paints the table the way the trucks are.', does: 'Painted the way the trucks are. More people stop, and some tip.', more: 1.05, tip: 0.05 },
+  { id: 'elaichi', step: 0, rupees: 300, name: 'Jar of elaichi', bringer: 'A spice seller from the mandi leaves a jar of cardamom for the pot.', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
+  { id: 'adrak', step: 1, rupees: 350, name: 'Basket of adrak', bringer: 'A farmer from the chak brings a basket of ginger for foggy mornings.', does: 'Ginger for the pot. It warms people up in fog and rain.' },
+  { id: 'gur', step: 3, rupees: 800, name: 'Lump of gur', bringer: 'A sugarcane grower brings a lump of gur to sweeten in place of cheeni (sugar).', does: 'Gur (jaggery) to sweeten with, in place of cheeni (sugar). Best on foggy mornings, and it costs twice as much. Comes with 500 g.' },
+  { id: 'charpai', step: 2, rupees: 1200, name: 'A charpai', bringer: 'A village carpenter carries in a charpai, for people to sit and drink.', does: 'People sit down to drink. More stop, and some tip. In rain it’s put away unless you have a tarpaulin.', more: 1.25, tip: 0.04 },
+  { id: 'chhappar', step: 2, rupees: 2500, name: 'Thatch roof on four posts', bringer: 'The village thatcher puts a thatch roof on four posts for rainy days.', does: 'Far fewer people stay away when it rains.', rain: 0.9 },
+  { id: 'nasreen', step: 2, rupees: 3000, name: 'Nasreen Apa and her karahi', bringer: 'Nasreen Apa from the next gali asks to fry pakoray beside your stove.', does: 'She fries pakoray beside you for Rs 350 a day. They sell best in rain and fog.', pakora: 1 },
+  { id: 'laltain', step: 2, rupees: 900, name: 'A laltain on a stick', bringer: 'A lantern seller hangs a laltain on a stick, lit before sunrise.', does: 'Lit before sunrise, so the early ones see you. More stop.', more: 1.01 },
+  { id: 'charpai2', ch: 2, rupees: 4500, name: 'A second charpai', bringer: 'The carpenter brings a second charpai as the afternoon crowd grows.', does: 'Room for two more to sit, and more stop.', more: 1.2, tip: 0.04 },
+  { id: 'charpai3', ch: 3, rupees: 11000, name: 'A third charpai', bringer: 'A third charpai from the carpenter, for the busiest evenings.', does: 'Set out in front of the table, so everyone can sit. Many more stop. The tarpaulin does not reach it, so in rain it’s put away.', more: 1.167, tip: 0.04, needs: 'charpai2' },
+  { id: 'slate2', ch: 2, rupees: 10000, name: 'Big slate by the road', bringer: 'A signwriter from the GT Road puts up a big slate on legs, read from buses.', does: 'The whole menu in chalk, on legs at the roadside, read from the buses and trucks. It takes the place of the one on the table, and more people stop.', more: 1.067, needs: 'slate' },
+  { id: 'tarp', step: 3, rupees: 2200, name: 'A tarpaulin over the charpais', bringer: 'A tentmaker from the bazaar stretches a tarpaulin over the charpais for rain.', does: 'Stretched on two bamboos. People stay seated under it in the rain, and fewer stay away in rain, dust or heat.', needs: 'charpai' },
+  { id: 'dari', step: 3, rupees: 600, name: 'A striped dari', bringer: 'A weaver from the village spreads a striped dari in front of the table.', does: 'Spread in front of the table, off the dust. People tip for it.', tip: 0.04 },
+  { id: 'tin', step: 4, rupees: 8000, name: 'Tin roof', bringer: 'The tin-sheet man at the adda puts a tin roof over the stall.', does: 'Tin sheets in place of the thatch, worth saving for. Nothing drips, and more people stop.', rain: 1, more: 1.1 },
+  { id: 'tawa', step: 2, rupees: 2500, name: 'A tawa for parathas', bringer: 'Nasreen Apa asks for a tawa to make parathas for those without breakfast.', does: 'Nasreen Apa makes hot parathas for those who came out without breakfast. It comes with atta and ghee for 10.', serves: 'paratha', needs: 'nasreen' },
+  { id: 'nimbu', step: 2, rupees: 1200, name: 'Nimbu and a jug', bringer: 'A lemon grower from the chak brings nimbu and a jug for hot, dusty days.', does: 'Nimbu pani for hot and dusty days. Lemons go soft if they are left over.', serves: 'nimbu' },
+  { id: 'qehwa', ch: 2, rupees: 1800, name: 'A pot for Peshawari qehwa', bringer: 'A Peshawari driver leaves a pot for qehwa, for foggy mornings and weddings.', does: 'Green tea with elaichi, for foggy mornings, rain and weddings.', serves: 'qehwa' },
+  { id: 'samosa', ch: 2, rupees: 4000, name: 'A second karahi, for samose', bringer: 'Nasreen Apa asks for a second karahi to fill and fry potato samose.', does: 'Nasreen Apa fills and fries potato samose too.', serves: 'samosa', needs: 'nasreen' },
+  { id: 'mitthu', step: 3, rupees: 800, name: 'Mitthu in a cage', bringer: 'A parrot seller brings Mitthu, a green parrot who has learned to say chai.', does: 'A green parrot who has learned to say chai. People stop to hear him.', more: 1.01, needs: 'roof' },
+  { id: 'parandi', step: 3, rupees: 300, name: 'Parandi tassels', bringer: 'A wedding tassel seller ties bright parandi along the eaves.', does: 'Bright tassels along the eaves. A few more stop.', more: 1.01, needs: 'roof' },
+  { id: 'ghari', step: 3, rupees: 400, name: 'An old clock', bringer: 'A clock repairman hangs an old clock, for those with a bus to catch.', does: 'People with a bus to catch can see they have time, and wait longer.', patience: 4, needs: 'roof' },
+  { id: 'plant', step: 3, rupees: 500, name: 'Money plant in a bottle', bringer: 'A neighbour brings a money plant in a bottle, for barkat.', does: 'For barkat, as everyone says. People tip for it.', tip: 0.03, needs: 'roof' },
+  { id: 'diya', step: 3, rupees: 400, name: 'Clay lamps', bringer: 'A potter’s boy sets little clay lamps along the front for dusk.', does: 'Little lamps along the front, lit at dusk. It looks cared for, and people tip.', tip: 0.02 },
+  { id: 'pudina', step: 3, rupees: 500, name: 'A bunch of pudina', bringer: 'A farmer from the chak brings mint, what people want in the heat.', does: 'Mint for the pot. It is what people want in the heat.' },
+  { id: 'bulbs', step: 3, rupees: 1200, name: 'Coloured bulbs', bringer: 'An electrician strings coloured bulbs along the roof, seen at night.', does: 'A string of bulbs along the roof. Seen from far off, especially at night. It runs off a wire.', more: 1.01, needs: 'roof' },
+  { id: 'aina', step: 3, rupees: 700, name: 'A truck-art mirror', bringer: 'A mirror seller brings a truck-art mirror for a turban or a dupatta.', does: 'For a man to set his turban, or a woman her dupatta. A few more stop.', more: 1.01, needs: 'roof' },
+  { id: 'lassi', step: 3, rupees: 3000, name: 'A lassi matka and dahi', bringer: 'A dairy farmer sends a lassi matka and dahi for the hot days.', does: 'Lassi for the hot days: fewer people stay away, and many take a glass.', lassi: 1 },
   // the second part of the climb
-  { id: 'bashir', step: 2, rupees: 1600, name: 'Hire Bashir Chacha', does: 'An old chai ustaad. He pours faster than anyone, for Rs 250 a day.', pour: 1.1, wage: 250 },
-  { id: 'dalcheeni', ch: 2, rupees: 1200, name: 'Sticks of dalcheeni', does: 'Cinnamon for the pot. Best when there is a chill.' },
-  { id: 'pakka', ch: 2, rupees: 15000, name: 'A brick room behind the stall', does: 'Walls, shelves and your own painted front. The khokha becomes a dhaba.', more: 1.05, patience: 6, rain: 1 },
-  { id: 'signboard', ch: 2, rupees: 4000, name: 'A truck-art signboard', does: 'Peacocks and your name, made to be read from a moving bus.', more: 1.23, needs: 'pakka' },
-  { id: 'malai', ch: 2, rupees: 1800, name: 'A pan of malai', does: 'A spoon of cream on top of the cup, over whatever is in the pot. Rich, but heavy in the heat.' },
-  { id: 'guddu', step: 2, rupees: 2000, name: 'Hire Guddu', does: 'A quick boy to carry the glasses round, so the line moves faster. People wait happily and tip more, for Rs 200 a day.', patience: 8, tip: 0.04, wage: 200, quick: 0.83 },
-  { id: 'samovar', ch: 2, rupees: 5000, name: 'A samovar', does: 'Pink Kashmiri chai with cream and nuts, for cold mornings and weddings.', kashmiri: 1, needs: 'pakka' },
-  { id: 'tv', ch: 2, rupees: 4500, name: 'A TV', does: 'For cricket and the news. People stop, and stay. It runs off a wire.', more: 1.1, patience: 4, needs: 'pakka' },
-  { id: 'store', ch: 2, rupees: 3500, name: 'A pantry', does: 'Room to buy wholesale: doodh, patti and cheeni cost 15% less.', cheaper: 0.15, needs: 'pakka' },
-  { id: 'tandoor', ch: 2, rupees: 12000, name: 'A clay tandoor', does: 'Hot naan from your own oven. The smell does half the selling.', naan: 1, more: 1.1, needs: 'pakka' },
-  { id: 'meter', step: 3, rupees: 6000, name: 'An electricity meter', does: 'Your own line and lamps over the yard, so you stay open till eleven at night. The bill is Rs 20 a day for each thing it runs.', more: 1.04, needs: 'roof' },
-  { id: 'fridge', ch: 2, rupees: 4500, name: 'A fridge', does: 'Keeps 10 litres of milk, or that much of anything cold, fresh overnight. It runs off a wire.', sours: 0, needs: 'pakka' },
-  { id: 'freezer', ch: 2, rupees: 8000, name: 'A deep freezer', does: 'Holds three times as much as the fridge, and makes two blocks of ice for the matka every night.', needs: 'fridge' },
+  { id: 'bashir', step: 2, rupees: 1600, name: 'Hire Bashir Chacha', bringer: 'Bashir Chacha, who has poured chai for forty years, asks for work behind the kettle.', does: 'An old chai ustaad. He pours faster than anyone, for Rs 250 a day.', pour: 1.1, wage: 250 },
+  { id: 'dalcheeni', ch: 2, rupees: 1200, name: 'Sticks of dalcheeni', bringer: 'A spice seller from Peshawar brings cinnamon sticks for the chill.', does: 'Cinnamon for the pot. Best when there is a chill.' },
+  { id: 'pakka', ch: 2, rupees: 15000, name: 'A brick room behind the stall', bringer: 'The mason builds a brick room behind the stall, so the khokha becomes a dhaba.', does: 'Walls, shelves and your own painted front. The khokha becomes a dhaba.', more: 1.05, patience: 6, rain: 1 },
+  { id: 'signboard', ch: 2, rupees: 4000, name: 'A truck-art signboard', bringer: 'A truck artist makes a signboard with peacocks and your name, for passing buses.', does: 'Peacocks and your name, made to be read from a moving bus.', more: 1.23, needs: 'pakka' },
+  { id: 'malai', ch: 2, rupees: 1800, name: 'A pan of malai', bringer: 'A dairy farmer brings a pan of malai, a spoon of cream on top of the cup.', does: 'A spoon of cream on top of the cup, over whatever is in the pot. Rich, but heavy in the heat.' },
+  { id: 'guddu', step: 2, rupees: 2000, name: 'Hire Guddu', bringer: 'Guddu from the next shop asks to carry the glasses round the tables.', does: 'A quick boy to carry the glasses round, so the line moves faster. People wait happily and tip more, for Rs 200 a day.', patience: 8, tip: 0.04, wage: 200, quick: 0.83 },
+  { id: 'samovar', ch: 2, rupees: 5000, name: 'A samovar', bringer: 'A Kashmiri trader leaves a samovar for pink chai on cold mornings.', does: 'Pink Kashmiri chai with cream and nuts, for cold mornings and weddings.', kashmiri: 1, needs: 'pakka' },
+  { id: 'tv', ch: 2, rupees: 4500, name: 'A TV', bringer: 'A neighbour sells an old TV for cricket and the news, on your borrowed wire.', does: 'For cricket and the news. People stop, and stay. It runs off a wire.', more: 1.1, patience: 4, needs: 'pakka' },
+  { id: 'store', ch: 2, rupees: 3500, name: 'A pantry', bringer: 'The bazaar wholesaler offers a pantry, so doodh (milk), patti (tea) and cheeni (sugar) cost less.', does: 'Room to buy wholesale: doodh (milk), patti (tea) and cheeni (sugar) cost 15% less.', cheaper: 0.15, needs: 'pakka' },
+  { id: 'tandoor', ch: 2, rupees: 12000, name: 'A clay tandoor', bringer: 'A village mason builds a clay tandoor, for hot naan from your own oven.', does: 'Hot naan from your own oven. The smell does half the selling.', naan: 1, more: 1.1, needs: 'pakka' },
+  { id: 'meter', step: 3, rupees: 6000, name: 'An electricity meter', bringer: 'The electrician fits an electricity meter, so the stall stays open till eleven.', does: 'Your own line and lamps over the yard, so you stay open till eleven at night. The bill is Rs 20 a day for each thing it runs.', more: 1.04, needs: 'roof' },
+  { id: 'fridge', ch: 2, rupees: 4500, name: 'A fridge', bringer: 'A shopkeeper sells an old fridge, keeping 10 litres of milk fresh overnight.', does: 'Keeps 10 litres of milk, or that much of anything cold, fresh overnight. It runs off a wire.', sours: 0, needs: 'pakka' },
+  { id: 'freezer', ch: 2, rupees: 8000, name: 'A deep freezer', bringer: 'The second-hand man brings a deep freezer, making ice for the matka.', does: 'Holds three times as much as the fridge, and makes two blocks of ice for the matka every night.', needs: 'fridge' },
   // training the hands: each has two steps, and a bigger wage with each
-  { id: 'nasreen2', ch: 2, rupees: 7500, name: 'A bigger karahi for Nasreen Apa', does: 'The smell carries further and more people stop, for Rs 400 more a day.', wage: 400, needs: 'nasreen', more: 1.03 },
-  { id: 'bashir2', ch: 2, rupees: 5500, name: 'A second kettle for Bashir Chacha', does: 'He keeps two on the boil and pours quicker, for Rs 350 more a day.', pour: 0.9, wage: 350, needs: 'bashir' },
-  { id: 'guddu2', ch: 2, rupees: 6000, name: 'A proper tray for Guddu', does: 'Eight glasses at once, so the line moves faster. People wait longer and tip, for Rs 300 more a day.', patience: 4, tip: 0.03, wage: 300, needs: 'guddu', quick: 0.93 },
-  { id: 'kabab', ch: 3, rupees: 9000, name: 'A flat pan for chapli kabab', does: 'Peshawar style, big as a plate, and the priciest thing on the road. Meat does not keep without a fridge.', serves: 'kabab', needs: 'nasreen' },
-  { id: 'kulfi', ch: 2, rupees: 4500, name: 'A matka of kulfi', does: 'Milk cooked down and frozen on a stick, for hot days. It melts overnight without a fridge.', serves: 'kulfi' },
+  { id: 'nasreen2', ch: 2, rupees: 7500, name: 'A bigger karahi for Nasreen Apa', bringer: 'Nasreen Apa asks for a bigger karahi as the queue for pakoray grows.', does: 'The smell carries further and more people stop, for Rs 400 more a day.', wage: 400, needs: 'nasreen', more: 1.03 },
+  { id: 'bashir2', ch: 2, rupees: 5500, name: 'A second kettle for Bashir Chacha', bringer: 'Bashir Chacha asks for a second kettle, to keep two on the boil.', does: 'He keeps two on the boil and pours quicker, for Rs 350 more a day.', pour: 0.9, wage: 350, needs: 'bashir' },
+  { id: 'guddu2', ch: 2, rupees: 6000, name: 'A proper tray for Guddu', bringer: 'Guddu asks for a proper tray that carries eight glasses at once.', does: 'Eight glasses at once, so the line moves faster. People wait longer and tip, for Rs 300 more a day.', patience: 4, tip: 0.03, wage: 300, needs: 'guddu', quick: 0.93 },
+  { id: 'kabab', ch: 3, rupees: 9000, name: 'A flat pan for chapli kabab', bringer: 'A Peshawari cook sends a flat pan for chapli kabab, big as a plate.', does: 'Peshawar style, big as a plate, and the priciest thing on the road. Meat does not keep without a fridge.', serves: 'kabab', needs: 'nasreen' },
+  { id: 'kulfi', ch: 2, rupees: 4500, name: 'A matka of kulfi', bringer: 'A milk seller brings a matka of kulfi for the hot days.', does: 'Milk cooked down and frozen on a stick, for hot days. It melts overnight without a fridge.', serves: 'kulfi' },
   // and the third
-  { id: 'hall', ch: 3, rupees: 20000, name: 'A family hall upstairs', does: 'Families of three to six go up to sit, mostly later in the day, and order more food. A second stove pours quicker.', more: 1.1, tip: 0.03, patience: 6, families: true, needs: 'pakka' },
-  { id: 'zafran', ch: 3, rupees: 5000, name: 'A tin of zafran', does: 'Saffron for the pot. Costly, and welcome on any day.' },
-  { id: 'nasreen3', ch: 3, rupees: 15000, name: 'A kitchen of her own for Nasreen Apa', does: 'The bazaar comes for her cooking, for Rs 650 more a day.', wage: 650, needs: 'nasreen2', more: 1.03 },
-  { id: 'bashir3', ch: 3, rupees: 14000, name: 'The big samovar kettle for Bashir Chacha', does: 'The fastest hands on the GT Road, for Rs 600 more a day.', pour: 0.75, wage: 600, needs: 'bashir2' },
-  { id: 'guddu3', ch: 3, rupees: 12000, name: 'A uniform and a whistle for Guddu', does: 'A head waiter now. The line moves faster still and tips are the best yet, for Rs 500 more a day.', patience: 4, tip: 0.04, wage: 500, needs: 'guddu2', quick: 0.95 },
-  { id: 'parking', ch: 3, rupees: 9000, name: 'Truck parking', does: 'A place to pull in. The convoys have noticed.', more: 1.3 },
-  { id: 'billboard', ch: 3, rupees: 12000, name: 'A board up the road', does: 'Two miles before they reach you, they are already thinking of chai.', more: 1.19 },
-  { id: 'mural', ch: 3, rupees: 12000, name: 'A peacock on the wall', does: 'Ustaad work, and worth a photograph. People tip for it.', tip: 0.04, needs: 'pakka' },
-  { id: 'generator', ch: 3, rupees: 18000, name: 'A generator', does: 'When the light goes, yours stays. Nobody leaves in the dark.', patience: 6, more: 1.03, needs: 'pakka' },
+  { id: 'hall', ch: 3, rupees: 20000, name: 'A family hall upstairs', bringer: 'The mason takes the roof up to build a family hall for six.', does: 'Families of three to six go up to sit, mostly later in the day, and order more food. A second stove pours quicker.', more: 1.1, tip: 0.03, patience: 6, families: true, needs: 'pakka' },
+  { id: 'zafran', ch: 3, rupees: 5000, name: 'A tin of zafran', bringer: 'A spice trader brings a tin of saffron, welcome on any day.', does: 'Saffron for the pot. Costly, and welcome on any day.' },
+  { id: 'nasreen3', ch: 3, rupees: 15000, name: 'A kitchen of her own for Nasreen Apa', bringer: 'Nasreen Apa asks for a kitchen of her own when the bazaar comes for her cooking.', does: 'The bazaar comes for her cooking, for Rs 650 more a day.', wage: 650, needs: 'nasreen2', more: 1.03 },
+  { id: 'bashir3', ch: 3, rupees: 14000, name: 'The big samovar kettle for Bashir Chacha', bringer: 'Bashir Chacha asks for the big samovar kettle, the fastest hands on the GT Road.', does: 'The fastest hands on the GT Road, for Rs 600 more a day.', pour: 0.75, wage: 600, needs: 'bashir2' },
+  { id: 'guddu3', ch: 3, rupees: 12000, name: 'A uniform and a whistle for Guddu', bringer: 'Guddu asks for a uniform and a whistle, to run the line as head waiter.', does: 'A head waiter now. The line moves faster still and tips are the best yet, for Rs 500 more a day.', patience: 4, tip: 0.04, wage: 500, needs: 'guddu2', quick: 0.95 },
+  { id: 'parking', ch: 3, rupees: 9000, name: 'Truck parking', bringer: 'The chowkidar marks out truck parking after the convoys notice your stall.', does: 'A place to pull in. The convoys have noticed.', more: 1.3 },
+  { id: 'billboard', ch: 3, rupees: 12000, name: 'A board up the road', bringer: 'A hoarding man puts a board two miles up the road, so drivers think of chai.', does: 'Two miles before they reach you, they are already thinking of chai.', more: 1.19 },
+  { id: 'mural', ch: 3, rupees: 12000, name: 'A peacock on the wall', bringer: 'A painter from the bazaar puts a peacock on the wall, worth a photograph.', does: 'Ustaad work, and worth a photograph. People tip for it.', tip: 0.04, needs: 'pakka' },
+  { id: 'generator', ch: 3, rupees: 18000, name: 'A generator', bringer: 'A mechanic from the bazaar brings a generator, so the lights stay on when the bijli goes.', does: 'When the light goes, yours stays. Nobody leaves in the dark.', patience: 6, more: 1.03, needs: 'pakka' },
 ] as const;
 
 /**
@@ -257,6 +257,8 @@ export const MORNING = {
   walkOut: 5,
   /** How long someone waits in line before giving up. */
   patience: 24,
+  /** Seconds for the runner to go to the market and bring more back. */
+  fetch: 5,
   /** How many of those who come by are women, among people on their own. */
   women: 0.3,
   /** How often people come on their own, in twos and in threes. */
@@ -281,8 +283,8 @@ export const FAMILY = {
   sits: 2,
 } as const;
 
-/** How many of the usual passers-by come in each weather. Cold brings people to the kettle, rain keeps them moving. */
-export const WEATHER_PEOPLE = { clear: 1, fog: 1.15, rain: 0.7, heat: 0.7, dust: 0.7 } as const;
+/** How many of the usual passers-by come in each weather. Cold brings people to the kettle; rain keeps most at home. */
+export const WEATHER_PEOPLE = { clear: 1, fog: 1.15, rain: 0.45, heat: 0.7, dust: 0.7 } as const;
 
 export const MOOD = {
   /** What makes a buyer happy: the cup, what it cost them, and how long they stood in line. */
@@ -308,6 +310,18 @@ export const MOOD = {
 } as const;
 
 /**
+ * What people want of the cup each kind of weather, as [milk, patti, sugar] before the town and the town's event
+ * shift it. Clear is the ordinary cup; the others move each bar from it.
+ */
+export const WEATHER_WANTS = {
+  clear: [3, 3, 3],
+  rain: [4, 3, 4],
+  fog: [3, 5, 3],
+  heat: [2, 2, 2],
+  dust: [3, 4, 3],
+} as const;
+
+/**
  * How many times the usual number the stall's things bring. Past `full` the road has mostly noticed already, and each
  * new sign adds less, so that a famous stall is busy and not buried.
  */
@@ -321,5 +335,8 @@ export const NAME = {
   /** How fast a name moves towards what people thought of the morning. */
   pace: 0.16,
 } as const;
+
+/** Old SWELL-style rising cap on stars gained in one morning: until this many cups served, no more than this. */
+export const SWELL = [[150, 0.1], [400, 0.15]] as const;
 
 export const START_CASH = 1500;

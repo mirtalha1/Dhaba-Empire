@@ -4,7 +4,7 @@ import { line, type Mood } from './music.ts';
 import type { Call } from '../views/daylight.ts';
 
 export interface Wishes { music: boolean; effects: boolean; /** A tune picked on the radio; none follows the day. */ tune: Mood | null }
-export type Noise = 'tap' | 'coin' | 'buy' | 'open' | 'close' | 'win' | 'dhol' | 'bleat' | 'salute' | 'call';
+export type Noise = 'tap' | 'coin' | 'buy' | 'open' | 'close' | 'win' | 'dhol' | 'bleat' | 'salute' | 'call' | 'dial' | 'smash';
 
 export const SOUND_KEY = 'chai-dhaba-2-sound';
 export const TUNE_NAMES: readonly { id: Mood; name: string; says: string }[] = [
@@ -36,6 +36,8 @@ export class Sound {
   private k = 0;
   private mood: Mood = 'day';
   private scene: Mood = 'day';
+  /** Music stops for each azan and comes back by itself. */
+  private hushed = false;
 
   /** When each of the sounds from round about is next due, on the audio clock. */
   private due = new Map<Call, number>();
@@ -67,11 +69,18 @@ export class Sound {
     this.tend();
   }
 
+  /** Keeps the music quiet during the azan. */
+  quiet(on: boolean): void {
+    if (on === this.hushed) return;
+    this.hushed = on;
+    this.tend();
+  }
+
   /** Starts, stops or changes the tune as things now stand. */
   tend(): void {
     const ac = this.ac;
     if (!ac) return;
-    const want = this.wishes.tune ?? this.scene, on = this.wishes.music && ac.state === 'running' && !document.hidden;
+    const want = this.wishes.tune ?? this.scene, on = this.wishes.music && ac.state === 'running' && !document.hidden && !this.hushed;
     if (this.timer && (!on || want !== this.mood)) this.stop(on ? 0.5 : 0.12);
     this.mood = want;
     if (on && !this.timer) this.start(1.2);
@@ -210,7 +219,37 @@ export class Sound {
     else if (noise === 'call') { this.beep(784, 0.14, 0, 'triangle', 0.07); this.beep(1047, 0.22, 0.14, 'triangle', 0.07); }
     else if (noise === 'dhol') [0, 0.3, 0.45, 0.75, 1.2, 1.5, 1.65, 1.95].forEach((t, i) => { this.beep(i % 4 === 0 ? 82 : 128, 0.16, t, 'sine', 0.09); this.beep(i % 4 === 0 ? 300 : 620, 0.03, t, 'triangle', 0.02); });
     else if (noise === 'salute') for (const [f, t, long] of [[392, 0, 0.2], [392, 0.22, 0.1], [523, 0.34, 0.3], [659, 0.66, 0.3], [784, 0.98, 0.7]]) { this.beep(f, long, t, 'triangle', 0.07); this.beep(f * 1.5, long, t, 'sine', 0.025); }
+    else if (noise === 'dial') this.dial();
+    else if (noise === 'smash') this.smash();
     else this.bleat();
+  }
+
+  /** Turning the radio dial: a sweep of noise. */
+  private dial(): void {
+    const ac = this.ac!, n = Math.max(32, Math.floor(ac.sampleRate * 0.32)), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const q = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+    q.buffer = b;
+    f.type = 'bandpass';
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.exponentialRampToValueAtTime(3200, t + 0.3);
+    g.gain.setValueAtTime(0.07, t);
+    g.gain.linearRampToValueAtTime(0.0001, t + 0.32);
+    q.connect(f).connect(g).connect(ac.destination);
+    q.start(t);
+  }
+
+  /** The clay pot broken for what is inside it. */
+  private smash(): void {
+    const ac = this.ac!, n = Math.max(30, Math.floor(ac.sampleRate * 0.3)), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp((-i / n) * 9);
+    const q = ac.createBufferSource(), g = ac.createGain();
+    q.buffer = b;
+    g.gain.value = 0.22;
+    q.connect(g).connect(ac.destination);
+    q.start();
+    for (let i = 0; i < 9; i++) this.beep(1500 + Math.random() * 1700, 0.06, 0.05 + i * 0.045, 'square', 0.012);
   }
 
   /** The goat. */

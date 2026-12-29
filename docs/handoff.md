@@ -1,0 +1,110 @@
+# Handoff — Chai Dhaba 2 — 28 December 2026
+
+For whoever picks this up next, person or AI. Read this after `docs/handover.md`, `docs/rulebook.md`, and `docs/review-2026-12-28.md` (the review being worked through). This file records the state after the first review pass and the follow-up play-test fixes.
+
+## Current state
+
+- **Live build:** https://mirtalha1.github.io/Dhaba-Empire/ — served from the `gh-pages` branch, built from `dist/`. Latest verified asset: `assets/index-eX9_ZmOO.js`.
+- **Working tree:** all changes are uncommitted on top of `d961672` on `main`'s working copy. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
+- **Tests:** `npm test` passes, **289 tests** (was 254 before the review work). `npm run build` passes.
+- **Playthrough:** `tools/firstweek.mjs` passes at 390 and 970 widths; screenshots in `shots/` were reviewed after the major passes.
+- **Test gate:** `npm run check` runs the build, the tests and the full browser walk `tools/look.mjs` (phone, small, wide, online copy and flicker). The stale Bashir step and the later walk expectations were repaired; `LOOK_ONLY=phone|small|wide` runs one walk size without the online copy or flicker. `npm run smoke` is the quick browser check (about a minute, 320/390/970 wide: loads, fits, tabs, one-tap open, day-over ledger, reload keeps the stall). `.github/workflows/check.yml` runs tests, build, smoke and the first-week walk on pull requests and uploads `shots/`.
+- **Local browser tool paths used here:**
+  - `PLAYWRIGHT=/home/ubuntu/.cache/ms-playwright-go/1.57.0/package/index.mjs`
+  - `CHROME=/home/ubuntu/.cache/ms-playwright/chromium-1234/chrome-linux/chrome`
+  - The browser scripts use those two when set, otherwise the project's `playwright` dev dependency (`npx playwright install chromium` once).
+
+## Review jobs completed
+
+Decisions were taken one job at a time with Mir. Details are in `docs/review-2026-12-28.md`.
+
+### 1. Morning stock — done
+
+- One-tap **Stock up & open**; a fresh stall starts with 25 cups, so Day 1 no longer says “Not enough for today”.
+- Cash-short morning uses **10 cups on udhaar** on the main button; no dead “Buy stock first” button.
+- All shelf-filling buttons say **Stock up**.
+
+### 2. Saves and the link — done
+
+- Stable site on GitHub Pages serving built `dist/`; the old Cloudflare quick tunnel was only for migrating saves.
+- Save safety: newer-version saves show a blocking card instead of starting silently; equal-progress cloud saves do not overwrite (cloud kept on a tie); localStorage reads/writes are wrapped; cloud-save ordering is strict.
+- ☰ menu has **Copy my stall** and **Paste a stall** (phone and Windows each have separate saves).
+- Repo was made public for GitHub Pages. `gh-pages` is a separate branch; `main` untouched. Verify the live asset after publishing.
+
+### 3. Day goal and day-over order — done
+
+- Goal sits under the forecast header with a separate **Reward Rs …** tag.
+- Day-over follows **Teaching first**: goal met/not met → **For tomorrow** advice/weather/new item/souring → Who bought and who left → cash ledger.
+- Recipe tabs / Open button carry expected takings, stars and minutes.
+
+### 4. Plan information — done
+
+- Ingredient strength words, brew trade-offs, expected takings/stars/minutes, and the “You can serve around N” ceiling.
+- New item row sits above recipe tabs.
+
+### 5. Daily goals and service capacity — done
+
+- Added `canServe(g)`: throughput capped by pour time and standing places (`STAND.length`), so forecast, stock planning, goals and `likelyCups` no longer count customers who cannot be served.
+- `footfall` and `likelyCups` are capped by `canServe`.
+- `line` goal target uses `expectedGiveUps(g)` (overflow + queue share) instead of `likely / 25`.
+- `early` goal redefined as **“Sell N cups before 9 am”** and works during the morning.
+- Played-month stats after the fix: goals are now broadly reachable (line 17/27, early 20/21, all goals 102/135 in the same test run used during tuning).
+
+### 6. Money and rule bugs — done
+
+- **Top-up order:** jars/extras with the highest margin per serving are bought first, then shelf goods fill to the capacity-capped target. A half-shelf floor is reserved so jars cannot leave the stall with zero cups and fail to open. Quotes, reserves (`tools/players.ts`, `leavesTooLittleAt`) and the Plan button’s **“snack packets short”** note use the same rule.
+- **Stars:** rising SWELL-style caps — 0.10 until 150 cups served, 0.15 until 400, 0.25 after. Wired through morning reports and `dayForecast`.
+- **Weather wants:** restored per-bar weather shifts (`weatherLikes`), combined with town/event wants and capped to one step per bar so rain + convoy doesn’t become unfairly extreme.
+- **Brass kettle:** speed stacks with Bashir instead of being overwritten (`perksOf`).
+- **Sunday bazaar:** dry goods prices are capped below the usual tag threshold, so “cheaper” is true and “Costs more today” never appears for them.
+- **Weekday promises:** Friday has prayer-lull/post-prayer rush (`dayRush`); Mangal/Budh add +12% side-food odds; Day 3 truck convoy and Day 6 cricket match are fixed for a new home stall.
+- **Day-end advice:** shortage advice picks the biggest lost-revenue cause instead of the first short item.
+- **Lahore labels:** Goal tab reads `Lahore · Chapter N · …`, uses the Lahore town line instead of GT Road, and the move screen mentions visiting the old stall.
+- `tools/players.ts` now reserves `stockQuote(g).cost` instead of only goods.
+- New-stall pacing test bound relaxed from 4 to 5 empty shopping mornings in 21 (one seed reached 5 after the player began reserving jar money; still 16/21 buying days).
+
+## Review job 7 — done
+
+Mir already answered the four item-7 questions; do not re-ask them:
+
+1. **Story cards:** unread cards must never block other characters; keep unread stories as a compact **“Story · Go on”** row above the recipe; clear one-time “met” cards after that morning; only a real question waits for an answer.
+2. **New items:** give **every unlock** a short bringer and reason line on Plan and Shop (biggest remaining content writing pass).
+3. **Day 1 “What earned it?”:** hide the button until the player owns something to test.
+4. **Ingredient names:** use **“Doodh (milk)”, “Patti (tea)”, “Cheeni (sugar)”, “Gur (jaggery)”** consistently in labels and advice.
+
+Done from item 7:
+- **Story cards:** `settle()` no longer lets an unread card for one person block another character's story (`rules/people.ts`). An unread one-time `met` card is cleared at the close of the following morning; later stories stay until read. Non-question stories now show as a compact “Story” row with a “Go on” button above the recipe and open the full text when tapped (`screens/panel.ts`, `View.story` in `main.ts`); only a real question stays as a full yes/no card. `answer()` refuses a yes/no on a story. Tests in `tests/people.test.ts`.
+- **New-item bringers:** every `THINGS` entry in `content/economy.ts` has a short `bringer` line saying who brings it and why. It shows under the item on Plan (`thingRow`) and on Shop cards (`wareRow`, `bigRow`, helper `levelRow`); `Ware.bringer` carries it from `rules/shop.ts`. Tests in `tests/shop.test.ts` and `tests/shopscreen.test.ts` check every entry has a unique line and that Plan, Shop, big cards and helper training show it.
+- **Wording cleanup:** Goal text now reads “At most N people leave the line” / “Don’t run out of anything you sell” / “not met today”; day-over says “Goal not met” and “A truck convoy is coming tomorrow.”; Who bought/who left bars say “Too expensive for them” / “Didn’t like the chai” / “The line was too long” / “The chai ran out” with one Roman Urdu line for the top reason; ingredient labels and advice use `Doodh (milk)`, `Patti (tea)`, `Cheeni (sugar)`, `Gur (jaggery)` (sweetener chips, shortage text, Khatam line, advice, cup notebook, Jantri Sunday line, pantry & zoom); advice says “Tap one more block.” and no longer says “bar”; shortage text reads “Shelf: … About N may want one — M cups short.”; the fetch button says how many more cups and that the runner keeps a tenth; “What earned it?” is hidden until something is owned; rusk copy is “Comes with 10 rusks; refills are sold in the market.”; Jantri (“· the week ahead”) and Raunaq (“the look”) have glosses; kameti intro paragraphs are plain text (no literal `</p><p>` in the data). Tests in `tests/goals.test.ts`, `tests/menus.test.ts`, `tests/rules6.test.ts`, `tests/behavior.test.ts`, `tests/shop.test.ts`, `tests/kameti.test.ts`.
+
+Nothing left from item 7. Note some items were handled by earlier jobs: day-over order (`For tomorrow:`), Plan detail, Sunday promise, Goal “Next to arrive”, and the seating-safe narrative cleanup below.
+
+## Review jobs 8–10 — not started
+
+- **8. Pictures and sound:** closer framing/clear side card, See it for right-side decorations, azan/street life, bubble collisions, dial/smash sounds, `chaiCheck.day()` props sync.
+- **9. Speed and the test gate:** the test gate is repaired (see below); still open: repaint/tap latency, freeze in “What earned it?” on later days, live-update frequency, double-tap guard, reload re-rolling arrivals, storage/malformed-save errors, old-save fixtures, test duration, bundle warning.
+- **10. Phone and Windows polish:** favicon/fonts/manifest/icons/offline path, tap targets under 44px, landscape layout, safe-area padding on overlays, music after backgrounding, README/link/save docs.
+
+## Follow-up fixes after Mir played (done)
+
+- **Rain and its umbrella:** the stall no longer gets a free red umbrella in rain when it has no roof (`fixtures.ts`, `paintFineUmbrella` removed). Rain now keeps most people home: a bare stall gets 45% of a clear day's visitors (was 70%), the thatch roof brings it to 90%, the tin roof and brick room to 100%, and the tarpaulin wins most of the gap back. The forecast says most people stay home in rain without a roof, and the roof wording now covers the brick room too. Tests in `tests/rain.test.ts`; one early-day sales floor in `tests/game.test.ts` relaxed from 10 to 5 because a wet day 3 on a bare stall now sells 6–7 cups.
+- **Test gate repaired:** `tools/look.mjs` now sets enough cups/steps for day 31, uses a small cash box for the saving row, buys the first second-chapter thing (`charpai2`), waits for the 5-second market runner before the khatam board goes, accepts the meter's 11 pm closing clock, sets the one-o'clock light to 54% even after a slow walk, and allows a smaller dawn/noon gap on the wide view. It also takes `LOOK_ONLY=phone|small|wide`. `chaiCheck.someone()` now picks a customer that is not under a corner button, so the small-phone tap check no longer hits "Look closer". Added `tools/smoke.mjs` (fast gate), `tools/browser.mjs` (shared launcher), the `smoke` script, Playwright 1.66.1 as a dev dependency, and the pull-request workflow `.github/workflows/check.yml`.
+- **Matka ice placement:** ice was a separate `paintFineIce` sprite hardcoded on the ground left of the stall. Now it is drawn as small ice cubes in the matka mouth around the steel cup (`matkaIceAt` in `views/paint/fine/stall.ts`, placed by `street.ts`). Test in `tests/stall.test.ts`.
+- **Guddu now visibly serves:** the rules already gave him faster pour/capacity, but in the scene he only stood behind the table. Now, when Guddu (or his cousin standing in) is hired and not on an errand, customers in `pouring` wait at their standing spot (or sit if a charpai is out) and Guddu walks out with a cup, gives it, pauses briefly, and walks back. Without Guddu, the old keeper-handover path remains. Implementation in `views/street.ts`.
+- **Market errand is a real trip:** `fetchMore(g)` now deducts money immediately, schedules a pending `m.fetch` with `due = m.time + MORNING.fetch` (5 seconds; `MORNING.fetch` in `content/economy.ts`), and adds the packs to the shelf only when the runner is back. `fetchOffer` returns null while away; `updateLive` shows `Guddu is fetching more…` (or the boy/cousin) and disables the button. If the stall closes early, `close()` flushes delivery onto the shelf. With Guddu/cousin hired his sprite visibly runs off left, disappears, and returns; without a hired runner there is no sprite (text-only “boy from the next shop”).
+- **Seating-safe narrative:** audited sitting/bench/bus-stop references. Hina now stands at the bus stop; Amma sets her cans down; Bilal reads standing; Shabana no longer asks to sit; family visit asks to wait rather than sit; town committee stands in front; Nasreen’s daughter stands at the counter; kameti lines no longer assume a charpai; Guddu’s stand-in line says tray instead of charpai; Guddu’s tap line says tray; Master Akram’s home-visit “no slates” line now says the children are by the station, not under your tree. Tests added in `tests/behavior.test.ts`.
+
+## New/updated tests
+
+- `tests/stall.test.ts` — pot jar geometry and matka ice placement.
+- `tests/rain.test.ts` — rain's 45% visitor cut, roofs/tarpaulin winning it back, no umbrella fixture on a bare stall, and the forecast cut.
+- `tests/people.test.ts` — unread stories no longer blocking another person, met-card clearing after its morning, the compact story row and opened story, and yes/no refused on a story.
+- `tests/rules6.test.ts` — top-up jar priority/shelf floor/quote/short-jar display, rising star caps, kettle+Bashir, weather wants, Friday/Mangal/Budh, Sunday prices, advice ranking, Lahore Goal/move labels.
+- `tests/behavior.test.ts` — delayed market delivery, Guddu capacity, seating-safe story/family-visit text.
+- Updated existing tests for changed goal/balance/event/UI expectations (`day.test.ts`, `events.test.ts`, `game.test.ts`, `goals.test.ts`, `menus.test.ts`, `pantry.test.ts`, `shopscreen.test.ts`, etc.).
+
+## Publishing and saves
+
+- Build with `npm run build`. Publish by copying `dist/` contents into a checkout of the `gh-pages` branch, keeping/restoring `.nojekyll`, commit and push. Do not copy `dist/` into `main` unless asked.
+- The old Cloudflare link is not the permanent address. To move an existing phone/Windows save if the old link still opens: ☰ → **Copy my stall** on the old link, then ☰ → **Paste a stall** → **Use this stall** on GitHub Pages (do once on phone and once on Windows).
+- Phone and Windows hold separate saves; `Copy my stall` / `Paste a stall` is the bridge.

@@ -8,7 +8,7 @@ import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineStall, paintFineStoodCot, paintFineTarp, paintFineUmbrella } from './paint/fine/stall.ts';
+import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineStall, paintFineStoodCot, paintFineTarp } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -42,7 +42,6 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   if (has('dari') && rain) add('dari-rolled', b + 2.5, (c, d) => paintFineRolledDari(c, l, d));
   else if (has('dari')) add('dari', 3, (c, d) => paintFineDari(c, l, d));
   if (roof) add(tin ? 'tin' : 'thatch', b + 5, (c, d) => paintFineRoof(c, l, d, tin));
-  else if (rain) add('umbrella', b + 4, (c, d) => paintFineUmbrella(c, l, d));
   // the brick room leaves no space for the clock
   const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => has(id) && !(id === 'ghari' && has('pakka')));
   if (roof && hung.length) add(`hung-${hung.join('+')}`, b + 5.2, (c, d) => paintFineHanging(c, l, d, (id) => hung.includes(id)));

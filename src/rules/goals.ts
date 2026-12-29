@@ -19,6 +19,10 @@ export interface GoalDay {
   rusk: number;
   /** A day that starts at six in the evening has no nine o'clock. */
   evening: boolean;
+  /** Cups the kettle and standing places can serve today. */
+  serve?: number;
+  /** How many are likely to leave the line before their turn. */
+  giveUps?: number;
 }
 
 const KINDS: readonly GoalKind[] = ['cups', 'line', 'rusks', 'early', 'stock'];
@@ -30,16 +34,20 @@ export function goalFor(seed: number, day: number, at: GoalDay): DayGoal {
   let kind = KINDS[turn];
   if ((kind === 'rusks' && !at.rusk) || (kind === 'early' && at.evening)) kind = 'cups';
   // the first days ask for less, while the cup is still being found
-  const target = kind === 'cups' ? Math.max(10, Math.floor((at.likely * (day <= 3 ? 0.7 : 0.9)) / 5) * 5) : kind === 'rusks' ? Math.max(3, Math.round(at.likely * at.rusk * 0.7)) : kind === 'line' ? Math.max(1, Math.round(at.likely / 25)) : 0;
+  const target = kind === 'cups' ? Math.max(10, Math.floor((at.likely * (day <= 3 ? 0.7 : 0.9)) / 5) * 5)
+    : kind === 'rusks' ? Math.max(3, Math.round(at.likely * at.rusk * 0.7))
+    : kind === 'line' ? Math.max(3, at.giveUps ?? Math.round(at.likely * 0.3))
+    : kind === 'early' ? Math.max(2, Math.round(at.likely * 0.12))
+    : 0;
   return { kind, target, reward: Math.min(200, tens(40 + 5 * day)) };
 }
 
 export function goalText(g: DayGoal): string {
   if (g.kind === 'cups') return `Sell ${g.target} cups`;
   if (g.kind === 'rusks') return `Sell ${g.target} rusks`;
-  if (g.kind === 'line') return `No more than ${g.target} give up waiting in the line`;
-  if (g.kind === 'early') return 'Nobody gives up waiting before nine';
-  return 'Do not run out of anything';
+  if (g.kind === 'line') return `At most ${g.target} ${g.target === 1 ? 'person leaves' : 'people leave'} the line`;
+  if (g.kind === 'early') return `Sell ${g.target} cups before 9 am`;
+  return 'Don’t run out of anything you sell';
 }
 
 /** Marks a goal that has just been lost. Called as the day goes. */
@@ -48,7 +56,7 @@ export function watchGoal(m: Morning): void {
   if (!g || g.failed) return;
   if (g.kind === 'line') g.failed = m.tally.gaveUp > g.target;
   else if (g.kind === 'stock') g.failed = !!(m.soldOut ?? m.ranOut);
-  else if (g.kind === 'early') g.failed = m.tally.gaveUp > 0 && hourAt(m, m.time, false) < 9;
+  else if (g.kind === 'early') g.failed = !!(hourAt(m, m.time, false) >= 9 && m.tally.sold < g.target);
 }
 
 /** Whether it is met as things stand. What must hold all day is only met once the day has run its length. */
@@ -64,9 +72,10 @@ export function goalMet(m: Morning): boolean {
 /** How far along it is, in a few words. */
 export function goalSoFar(m: Morning): string {
   const g = m.goal!;
-  if (g.failed) return 'missed today';
+  if (g.failed) return 'not met today';
   if (goalMet(m)) return 'done';
   if (g.kind === 'cups') return `${m.tally.sold} of ${g.target}`;
   if (g.kind === 'rusks') return `${m.tally.rusks ?? 0} of ${g.target}`;
+  if (g.kind === 'early') return `${m.tally.sold} of ${g.target} by 9 am`;
   return 'so far so good';
 }

@@ -11,7 +11,7 @@ import type { EventId } from '../rules/events.ts';
 import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
 import { fixtures } from './fixtures.ts';
 import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFinePrep } from './paint/fine/festive.ts';
-import { atStall, daylight, roadGap, schoolAt, trainAt, type Light } from './daylight.ts';
+import { atStall, azanAt, daylight, roadGap, schoolAt, trainAt, type Light } from './daylight.ts';
 import { spanOf } from '../rules/day.ts';
 import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
@@ -20,7 +20,7 @@ import { SUN, paintFineLand, paintFineSky, paintFineStone, paintFineSun } from '
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson, paintFineScholar } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
 import { STORIES, type Crew } from '../content/crew.ts';
-import { paintFineCup, paintFineIce, paintFineMilkCan, paintFineRoadSlate, paintFineSlate, paintFineTub, ROAD_SLATE, roadSlateAt } from './paint/fine/stall.ts';
+import { matkaIceAt, paintFineCup, paintFineIce, paintFineMilkCan, paintFineRoadSlate, paintFineSlate, paintFineTub, ROAD_SLATE, roadSlateAt } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { paintFineFamilies } from './paint/fine/grow.ts';
 import { paintFineBricks, paintFineWork, townSpot } from './paint/fine/town.ts';
@@ -111,6 +111,12 @@ export class Street extends Phaser.Scene {
   private cook: Actor | null = null;
   /** The old ustaad and the boy, once they are hired. */
   private hands: Actor[] = [];
+  /** Guddu, or whoever stands in for him, with what he is doing on the street. */
+  private guddu: Actor | null = null;
+  private waiterTarget: number | null = null;
+  private waiterHold = 0;
+  private errand: { due: number; phase: 'leave' | 'away' | 'back' } | null = null;
+  private errandFetch: Morning['fetch'] | null = null;
   private vehicles: Vehicle[] = [];
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
@@ -249,6 +255,11 @@ export class Street extends Phaser.Scene {
   private hireHands(): void {
     for (const a of this.hands) { a.sprite.destroy(); a.shadow.destroy(); }
     this.hands = [];
+    this.guddu = null;
+    this.waiterTarget = null;
+    this.waiterHold = 0;
+    this.errand = null;
+    this.errandFetch = null;
     const { stall } = this.place;
     // Baba Karam Din stands behind his cart, once it is uncovered
     if (this.things.some((t) => t.startsWith('thela:') && t !== 'thela:cover')) {
@@ -262,7 +273,7 @@ export class Street extends Phaser.Scene {
     for (const [id, look, dx] of [['bashir', BASHIR, 17], ['guddu', GUDDU, 56]] as const) {
       if (!this.things.includes(id)) continue;
       const a = this.hand(id, id, look, { x: stall.x + dx, y: stall.base - 5 });
-      if (id === 'guddu') a.dir = -1;
+      if (id === 'guddu') { a.dir = -1; this.guddu = a; }
       this.show(a, 'stand');
       a.sprite.setDepth(stall.base - 5);
       a.shadow.setVisible(false);
@@ -308,7 +319,8 @@ export class Street extends Phaser.Scene {
   private layIce(): void {
     const { stall } = this.place, d = this.fine;
     if (!this.ice) { this.iceBlock?.setVisible(false); return; }
-    this.iceBlock = this.put(this.iceBlock, this.texture(`ice-${d}`, () => paintFineIce(d)), stall.x - 8, stall.base + 1, stall.base + 2.5);
+    const at = matkaIceAt(stall);
+    this.iceBlock = this.put(this.iceBlock, this.texture(`ice-${d}`, () => paintFineIce(d)), at.x, at.y, stall.base + 2.5);
   }
 
   private hangSlate(): void {
@@ -360,6 +372,11 @@ export class Street extends Phaser.Scene {
   }
   /** How many are sitting down, for the check that nobody sits out in the rain. */
   sitting(): number { return [...this.actors.values()].filter((a) => a.pose.startsWith('sit')).length; }
+  /** Where Guddu is, for the checks that he serves and runs errands. */
+  gudduInfo(): { x: number; y: number; visible: boolean; serving: boolean; errand: string | null } | null {
+    const a = this.guddu;
+    return a ? { x: a.x, y: a.y, visible: a.sprite.visible, serving: this.waiterTarget !== null, errand: this.errand?.phase ?? null } : null;
+  }
   /** Where on the screen one of these customers can be tapped, for the checks. */
   someone(ids: readonly number[]): { x: number; y: number } | null {
     const { view } = this;
@@ -430,6 +447,17 @@ export class Street extends Phaser.Scene {
   /** Screen pixels in each unit of the street, as it is being looked at. */
   get unit(): number { return this.view.unit; }
 
+  /** The stall, its places, the milestone and what stands beside it, in street units. */
+  private stage(): { left: number; right: number } {
+    const l = this.place, xs = [...l.waiting, ...l.standing].flatMap((s) => [s.x - 8, s.x + 8]);
+    let left = Math.min(...xs, l.stall.x - 20, l.stone.x);
+    let right = Math.max(...xs, l.stall.x + l.stall.width + 54, l.stone.x + 16);
+    const cart = this.things.find((t) => t.startsWith('thela:') && t !== 'thela:cover');
+    if (cart) { const at = thelaAt(l); right = Math.max(right, at.x + at.w + 2); }
+    if (this.board) { const at = roadSlateAt(l); left = Math.min(left, at.x - ROAD_SLATE.w / 2 - 2); }
+    return { left, right };
+  }
+
   /** How big a unit of the street is on screen from each place it is looked at, and how finely it is drawn there. */
   private scaleFor(focus: Focus): { unit: number; fine: number } {
     const { px, dpr } = this.screen;
@@ -437,11 +465,11 @@ export class Street extends Phaser.Scene {
     let unit = px;
     const across = this.across, down = this.place.h * px;
     if (focus === 'stall') {
-      // at least twice as near, and nearer on a tall screen
-      const each = dpr >= 3 ? 3 : 2;
-      // on a low, wide screen not so near that feet fall off the bottom
+      // nearer, but never so near that the queue, the milestone or a thing beside the stall falls outside the picture
+      const each = dpr >= 3 ? 3 : 2, span = this.stage(), fit = across / Math.max(1, span.right - span.left + 4);
       const want = Math.min(down / 70, Math.max(2 * px, Math.min(across / 78, down / 100)));
-      unit = Math.max(1, Math.min(8, Math.floor(want / each + 0.25))) * each;
+      const cap = Math.max(px, fit);
+      unit = Math.max(px, Math.floor(Math.min(want, cap) / each + 0.25) * each);
     } else if (focus === 'stone') {
       // near enough to read, in whole drawn pixels so the letters come out even
       unit = Math.max(4, Math.floor(Math.min(across / 40, down / 34) / size)) * size;
@@ -466,7 +494,8 @@ export class Street extends Phaser.Scene {
     const usual = Math.min(b + 34 - vh, b - 46), hall = this.things.includes('hall');
     // whatever stands on the roof, or on the hall over it
     const high = this.dress.roof ? (hall ? 90 : 64) : hall ? 80 : 0, top = high ? Math.min(usual, Math.max(b - high, b + 28 - vh)) : usual;
-    return { x: within(l.stall.x + 26 - half, l.w - vw), y: within(top, l.h - vh), unit };
+    const span = this.stage(), middle = (span.left + span.right) / 2;
+    return { x: within(middle - half, l.w - vw), y: within(top, l.h - vh), unit };
   }
 
   private aim(): void {
@@ -618,14 +647,19 @@ export class Street extends Phaser.Scene {
   /** The day going by, drawn over everything, so that it is the same from near and far. */
   private sky(): void {
     const l = this.place, k = this.passed, light = daylight(k, this.weather, this.night, this.until);
-    if (this.sun) this.sun.setPosition(this.snap(l.w * light.sun.x), this.snap(l.horizon * (0.12 + 0.86 * light.sun.y))).setTint(light.sun.colour);
+    if (this.sun) {
+      const visible = ((l.w - this.screen.covered) * this.screen.px) / this.view.unit, skyH = Math.max(1, l.horizon - this.view.y);
+      this.sun.setPosition(this.snap(this.view.x + visible * light.sun.x), this.snap(this.view.y + skyH * (0.12 + 0.86 * light.sun.y))).setTint(light.sun.colour);
+    }
     const wash = this.wash.clear(), bands = 18, bh = l.horizon / bands;
     for (let i = 0; i < bands && light.wash > 0.01; i++) wash.fillStyle(blend(light.top, light.low, (i / (bands - 1)) ** 1.15), light.wash).fillRect(0, i * bh, l.w, bh + 0.5);
     const shade = this.shade.clear();
     if (light.tint !== 0xffffff) shade.fillStyle(light.tint, 1).fillRect(0, 0, l.w, l.h);
     this.lamps(light);
     this.distance(k, light);
+    this.poultry();
     this.overhead(k);
+    this.prayer(k);
     this.walkToSchool(k);
     const g = this.tint.clear();
     if (light.glare > 0) g.fillStyle(0xfff8dc, light.glare).fillRect(0, 0, l.w, l.h);
@@ -705,6 +739,36 @@ export class Street extends Phaser.Scene {
     for (let i = 0; i < 7; i++) g.fillStyle(0xf4f1ea, 0.75 - i * 0.09).fillCircle(head - 4 - i * 6, y - 14 - i * 1.6 + Math.sin(this.clock * 3 + i) * 1.2, 2.2 + i * 0.6);
   }
 
+  /** Two hens scratching in the yard once there is a village round the stall. */
+  private poultry(): void {
+    if (this.town !== 'lalamusa' || this.grown < 1) return;
+    const g = this.far, l = this.place;
+    for (const [seed, col] of [[0, 0xf3e3cc], [1, 0xb4532a]] as const) {
+      const x = this.snap(14 + seed * 17 + Math.sin(this.clock * 0.22 + seed * 2) * 4), y = this.snap(l.yard + 7 + seed * 3);
+      const peck = Math.floor(this.clock * 2 + seed * 1.7) % 4 === 0 ? 1 : 0;
+      g.fillStyle(col, 1).fillRect(x, y - 3, 6, 4).fillRect(x + 5, y - 4 - peck, 2, 3);
+      g.fillStyle(0xc4142d, 1).fillRect(x + 6, y - 5 - peck, 2, 1).fillRect(x, y - 2, 2, 1);
+      g.fillStyle(0x6a5248, 1).fillRect(x + 1, y + 1, 1, 2).fillRect(x + 4, y + 1, 1, 2);
+    }
+  }
+
+  /** The azan: soft rings from the minaret loudspeaker, and the pigeons going up. */
+  private prayer(k: number): void {
+    const a = azanAt(k);
+    if (!a || this.town !== 'lalamusa' || this.grown < 2) return;
+    const g = this.airs, l = this.place, mx = l.stall.x + 8, bx = mx + 11.3, by = l.horizon - 44, px = 1 / this.fine;
+    for (let j = 0; j < 2; j++) {
+      const q = (this.clock * 0.7 + j * 0.5) % 1, r = 4 + q * 10;
+      g.fillStyle(0xfffaeb, 0.85 * (1 - q));
+      for (let ai = -3; ai <= 3; ai++) for (const s of [-1, 1]) g.fillRect(this.snap(bx + s * r * Math.cos(ai * 0.22)), this.snap(by + r * Math.sin(ai * 0.22)), px * 1.5, px * 1.5);
+    }
+    for (let i = 0; i < 7; i++) {
+      const q = (this.clock * 0.16 + i * 0.13) % 1, x = this.snap(mx + 2 + Math.sin(i * 2.3 + q * 5) * (8 + q * 26)), y = this.snap(l.horizon - 36 - q * 40 - (i % 3) * 4), flap = Math.floor(this.clock * 8 + i) % 2;
+      g.fillStyle(0xf4efe6, 1).fillRect(x - px, y - flap * px, px, px).fillRect(x + px, y - flap * px, px, px);
+      g.fillStyle(0x8d8796, 1).fillRect(x, y, px, px);
+    }
+  }
+
   /** Birds off to the fields at dawn and home again at dusk, and a kite turning over the road at noon. */
   private overhead(k: number): void {
     const g = this.airs.clear(), l = this.place;
@@ -741,15 +805,24 @@ export class Street extends Phaser.Scene {
   /** Basant: kites over the village, each pulling at its string. */
   private fly(): void {
     const g = this.kites.clear();
-    if (this.festival !== 'basant') return;
     const l = this.place, cols = [0xff5a8a, 0xffd23c, 0x3fbcae, 0x8a6ad0, 0xf4f1e8, 0xe2352f];
     const top = Math.max(12, l.horizon - 92), room = Math.max(20, l.horizon - 34 - top);
-    for (let i = 0; i < 9; i++) {
-      const x = this.snap(((i * 61) % (l.w - 16)) + 8 + Math.sin(this.clock * 0.7 + i * 2) * 6), y = this.snap(top + ((i * 37) % room) + Math.sin(this.clock * 1.3 + i) * 3);
-      const r = 3 + (i % 3);
-      g.lineStyle(1 / this.fine, 0x5a3a2a, 0.5).lineBetween(x, y + r, x - 10 + (i % 2) * 20, l.horizon - 8);
-      g.fillStyle(cols[i % cols.length], 1).fillTriangle(x, y - r, x + r * 0.8, y, x - r * 0.8, y);
-      g.fillStyle(cols[(i + 2) % cols.length], 1).fillTriangle(x - r * 0.8, y, x + r * 0.8, y, x, y + r);
+    if (this.festival === 'basant') {
+      for (let i = 0; i < 9; i++) {
+        const x = this.snap(((i * 61) % (l.w - 16)) + 8 + Math.sin(this.clock * 0.7 + i * 2) * 6), y = this.snap(top + ((i * 37) % room) + Math.sin(this.clock * 1.3 + i) * 3);
+        const r = 3 + (i % 3);
+        g.lineStyle(1 / this.fine, 0x5a3a2a, 0.5).lineBetween(x, y + r, x - 10 + (i % 2) * 20, l.horizon - 8);
+        g.fillStyle(cols[i % cols.length], 1).fillTriangle(x, y - r, x + r * 0.8, y, x - r * 0.8, y);
+        g.fillStyle(cols[(i + 2) % cols.length], 1).fillTriangle(x - r * 0.8, y, x + r * 0.8, y, x, y + r);
+      }
+    } else if (this.town === 'lalamusa' && this.grown >= 2 && this.weather !== 'rain' && this.weather !== 'dust') {
+      // ordinary dry days still have a kite or two over the roofs once the town has grown up
+      for (let i = 0; i < 2; i++) {
+        const x = this.snap(l.w * (i ? 0.68 : 0.24) + Math.sin(this.clock * 0.5 + i * 3) * 7), y = this.snap(l.horizon - 66 - i * 14 + Math.sin(this.clock * 0.8 + i) * 3), r = 2.4;
+        g.lineStyle(1 / this.fine, 0x5a3a2a, 0.35).lineBetween(x, y + r, x + (i ? -8 : 9), l.yard - 2);
+        g.fillStyle(cols[i ? 3 : 0], 0.9).fillTriangle(x, y - r, x + r * 0.8, y, x - r * 0.8, y);
+        g.fillStyle(cols[i ? 1 : 2], 0.9).fillTriangle(x - r * 0.8, y, x + r * 0.8, y, x, y + r);
+      }
     }
   }
 
@@ -1015,6 +1088,85 @@ export class Street extends Phaser.Scene {
     return still.reduce((n, a, i) => n + still.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < 13 && Math.abs(a.y - b.y) < 9).length, 0);
   }
 
+  /** Whether Guddu is here carrying cups round rather than away at the market. */
+  private gudduServing(): boolean { return !!this.guddu && !this.errand; }
+
+  /** Guddu's round: cups to whoever is being served, and the run to the market when the shelf is short. */
+  private stepGuddu(dt: number, open: boolean): void {
+    const a = this.guddu;
+    if (!a) return;
+    const l = this.place, { stall } = l, home = { x: stall.x + 56, y: stall.base - 5 }, edge = l.edge.left;
+    const m = this.morning, frame = Math.floor(this.clock * 7) % 4;
+    if (m?.fetch && m.fetch !== this.errandFetch) {
+      this.errandFetch = m.fetch;
+      this.errand = { due: m.fetch.due, phase: 'leave' };
+      this.waiterTarget = null;
+      this.waiterHold = 0;
+    }
+    if (!open && this.errand && this.errand.phase !== 'back') {
+      this.errand.phase = 'back';
+      a.x = edge.x; a.y = edge.y;
+    }
+    if (this.errand) {
+      const far = Math.hypot(edge.x - home.x, edge.y - home.y);
+      const speed = Math.max(WALK_SPEED * 2, far / 1.1);
+      if (this.errand.phase === 'leave') {
+        if (!this.go(a, edge, null, dt, speed)) {
+          a.sprite.setVisible(true); a.shadow.setVisible(true);
+          this.show(a, `walk${frame}` as Pose);
+          a.sprite.setDepth(Math.round(a.y));
+        } else {
+          a.sprite.setVisible(false); a.shadow.setVisible(false);
+          this.errand.phase = 'away';
+        }
+        return;
+      }
+      if (this.errand.phase === 'away') {
+        if (m?.fetch && m.time < m.fetch.due - far / speed - 0.35) return;
+        a.x = edge.x; a.y = edge.y; a.sprite.setVisible(true); a.shadow.setVisible(true);
+        this.errand.phase = 'back';
+      }
+      if (!this.go(a, home, null, dt, speed)) {
+        a.sprite.setVisible(true); a.shadow.setVisible(true);
+        this.show(a, `walk${frame}` as Pose);
+        a.sprite.setDepth(Math.round(a.y));
+      } else {
+        a.dir = -1; this.show(a, 'stand');
+        a.sprite.setDepth(stall.base - 5); a.shadow.setVisible(false);
+        this.errand = null; this.errandFetch = null;
+      }
+      return;
+    }
+    const target = open && m ? m.customers.find((c) => c.stage === 'pouring' && !c.takeaway && !c.family && c.place) : undefined;
+    if (target) {
+      if (this.waiterTarget !== target.id) { this.waiterTarget = target.id; this.waiterHold = 0; }
+      const spot = spotFor(l, target.place!), side = spot.x < stall.x + stall.width / 2 ? -1 : 1;
+      const at = { x: spot.x + side * 8, y: spot.y + 2 };
+      a.sprite.setVisible(true); a.shadow.setVisible(true);
+      if (!this.go(a, at, null, dt, WALK_SPEED * 1.35)) this.show(a, `carry${frame}` as Pose);
+      else { a.dir = side === 1 ? -1 : 1; this.show(a, 'give'); }
+      a.sprite.setDepth(Math.round(a.y));
+      return;
+    }
+    const just = open && m && this.waiterTarget ? m.customers.find((c) => c.id === this.waiterTarget && c.stage === 'drinking' && !c.family) : undefined;
+    if (just && this.waiterHold < 0.35) {
+      this.waiterHold += dt;
+      a.sprite.setVisible(true); a.shadow.setVisible(true);
+      a.sprite.setDepth(Math.round(a.y));
+      this.show(a, 'give');
+      return;
+    }
+    this.waiterTarget = null; this.waiterHold = 0;
+    a.sprite.setVisible(true); a.shadow.setVisible(true);
+    if (!this.go(a, home, null, dt, WALK_SPEED * 1.5)) {
+      this.show(a, `walk${frame}` as Pose);
+      a.sprite.setDepth(Math.round(a.y));
+    } else {
+      a.dir = -1; this.show(a, 'stand');
+      a.sprite.setDepth(stall.base - 5); a.shadow.setVisible(false);
+    }
+  }
+
   private stepCustomer(c: Customer, a: Actor, dt: number): void {
     const l = this.place;
     const frame = Math.floor(this.clock * 7 + c.id) % 4;
@@ -1045,12 +1197,19 @@ export class Street extends Phaser.Scene {
       if (!this.go(a, spotFor(l, c.place!), null, dt)) pose = step;
       else a.dir = end === 'right' ? -1 : 1;
     } else if (c.stage === 'pouring') {
-      // up to the front of the counter, at the end nearest them
-      if (!this.go(a, l.ends[end], null, dt, WALK_SPEED * 1.3)) pose = step;
-      else {
-        a.dir = end === 'right' ? -1 : 1;
-        // a hand goes out to meet what is handed over
-        if (c.t >= 2.4) pose = 'give';
+      if (this.gudduServing() && !c.takeaway && c.place) {
+        // with Guddu carrying the cups, they wait at their own place and he brings it over
+        const spot = spotFor(l, c.place), cot = this.cotFor(c);
+        if (!this.go(a, spot, cot, dt, WALK_SPEED * 1.35)) pose = step;
+        else { a.dir = end === 'right' ? -1 : 1; pose = cot ? 'sit' : 'stand'; }
+      } else {
+        // up to the front of the counter, at the end nearest them
+        if (!this.go(a, l.ends[end], null, dt, WALK_SPEED * 1.3)) pose = step;
+        else {
+          a.dir = end === 'right' ? -1 : 1;
+          // a hand goes out to meet what is handed over
+          if (c.t >= 2.4) pose = 'give';
+        }
       }
     } else if (c.stage === 'drinking') {
       const spot = spotFor(l, c.place!), cot = this.cotFor(c);
@@ -1203,7 +1362,12 @@ export class Street extends Phaser.Scene {
     // with the tawa on her other side she turns to it and back
     if (this.cook) this.cook.dir = this.things.includes('tawa') && Math.floor(this.clock / 4) % 2 ? -1 : 1;
     if (this.cook) this.show(this.cook, here ? (Math.floor(this.clock * 3) % 2 ? 'wash' : 'wash2') : 'stand');
-    this.hands.forEach((a, i) => this.show(a, cups && (beat + i * 3) % 7 < 3 ? ((beat % 2) ? 'wash' : 'wash2') : 'stand'));
+    // the older hands work at the stall; Guddu has his own round with the tray
+    this.hands.forEach((a, i) => {
+      if (a === this.guddu) return;
+      if (a.key === 'baba') { this.show(a, 'stand'); return; }
+      this.show(a, cups && (beat + i * 3) % 7 < 3 ? ((beat % 2) ? 'wash' : 'wash2') : 'stand');
+    });
     this.traffic(dt);
     this.sky();
     this.fly();
@@ -1211,7 +1375,7 @@ export class Street extends Phaser.Scene {
     for (const c of people) {
       let a = this.actors.get(c.id);
       if (!a) {
-        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.family ? this.door(c) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? l.ends[endFor(spotOf(c.place!))] : spotFor(l, c.place!);
+        const at = c.stage === 'coming' || c.stage === 'leaving' ? (c.side < 0 ? l.edge.left : l.edge.right) : c.family ? this.door(c) : c.stage === 'thinking' ? this.stopFor(c) : c.stage === 'pouring' ? (this.gudduServing() && !c.takeaway && c.place ? spotFor(l, c.place) : l.ends[endFor(spotOf(c.place!))]) : spotFor(l, c.place!);
         const wet = this.weather === 'rain';
         const eid = !c.who && (this.festival === 'eid' || this.festival === 'azha');
         const name = c.who ?? `c${c.look}${c.woman ? 'w' : 'm'}${eid ? '+eid' : ''}`, plain = c.who ? PEOPLE[c.who].look : lookFor(c.look, c.woman);
@@ -1230,6 +1394,7 @@ export class Street extends Phaser.Scene {
       this.remove(a);
       this.actors.delete(id);
     }
+    this.stepGuddu(dt, open);
     this.seatUpstairs();
     this.tend(dt);
     // steam off the kettle

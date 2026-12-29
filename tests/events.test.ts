@@ -9,11 +9,13 @@ import { eventOf, newGame, open, pricesOf, run, topUp, type Game } from '../src/
 
 const days = Array.from({ length: 600 }, (_, i) => i + 1);
 
-test('some mornings are out of the ordinary, none in the first days or on a festival, and every kind comes round', () => {
+test('some mornings are out of the ordinary, the first week has its convoy and cricket, and every kind comes round', () => {
   for (const seed of [1, 7, 99]) {
     const on = days.filter((d) => eventOn(d, seed));
     assert.ok(on.length > days.length * 0.18 && on.length < days.length * 0.35, `${on.length}`);
-    assert.ok(on.every((d) => d > 6 && !festivalOn(d)));
+    assert.ok(on.every((d) => d === 3 || d === 6 || (d > 6 && !festivalOn(d))));
+    assert.equal(eventOn(3, seed)?.id, 'convoy');
+    assert.equal(eventOn(6, seed)?.id, 'cricket');
     assert.deepEqual([...new Set(on.map((d) => eventOn(d, seed)!.id))].sort(), EVENTS.map((e) => e.id).sort());
     assert.ok(days.every((d) => eventOn(d, seed, 'anarkali')?.id !== 'convoy'));
     assert.ok(days.filter((d) => d < 106).every((d) => !eventOn(d, seed, 'anarkali', 100)));

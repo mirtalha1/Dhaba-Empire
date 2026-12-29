@@ -111,6 +111,16 @@ export async function cloudDoc(): Promise<Doc | null> {
 
 export const toCloud = (g: Game): { saves: number; game: string } => ({ saves: g.saves, game: JSON.stringify(g) });
 
+/** The text to copy out for another device or browser. */
+export const stallText = (g: Game): string => JSON.stringify(g);
+
+/** A stall pasted in from another device or browser. Its count carries on from this one, so it is kept when saved. */
+export function pasteStall(text: string, current: Game): Game | 'newer' | null {
+  const got = parse(text);
+  if (!got || got === 'newer') return got;
+  return { ...got, saves: Math.max(typeof got.saves === 'number' ? got.saves : 0, current.saves) };
+}
+
 /**
  * Brings this game and the private copy into step, reading before it ever writes. Hands back the other game when that
  * is the one to carry on with, 'kept' when this one was written, and 'unsure' when nothing could safely be done.
@@ -122,7 +132,7 @@ export async function syncCloud(doc: Doc, mine: Game, fresh: boolean): Promise<G
     const there = parse((snap.data() as { game?: string }).game ?? null);
     // one that cannot be read, or comes from a newer version, is never written over
     if (!there || there === 'newer') return 'unsure';
-    if (fresh || there.saves > mine.saves) return { ...there, saves: Math.max(there.saves, mine.saves) };
+    if (fresh || there.saves >= mine.saves) return { ...there, saves: Math.max(there.saves, mine.saves) };
   } else if (snap.metadata?.fromCache) return 'unsure';
   await doc.set(toCloud(mine));
   return 'kept';

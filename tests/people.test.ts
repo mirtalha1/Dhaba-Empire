@@ -4,9 +4,10 @@ import { PEOPLE, WHO } from '../src/content/characters.ts';
 import { MOOD, NAME, PRICE } from '../src/content/economy.ts';
 import { answer, newGame, open, run, type Game } from '../src/rules/game.ts';
 import { advance, openMorning, spotOf, usualStall, type Settings } from '../src/rules/morning.ts';
-import { cardOf, lessonOn, marketPage, milkFactor, type Guest } from '../src/rules/people.ts';
+import { blankMemories, cardOf, lessonOn, marketPage, milkFactor, settle, type Guest } from '../src/rules/people.ts';
 import { KEEP_APART, apartBy, mayBeBeside } from '../src/rules/places.ts';
 import { parse } from '../src/save.ts';
+import { panelHtml, type View } from '../src/screens/panel.ts';
 import { friends } from '../tools/players.ts';
 
 const settings: Settings = { recipe: [3, 4, 3], price: PRICE.start };
@@ -129,4 +130,63 @@ test('once the later chapters are reached, all six stories can be heard to their
     assert.ok(lowest >= 0);
     assert.ok(HOME.every((who) => !g.people[who].pending));
   }
+});
+
+test('an unread story for one person never blocks another, and a met card clears after its morning', () => {
+  const people = blankMemories();
+  Object.assign(people.master, { met: 1, cups: 4, scene: 2, sceneDay: 2, pending: true });
+  Object.assign(people.amma, { met: 1, cups: 0, scene: 0, sceneDay: 0 });
+  settle(people, [{ who: 'master', off: 0, line: '' }, { who: 'amma', off: 0, line: '' }], 3);
+  assert.equal(people.master.scene, 2, 'the unread part is still waiting');
+  assert.equal(people.master.pending, true);
+  assert.equal(people.amma.scene, 1, 'the other person’s story still comes');
+  assert.equal(people.amma.pending, true);
+  assert.equal(people.amma.sceneDay, 3);
+
+  const question = blankMemories();
+  Object.assign(question.master, { met: 1, cups: 4, scene: 3, sceneDay: 2, pending: true });
+  Object.assign(question.amma, { met: 1, cups: 0, scene: 0, sceneDay: 0 });
+  settle(question, [{ who: 'amma', off: 0, line: '' }], 3);
+  assert.equal(question.master.scene, 3, 'a real question waits for its answer');
+  assert.equal(question.master.pending, true);
+  assert.equal(question.amma.scene, 1, 'and still does not block another person');
+
+  const met = blankMemories();
+  Object.assign(met.painter, { met: 2, cups: 1, scene: 1, sceneDay: 2, pending: true });
+  settle(met, [], 2);
+  assert.equal(met.painter.pending, true, 'the met card is shown on the morning after');
+  settle(met, [], 3);
+  assert.equal(met.painter.pending, false, 'left unread after that morning, it is put away');
+  assert.equal(cardOf('painter', met.painter), null);
+});
+
+test('only a real question waits for an answer; an unread story is a compact row above the recipe', () => {
+  const view = (g: Game, extra: Partial<View> = {}): View => ({
+    g, tab: 'today', plan: 'recipe', shop: 'stall', aisle: 'chai', trying: null, reading: false, changing: false, closing: false,
+    erasing: false, person: null, said: null, looking: false, moving: null, visiting: false, hurry: false, earned: null, ...extra,
+  });
+  const g = newGame(1, 0);
+  Object.assign(g.people.master, { met: 1, cups: 1, scene: 1, sceneDay: 2, pending: true });
+  Object.assign(g.people.amma, { met: 1, cups: 2, scene: 2, sceneDay: 2, pending: true });
+  const page = panelHtml(view(g));
+  assert.match(page, /class="shelf story-row"/);
+  assert.match(page, /data-do="story\.master"/);
+  assert.match(page, /data-do="story\.amma"/);
+  assert.match(page, /<b>Story<\/b>/);
+  assert.match(page, /Go on/);
+  assert.ok(page.indexOf('story-row') < page.indexOf('plan-tabs'), 'the story row sits above the recipe');
+  assert.ok(!page.includes('Thirty-four years'), 'the long story text waits until it is opened');
+  assert.ok(!page.includes('data-do="ans.master.ok"'));
+  const open = panelHtml(view(g, { story: 'master' }));
+  assert.ok(open.includes('Thirty-four years'));
+  assert.match(open, /data-do="ans\.master\.ok"/);
+
+  const q = newGame(1, 0);
+  Object.assign(q.people.master, { met: 1, cups: 4, scene: 3, sceneDay: 6, pending: true });
+  const question = panelHtml(view(q));
+  assert.match(question, /data-do="ans\.master\.yes"/);
+  assert.ok(!question.includes('data-do="story.master"'));
+  assert.equal(answer(g, 'master', 'yes'), false, 'a story is not a question');
+  assert.ok(answer(g, 'master', 'ok'));
+  assert.equal(answer(g, 'master', 'ok'), false);
 });

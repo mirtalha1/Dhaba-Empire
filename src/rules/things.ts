@@ -64,7 +64,7 @@ export function peopleIn(weather: Weather, perks: Perks): number {
 
 export function perksOf(owned: readonly ThingId[]): Perks {
   const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, sides: serves(owned), pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, roof: roofed(owned), tarp: owned.includes('tarp'), wire: 0 };
-  let quick = 1;
+  let quick = 1, staffed: number = MORNING.pour, kettle = 1;
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
     const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; quick?: number; sours?: number; gas?: number; rusk?: number; snacks?: number; rain?: number; pakora?: number; lassi?: number; kashmiri?: number; naan?: number; wage?: number; cheaper?: number; families?: boolean };
@@ -72,7 +72,11 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     out.more *= t.more ?? 1;
     out.patience += t.patience ?? 0;
     out.tip += t.tip ?? 0;
-    out.pour = t.pour ?? out.pour;
+    // the brass kettle quickens whoever is at it; a faster pair of hands does not throw its speed away
+    if (t.pour) {
+      if (thing.id === 'kettle') kettle = MORNING.pour / t.pour;
+      else staffed = Math.min(staffed, t.pour);
+    }
     quick *= t.quick ?? 1;
     out.sours = t.sours ?? out.sours;
     out.gas -= t.gas ?? 0;
@@ -87,6 +91,7 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     out.wage += t.wage ?? 0;
     out.cheaper += t.cheaper ?? 0;
   }
+  out.pour = staffed / kettle;
   if (out.more > CROWD.full) out.more = CROWD.full * (out.more / CROWD.full) ** CROWD.past;
   if (out.sides.includes('nimbu')) out.heat = Math.max(out.heat, NIMBU_HEAT);
   // somebody to carry the glasses leaves the hands at the kettle free to pour

@@ -7,7 +7,7 @@ export const CREW_LINES = {
   keeper: { name: 'You', lines: ['Aao ji, chai tayyar hai!', 'Aaj kya naya lagayein?', 'Dhaba chamakna chahiye!'] },
   bashir: { name: 'Bashir Chacha', lines: ['Bara acha lag raha hai, beta.', 'Mere zamane mein sirf ek kettle thi.', 'Patti aur dalun?'] },
   cook: { name: 'Nasreen Apa', lines: ['Yeh rang acha hai!', 'Pakoray garam hain!', 'Thora saaf bhi kar lo.'] },
-  guddu: { name: 'Guddu', lines: ['Garam chai, garam chai!', 'Ji ustaad, abhi laya!', 'Charpai chamka di, ustaad!'] },
+  guddu: { name: 'Guddu', lines: ['Garam chai, garam chai!', 'Ji ustaad, abhi laya!', 'Tray chamka di, ustaad!'] },
 } as const;
 
 /** Said to you when you tap them: on the way or waiting, and with a glass in hand. */

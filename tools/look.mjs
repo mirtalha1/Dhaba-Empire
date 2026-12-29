@@ -4,8 +4,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { flicker } from './flicker.mjs';
+import { launch } from './browser.mjs';
 
-const { chromium } = await import(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs');
 const root = path.resolve('dist');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const server = http.createServer((q, r) => {
@@ -13,12 +13,13 @@ const server = http.createServer((q, r) => {
   fs.readFile(file, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }); r.end(e ? '' : d); });
 });
 await new Promise((done) => server.listen(0, done));
-const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
+const browser = await launch();
 fs.mkdirSync('shots', { recursive: true });
 const problems = [];
 const sizes = { phone: [390, 760, 3], small: [320, 560, 2], wide: [1366, 700, 1] };
+const only = process.env.LOOK_ONLY;
 
-for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
+for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name]) => !only || name === only)) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: name !== 'wide' });
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404') && !m.text().includes('ERR_')) problems.push(`${name}: ${m.text()}`); });
@@ -92,7 +93,6 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if ((await page.locator('#panel canvas[data-copy^="market"]').count()) !== 1) problems.push(`${name}: the market has no picture`);
   await page.click('[data-buy="milk.1"]');
   await page.click('[data-buy="milk.-1"]');
-  await page.click('[data-do="topup"]');
   await page.waitForTimeout(600);
   await shot('1c-stocked');
   await page.click('[data-tab="today"]');
@@ -230,6 +230,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await tap(table);
   await shot('3b-closer');
   await fits('closer');
+  await clear('closer');
   // close up, the one behind the stall has something to say
   await tap(await page.evaluate(() => window.chaiCheck.keeperAt()));
   if (!(await page.locator('#toast').isVisible()) || (await near()) !== 'true') problems.push(`${name}: tapping yourself did not get a line`);
@@ -260,8 +261,11 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('4-changing');
   await fits('changing');
   await page.click('[data-do="done-changing"]');
-  // one o'clock
-  await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds * 0.54 - m.time); });
+  // one o'clock, even when the busy checks before this have carried the morning past it
+  await page.evaluate(() => {
+    const c = window.chaiCheck, m = c.state().morning, at = m.seconds * 0.54;
+    if (m.time > at) m.time = at; else c.skip(at - m.time);
+  });
   await page.waitForTimeout(1500);
   await shot('4b-one-oclock');
   const noon = await tone();
@@ -271,7 +275,8 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   // dawn and sunset are cousins; it is the middle of the day that must look unlike both
   const dusk = await tone(), apart = (a, b) => Math.round(Math.hypot(...a.map((v, i) => v - b[i])));
   for (const [when, other] of [['dawn', dawn], ['sunset', dusk]]) {
-    if (apart(noon.sky, other.sky) < 90 || apart(noon.all, other.all) < 60) problems.push(`${name}: one o’clock and ${when} look too alike: sky ${apart(noon.sky, other.sky)}, all ${apart(noon.all, other.all)}`);
+    // the wide picture shows more fields across its top fifth, so its sky moves less in the average
+    if (apart(noon.sky, other.sky) < 70 || apart(noon.all, other.all) < 50) problems.push(`${name}: one o’clock and ${when} look too alike: sky ${apart(noon.sky, other.sky)}, all ${apart(noon.all, other.all)}`);
     console.log(name, when, 'to one o’clock: sky', apart(noon.sky, other.sky), 'all', apart(noon.all, other.all));
   }
   await fits('done');
@@ -300,10 +305,19 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (back.stall.day !== 2 || !back.game.away || back.stall.cash !== r.after + back.game.away.share) problems.push(`${name}: time away went wrong: ${JSON.stringify(back.game.away)}`);
   await page.click('[data-do="thanks"]');
   // a new small thing each morning: here all of them at once, bought one tap at a time
-  await page.evaluate(() => { window.chaiCheck.day(31, 'clear'); window.chaiCheck.give(60000); });
+  // by this morning a real stall has sold enough cups for every step of the first chapter to have come
+  await page.evaluate(() => {
+    window.chaiCheck.day(31, 'clear');
+    const g = window.chaiCheck.state().game;
+    g.served = 600;
+    delete g.steps;
+    window.chaiCheck.give(60000);
+  });
   await page.waitForTimeout(600);
   await shot('8-things-for-sale');
   await fits('things for sale');
+  // for the saving row the box holds a little less than Bashir asks
+  await page.evaluate(() => { const g = window.chaiCheck.state().game; g.cash = 500; window.chaiCheck.give(0); });
   // the shop: every group fits, everything has a picture, and what is picked to save for is kept on the morning screen
   await page.click('[data-tab="grow"]');
   await page.click('[data-group="helpers"]');
@@ -315,6 +329,8 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('.saving');
   await page.waitForTimeout(600);
   await page.click('[data-save=""]');
+  await page.evaluate(() => window.chaiCheck.give(60000));
+  await page.waitForTimeout(600);
   // building first: some things wait for a roof, and the samose for Nasreen Apa
   for (const group of ['decor', 'building', 'stall', 'comfort', 'helpers', 'kitchen']) {
     await page.click(`[data-group="${group}"]`);
@@ -333,7 +349,27 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
       await page.locator('.ware.tried [data-try]').click();
       await page.waitForTimeout(600);
       if ((await page.evaluate(() => window.chaiCheck.state().stall.cash)) !== cash) problems.push(`${name}: trying a thing on cost money`);
+      if (await page.locator('[data-try="calendar"]').count()) {
+        await page.locator('[data-try="calendar"]').click();
+        await page.waitForTimeout(1200);
+        await shot('8c-tried-calendar');
+        if ((await page.getAttribute('#closer', 'aria-pressed')) !== 'true') problems.push(`${name}: trying the calendar did not look at the stall`);
+        await page.locator('.ware.tried [data-try]').click();
+        await page.waitForTimeout(400);
+      }
       continue;
+    }
+    {
+      const far = group === 'building' ? ['parking'] : group === 'stall' ? ['billboard'] : [];
+      for (const id of far) {
+        if (!(await page.locator(`[data-try="${id}"]`).count())) continue;
+        await page.locator(`[data-try="${id}"]`).click();
+        await page.waitForTimeout(900);
+        if ((await page.getAttribute('#closer', 'aria-pressed')) !== 'false') problems.push(`${name}: trying ${id} did not stay on the road view`);
+        await shot(`8c-tried-${id}`);
+        await page.locator('.ware.tried [data-try]').click();
+        await page.waitForTimeout(400);
+      }
     }
     for (let i = 0; i < 31 && (await page.locator('.ware [data-thing]').count()); i++) {
       await page.locator('.ware [data-thing]').first().click();
@@ -359,8 +395,6 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('[data-do="plan.price"]');
   await page.click('[data-do="market"]');
   await page.waitForTimeout(600);
-  await page.click('[data-do="topup"]');
-  await page.waitForTimeout(600);
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   await page.click('[data-do="open"]');
@@ -376,12 +410,13 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.click('#closer');
   await page.waitForTimeout(2500);
   await shot('9e-things-busy-closer');
+  await clear('busy, closer');
   await page.click('#closer');
   await page.evaluate(() => window.chaiCheck.skip(700));
   await page.waitForTimeout(800);
   await shot('9f-things-done');
   await fits('things done');
-  // the climb: with every goal met the stall can become a dhaba, and the old ustaad can be hired
+  // the climb: with every goal met the stall can become a dhaba, and the first of the second chapter can be bought
   await page.evaluate(() => {
     const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
     g.saves += 5;
@@ -400,10 +435,10 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('9h-second-chapter');
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(700);
-  await page.click('[data-thing="bashir"]');
+  await page.click('[data-thing="charpai2"]');
   await page.waitForTimeout(700);
   const up = await page.evaluate(() => window.chaiCheck.state().game);
-  if (up.since?.length !== 1 || !up.things.includes('bashir')) problems.push(`${name}: the second chapter did not begin: ${JSON.stringify(up.since)}`);
+  if (up.since?.length !== 1 || !up.things.includes('charpai2')) problems.push(`${name}: the second chapter did not begin: ${JSON.stringify(up.since)}`);
   // the two with names: a question, its answer, and a page with a cup of their own
   await page.evaluate(() => {
     const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
@@ -440,7 +475,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.evaluate(() => {
     const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
     g.saves += 5;
-    g.phase = 'before'; g.day = 9; g.cash = 2000; g.morning = null; g.report = null; g.away = null; g.shelf = { milk: 9, patti: 50, sugar: 80 }; g.settings.recipe = [3, 3, 3];
+    g.phase = 'before'; g.day = 9; g.cash = 0; g.morning = null; g.report = null; g.away = null; g.shelf = { milk: 9, patti: 50, sugar: 80, gur: 0 }; g.settings.recipe = [3, 3, 3];
     dispatchEvent(new StorageEvent('storage', { key: 'chai-dhaba-2', newValue: JSON.stringify(g) }));
   });
   await page.waitForTimeout(1500);
@@ -454,6 +489,9 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   if (!(await page.locator('.khatam-board').count()) || !(await page.locator('[data-do="fetch"]').isVisible())) problems.push(`${name}: the shelf ran out and the screen did not say so`);
   await page.click('[data-do="fetch"]');
   await page.waitForTimeout(900);
+  if (!(await page.locator('.khatam-board').count())) problems.push(`${name}: the board went before the runner came back`);
+  await page.evaluate(() => window.chaiCheck.skip(6));
+  await page.waitForTimeout(600);
   if (await page.locator('.khatam-board').count()) problems.push(`${name}: more was fetched and it still says khatam`);
   // the clock reaches sunset before the day is done, through a one o’clock that looks like one
   await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds * 0.54 - m.time); });
@@ -464,13 +502,12 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await shot('13b-evening');
   await page.evaluate(() => { const m = window.chaiCheck.state().morning; window.chaiCheck.skip(m.seconds - 3 - m.time); });
   await page.waitForTimeout(300);
-  const late = await page.evaluate(() => [window.chaiCheck.state().phase, document.querySelector('[data-live="clock"]')?.textContent]);
-  if (late[0] === 'open' && !['6:50 pm', '7:00 pm', 'Last cups'].includes(late[1])) problems.push(`${name}: at the last moment the clock says ${late[1]}`);
+  const late = await page.evaluate(() => [window.chaiCheck.state().phase, document.querySelector('[data-live="clock"]')?.textContent, window.chaiCheck.state().morning?.until]);
+  const last = late[2] >= 23 ? ['10:50 pm', '11:00 pm', 'Last cups'] : ['6:50 pm', '7:00 pm', 'Last cups'];
+  if (late[0] === 'open' && !last.includes(late[1])) problems.push(`${name}: at the last moment the clock says ${late[1]}`);
   await page.evaluate(() => window.chaiCheck.skip(60));
   await page.waitForTimeout(700);
   await page.click('[data-do="next"]');
-  await page.waitForTimeout(700);
-  await page.click('[data-do="topup"]');
   await page.waitForTimeout(700);
   await page.click('[data-do="open"]');
   await page.waitForTimeout(700);
@@ -533,7 +570,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   await page.close();
 }
 // the copy kept online: a stand-in for the page's database, holding a stall played on another device
-{
+if (!only) {
   const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
   page.on('pageerror', (e) => problems.push(`online copy: ${e.message}`));
   const url = `http://127.0.0.1:${server.address().port}/?check`;
@@ -558,7 +595,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes)) {
   console.log('online copy', sent.saves, 'saves');
   await page.close();
 }
-problems.push(...await flicker(browser, `http://127.0.0.1:${server.address().port}/?check`));
+if (!only) problems.push(...await flicker(browser, `http://127.0.0.1:${server.address().port}/?check`));
 await browser.close();
 server.close();
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }

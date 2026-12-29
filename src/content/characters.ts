@@ -95,7 +95,7 @@ export const PEOPLE: Record<Who, Character> = {
       [['Thori cheeni aur, puttar.', 'Phiki hai, puttar.'], ['Cheeni zyada hai, puttar.', 'Itni meethi? Moti ko pila dun?']],
     ],
     scenes: [
-      { id: 'met', cups: 0, after: 0, title: 'Amma Sakina', text: 'She has walked to eleven houses with her milk before you have lit your stove. She sits down with a sigh that goes on for a while.' },
+      { id: 'met', cups: 0, after: 0, title: 'Amma Sakina', text: 'She has walked to eleven houses with her milk before you have lit your stove. She sets her cans down with a sigh that goes on for a while.' },
       { id: 'buffaloes', cups: 2, after: 2, title: 'Heera and Moti', text: 'She has two buffaloes. Moti gives more milk and has the worse temper. Both are better company, she says, than her son in Karachi.', quote: 'Moti roz awaaz deti hai. Beta mahine mein ek dafa.' },
       { id: 'vet', cups: 4, after: 3, title: 'Moti is not eating', text: 'Her can was half empty today. Moti has not eaten for two days, and the vet in Kharian wants to be paid before he gets on his motorcycle.', ask: { yes: 'Pay the vet', no: 'Say you are sorry', cost: 1200, said: { yes: 'The vet stays all night. In the morning Moti eats, and kicks over a bucket.', no: 'She sits up with Moti for four nights, with gur and ajwain. Moti gets up again, thinner and just as angry.' } } },
       { id: 'calf', cups: 5, after: 4, title: 'A calf called Chai', text: 'Moti has a calf with long eyelashes and no manners, and Amma Sakina has named it Chai. She will not let you pay the full price: milk costs you a tenth less from today.', quote: 'Chai, idhar aa! Dekho, naam pe aati hai.', ifNo: { of: 'vet', title: 'A calf called Chai', text: 'Moti has a calf at last, small and loud, and Amma Sakina has named it Chai. She lets you have your milk for a little less.', quote: 'Chai, idhar aa! Dekho, naam pe aati hai.' } },
@@ -141,7 +141,7 @@ export const PEOPLE: Record<Who, Character> = {
     cup: [4, 2, 2],
     from: 3,
     arrives: [160, 210],
-    hello: ['Saat baje se chal rahi hoon.', 'Teen galiyan abhi baqi hain.', 'Do minute baith lun, bhai.', 'Aaj kisi ne darwaza nahi khola.'],
+    hello: ['Saat baje se chal rahi hoon.', 'Teen galiyan abhi baqi hain.', 'Do minute ruk lun, bhai.', 'Aaj kisi ne darwaza nahi khola.'],
     right: ['Bas, ab teen gali aur chal sakti hoon!', 'Thakan utar gayi.', 'Yeh hui na baat, bhai.', 'Yehi chai har ghar mein milni chahiye.'],
     wrong: [
       [['Doodh thora aur, bhai.', 'Doodh kam hai, bhai.'], ['Doodh zyada hai, bhai.', 'Yeh to kheer ban gayi, bhai.']],
@@ -203,7 +203,7 @@ export const PEOPLE: Record<Who, Character> = {
       [['Cheeni thori aur, bhai jan.', 'Meethi karo, raat lambi hai.'], ['Cheeni zyada hai, bhai jan.', 'Yeh to sharbat hai, bhai jan.']],
     ],
     scenes: [
-      { id: 'met', cups: 0, after: 0, title: 'Bilal', text: 'All day he carries bricks. Afterwards he sits here with a book called Railway Clerk Guide, and his lips move when he reads.' },
+      { id: 'met', cups: 0, after: 0, title: 'Bilal', text: 'All day he carries bricks. Afterwards he reads here from a book called Railway Clerk Guide, and his lips move when he reads.' },
       { id: 'questions', cups: 2, after: 2, title: 'Questions from the book', text: 'Which line leaves Lalamusa for Sargodha? How many minutes may a train be late before somebody has to write it down? You get most of them wrong. He does not.', quote: 'Ghalat, bhai jan. Phir se sochein!' },
       { id: 'fee', cups: 4, after: 3, title: 'The exam form', text: 'The form has to go in tomorrow, with the fee. His father says the roof comes first. His father is not wrong.', ask: { yes: 'Pay the fee', no: 'The roof comes first', cost: 1500, said: { yes: 'He writes his name on the form in very careful letters, and forgets to drink his chai.', no: 'He folds the form and puts it in the book, to mark the page.' } } },
       { id: 'junction', cups: 5, after: 5, title: 'Lalamusa Junction', text: 'Passed! Eleventh out of four thousand. He has a uniform, a stamp and a window at the station, and he has told a whole platform where the good chai is.', quote: 'Agla station: Chai!', ifNo: { of: 'fee', title: 'A red shirt', text: 'He has a porter’s job at the station now. He will sit the exam next year. When passengers ask him about chai, he points at you.' } },
@@ -257,7 +257,7 @@ export const PEOPLE: Record<Who, Character> = {
       [['Thori meethi kar dein.', 'Phiki hai.'], ['Cheeni kam rakhiye.', 'Bohat meethi!']],
     ],
     scenes: [
-      { id: 'met', cups: 0, after: 0, title: 'Hina', text: 'She sits on the edge of the bench with a board on her knees and draws your kettle. She has been sent out to draw “the living city”, and you are what is nearest to the bus stop.' },
+      { id: 'met', cups: 0, after: 0, title: 'Hina', text: 'She stands at the bus stop with a board balanced on one arm and draws your kettle. She has been sent out to draw “the living city”, and you are what is nearest.' },
       { id: 'sketch', cups: 2, after: 2, title: 'Your own face', text: 'She shows you the page. It is you, pouring. You look more tired than you thought, and kinder.', quote: 'Aap hamesha pehle cup dekhte hain, phir banday ko.' },
       { id: 'stall', cups: 4, after: 3, title: 'A wall to paint', text: 'Her final project needs a wall in the open city. Hers would be truck art, but about people who are never put on trucks: a sweeper, a lady health worker, a chai maker. Paint costs money, and it is your wall.', ask: { yes: 'Buy the paint', no: 'Keep your wall', cost: 4000, said: { yes: 'She paints for nine evenings. On the tenth there is a man from a newspaper.', no: 'She finds a wall behind the college. It is a good wall, and nobody walks past it.' } } },
       { id: 'result', cups: 5, after: 4, title: 'In the newspaper', text: 'First in her year. People come to be photographed by the wall and stay for chai, and a few ask which one of the painted faces is you.', quote: 'Ammi ne akhbar ki cutting frame karwai hai!', ifNo: { of: 'stall', title: 'She passed', text: 'She passed, well enough. She still draws your kettle when she is nervous.' } },

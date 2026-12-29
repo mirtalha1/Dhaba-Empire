@@ -141,7 +141,7 @@ export function offer(v: Visit, m: Morning, c: Ctx): Offer {
   if (v.id === 'credit') return { ask: `A truck driver wants ${driverCups(c)} cups on udhaar for all the drivers. “Pakka, kal double dunga.” That is Rs ${driverCups(c) * price * DRIVER.times} tomorrow, if he comes.`, yes: 'Give him credit', no: 'Cash only', cant: lacks(m, driverCups(c)) };
   if (v.id === 'friend') return { ask: `${PEOPLE[v.who!].name} sends a message: no money till the month ends. Send a cup over?`, yes: 'Send it', no: 'Say sorry', cant: lacks(m, 1) };
   if (v.id === 'sipahi') return { ask: 'A policeman says your stall is standing on the road’s land.', yes: 'Chai and Rs 50', no: 'Argue', cant: short(c, 50) ?? lacks(m, 1) };
-  if (v.id === 'family') return { ask: '“Gaari kharab ho gayi. Can the children sit here a while?” A family is stranded on the road.', yes: 'Free chai for all five', no: 'They can sit', cant: lacks(m, 5) };
+  if (v.id === 'family') return { ask: '“Gaari kharab ho gayi. Can the children wait here a while?” A family is stranded on the road.', yes: 'Free chai for all five', no: 'They can wait', cant: lacks(m, 5) };
   if (v.id === 'inspector') return { ask: 'A food inspector: “Kitchen check! Or, you know... chai pani ka kuch?”', yes: 'Show the kitchen', no: `Give him Rs ${sum(c, price, 0.1)}`, cant: undefined };
   if (v.id === 'wallet') return { ask: '“Ustaad, someone left a fat wallet at your stall,” says a rickshaw driver.', yes: 'Find the owner', no: 'Keep it safe here' };
   if (v.id === 'vlogger') { const n = party(c, 0.08, 4, 10); return { ask: `A food vlogger: “Feed me and my crew of ${n} for a video? 200k followers, bhai!”`, yes: 'Feed them all', no: 'Everyone pays', cant: lacks(m, n) }; }
@@ -181,7 +181,7 @@ export function outcome(v: Visit, yes: boolean, m: Morning, c: Ctx): Outcome {
     const won = dice(c, 7) < 0.5, fine = Math.min(150, Math.max(0, c.money));
     return won ? { nudge: 0.02, said: `You held your ground and the stall stayed. ${stars(0.02)}` } : { money: -fine, said: `He wrote you a fine of Rs ${fine}.` };
   }
-  if (v.id === 'family') return yes ? { give: 5, nudge: 0.13, said: `They will tell the whole road about you. ${stars(0.13)}` } : { nudge: 0.02, said: `They rested and moved on. ${stars(0.02)}` };
+  if (v.id === 'family') return yes ? { give: 5, nudge: 0.13, said: `They will tell the whole road about you. ${stars(0.13)}` } : { nudge: 0.02, said: `They waited and moved on. ${stars(0.02)}` };
   if (v.id === 'inspector') {
     if (!yes) return { money: pay(c, sum(c, price, 0.1)), nudge: -0.07, said: `He left smiling. Your customers saw all of it. ${stars(-0.07)}` };
     if (dice(c, 15) < 0.55) return { nudge: 0.12, said: `Spotless. He told everyone in town. ${stars(0.12)}` };
