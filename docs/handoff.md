@@ -1,12 +1,12 @@
 # Handoff — Chai Dhaba 2 — 28 December 2026
 
-For whoever picks this up next, person or AI. Read this after `docs/handover.md`, `docs/rulebook.md`, and `docs/review-2026-12-28.md` (the review being worked through). This file records the state after the first review pass and the follow-up play-test fixes.
+For whoever picks this up next, person or AI. Read this after `docs/handover.md`, `docs/rulebook.md`, and `docs/review-2026-12-28.md` (the review being worked through). This file records the state after the first review pass and the follow-up play-test fixes. The working agreement is in `AGENTS.md`; project-specific workflows live in `.dsh/skills/`.
 
 ## Current state
 
 - **Live build:** https://mirtalha1.github.io/Dhaba-Empire/ — served from the `gh-pages` branch, built from `dist/`. Latest verified asset: `assets/index-eX9_ZmOO.js`.
-- **Working tree:** all changes are uncommitted on top of `d961672` on `main`'s working copy. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
-- **Tests:** `npm test` passes, **289 tests** (was 254 before the review work). `npm run build` passes.
+- **Working tree:** the game work is committed as `6d24105` on `claude/takeover-first-look`. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
+- **Tests:** `npm test` passes, **291 tests** (was 254 before the review work). `npm run build` passes.
 - **Playthrough:** `tools/firstweek.mjs` passes at 390 and 970 widths; screenshots in `shots/` were reviewed after the major passes.
 - **Test gate:** `npm run check` runs the build, the tests and the full browser walk `tools/look.mjs` (phone, small, wide, online copy and flicker). The stale Bashir step and the later walk expectations were repaired; `LOOK_ONLY=phone|small|wide` runs one walk size without the online copy or flicker. `npm run smoke` is the quick browser check (about a minute, 320/390/970 wide: loads, fits, tabs, one-tap open, day-over ledger, reload keeps the stall). `.github/workflows/check.yml` runs tests, build, smoke and the first-week walk on pull requests and uploads `shots/`.
 - **Local browser tool paths used here:**

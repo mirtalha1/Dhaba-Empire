@@ -1,0 +1,74 @@
+# Dhaba Empire — working agreement
+
+Mir plays the game and makes the decisions. You write the code. Mir is not a software
+engineer: use plain everyday English, keep messages short, and explain what changed and
+where to see it. When a decision is needed, ask one question, give your recommendation
+first, and wait.
+
+## Start here
+
+- `docs/handover.md` — the project, how we work, and what is still open.
+- `docs/handoff.md` — the most recent state, review work, test counts, and local
+  browser paths. Keep its current-state lines up to date.
+- `docs/rulebook.md` — mistakes already made and the check for each. Read it before
+  changing anything.
+- `docs/old-game.md` and `reference/old-game/` — where the rebuild differs from the
+  first game. Never edit `reference/old-game/`.
+- `README.md` — commands and the project layout.
+
+## How we work
+
+- One small job at a time. No new work while a reported fault is open.
+- Where the old game and this one differ, do it the old game's way without asking,
+  unless Mir has asked for something else or `docs/old-game.md` says it is different
+  on purpose.
+- Do not merge to `main` and do not publish until Mir has played the change and said
+  yes.
+- No review agents and no parallel code changes unless Mir explicitly asks. A subagent,
+  if used, is a read-only researcher or second opinion; it does not edit the game.
+- When Mir reports a fault, find why it happened, look for the same fault elsewhere,
+  and add a test that measures the thing reported.
+- Never lose a save. Old saves must always load.
+- Do not change `reference/old-game/`, add dependencies, delete unrelated work, or
+  publish without explicit approval.
+- If the browser scripts cannot launch Playwright's Chromium, use the `PLAYWRIGHT`
+  and `CHROME` paths in `docs/handoff.md`. Do not install a browser without asking.
+- Commit a completed job on the current branch as a save point. Never merge,
+  force-push, or rewrite history.
+
+## Code map
+
+- `src/content` — numbers and words.
+- `src/rules` — the game's logic, with no drawing.
+- `src/views` — the picture.
+- `src/screens` — cards and buttons.
+- `src/main.ts` — joins them. `src/save.ts` — saving.
+- Phaser is version 4.3.0. Use the Phaser 4 skills in `node_modules/phaser/skills/`;
+  most online guides are for Phaser 3.
+
+## Project skills
+
+The skills in `.dsh/skills/` hold the detailed workflows:
+
+- `dhaba-change` — one requested change, from code to tested handoff.
+- `dhaba-bug` — reproduce a reported fault, prove it with a test, then fix it.
+- `dhaba-playtest` — play the build at phone and window sizes and inspect the pictures.
+- `dhaba-balance` — measure crowd, prices, helpers, goals and pacing with the pretend
+  players.
+- `phaser-4` — find the installed Phaser 4 documentation before using an engine API.
+- `dhaba-release` — publish only after Mir's explicit yes, then check the live link.
+
+## Done means
+
+- The relevant rulebook checks pass, with new or updated tests for the change.
+- `npm test` and `npm run build` pass.
+- `npm run smoke` passes after a build. Visual or first-week changes also run
+  `node tools/firstweek.mjs`, and you look at the pictures.
+- Crowd, price, helper or pacing changes also run `npm run players` and a long run past
+  day 100.
+- Larger changes run `npm run check` when practical.
+- `docs/handover.md` is updated with the new state. Add a row to `docs/rulebook.md`
+  when the job adds a lasting rule. Keep the current-state lines of `docs/handoff.md`
+  up to date too.
+- The handoff says what changed, where to see it, what was checked, and what Mir should
+  play. Show the important screenshots.

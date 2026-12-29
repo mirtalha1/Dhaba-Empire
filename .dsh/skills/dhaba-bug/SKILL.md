@@ -1,0 +1,32 @@
+---
+name: dhaba-bug
+description: Use when Mir reports something broken, confusing, slow, or not matching what was promised in Dhaba Empire, or when a test fails unexpectedly.
+---
+
+# Dhaba bug
+
+Measure the fault before changing code. Mir should not have to find the cause.
+All paths and commands below are from the repository root.
+
+## Steps
+
+1. Read `AGENTS.md`, `docs/handover.md`, `docs/handoff.md`, the relevant row in
+   `docs/rulebook.md`, and reproduce the problem yourself. Use the real page at the
+   size Mir uses (phone 320 or 390 wide, or a window about 970 wide). Do not ask Mir
+   to click through steps you can run yourself.
+2. If it cannot be reproduced, say what you tried and ask for one concrete observation
+   (device, width, what was tapped, what should have happened). Do not guess-fix.
+3. Write a test that fails for the reported behaviour first; watch it fail for the right
+   reason. For visual or timing faults, add or extend a browser measurement in `tools/`,
+   not just a unit test.
+4. Find the cause before patching. Search for the same mistake elsewhere, as the
+   rulebook asks. Never loosen an existing test just to make it pass.
+5. Fix the cause, run the new test, then `npm test`, `npm run build`, `npm run smoke`,
+   and the relevant first-week, `tools/look.mjs`, or `npm run players` check. If
+   Playwright cannot launch, use the `PLAYWRIGHT` and `CHROME` paths in
+   `docs/handoff.md` instead of installing a browser.
+6. If this is a new class of mistake, add a row to `docs/rulebook.md`. Update
+   `docs/handover.md` and the current-state lines of `docs/handoff.md`.
+7. Commit the fix on the current branch. Do not merge or publish.
+8. Report what was wrong, what changed, how it was measured, and what Mir should try.
+   Do not claim it is fixed without fresh evidence.
