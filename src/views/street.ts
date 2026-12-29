@@ -3,18 +3,18 @@ import { thelaAt } from './paint/fine/thela.ts';
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import { sipsTaken, spotOf, type Customer, type Morning } from '../rules/morning.ts';
-import { BODY, COTS, COVERED, endFor, FRONT, TABLE, wayRound } from '../rules/places.ts';
+import { BODY, besideSpot, COTS, COVERED, endFor, FRONT, TABLE, wayRound } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
 import type { CityId } from '../content/cities.ts';
 import type { EventId } from '../rules/events.ts';
 import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
 import { fixtures } from './fixtures.ts';
-import { BULBS, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFinePrep } from './paint/fine/festive.ts';
+import { BULBS, mandiAt, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFinePrep } from './paint/fine/festive.ts';
 import { atStall, azanAt, daylight, roadGap, schoolAt, TRAIN, trainAt, trainHead, type Light } from './daylight.ts';
 import { LAYER } from './layers.ts';
 import { spanOf } from '../rules/day.ts';
-import { layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
+import { errandRoute, layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
 import { sheet, type Ctx } from './paint/draw.ts';
 import { KEEPER, SPRITE, inRain, lookFor, type Look, type Pose } from './paint/people.ts';
 import { SUN, paintFineLand, paintFineNear, paintFineSky, paintFineStone, paintFineSun, poleXs } from './paint/fine/ground.ts';
@@ -118,7 +118,7 @@ export class Street extends Phaser.Scene {
   private guddu: Actor | null = null;
   private waiterTarget: number | null = null;
   private waiterHold = 0;
-  private errand: { due: number; phase: 'leave' | 'away' | 'back' } | null = null;
+  private errand: { due: number; phase: 'leave' | 'away' | 'back'; leg?: number } | null = null;
   private errandFetch: Morning['fetch'] | null = null;
   private vehicles: Vehicle[] = [];
   private fixed: Phaser.GameObjects.GameObject[] = [];
@@ -573,10 +573,14 @@ export class Street extends Phaser.Scene {
     ];
     const fest = this.festival;
     if (fest) list.push(piece('bunting', l.stall.base + 6, (c) => paintFineBunting(c, l, d, fest)));
-    if (fest && this.prepared) list.push(piece('prep', l.stall.base + 6, (c) => paintFinePrep(c, l, d, fest)));
+    if (fest && this.prepared) list.push(piece('prep', l.stall.base + 3, (c) => paintFinePrep(c, l, d, fest)));
     const event = this.event;
     if (event === 'shaadi') list.push(piece('shamiana', l.stall.base - 14, (c) => paintFineShamiana(c, l, d)));
-    else if (event && event !== 'convoy') list.push(piece('happening', l.stall.base + 6, (c) => paintFineHappening(c, l, d, event)));
+    else if (event && event !== 'convoy') {
+      // the petrol sign stands by the road; the cricket and load-shedding stools stand beside the right end
+      const depth = event === 'petrol' ? l.road - 3 : l.stall.base + 3;
+      list.push(piece('happening', depth, (c) => paintFineHappening(c, l, d, event)));
+    }
     // what the town has built, and the bricks for what it is building: "work:nal", "work:shajar:5", "bricks:van"
     for (const prop of this.props) {
       const [kind, id, stage] = prop.split(':') as [string, WorkId, string | undefined];
@@ -584,10 +588,10 @@ export class Street extends Phaser.Scene {
       else if (kind === 'bricks') list.push(piece(`bricks-${id}`, id === 'pul' ? l.yard + 6 : townSpot(l, id).depth, (c) => paintFineBricks(c, l, d, id)));
     }
     const out = (id: string) => this.props.includes(id);
-    if (out('goat')) list.push(piece('goat', l.stall.base + 9, (c) => paintFineGoat(c, l, d)));
-    if (out('mandi')) list.push(piece('mandi', l.stall.base + 12, (c) => paintFineMandi(c, l, d)));
+    if (out('goat')) list.push(piece('goat', l.stall.base + 4, (c) => paintFineGoat(c, l, d)));
+    if (out('mandi')) for (const i of [0, 1, 2] as const) list.push(piece(`mandi-${i + 1}`, mandiAt(l, i).y, (c) => paintFineMandi(c, l, d, i)));
     if (out('table')) list.push(piece('table', l.stall.base + 16, (c) => paintFineTable(c, l, d)));
-    if (out('balloons')) list.push(piece('balloons', l.stall.base + 12, (c) => paintFineBalloons(c, l, d)));
+    if (out('balloons')) list.push(piece('balloons', l.stall.base + 8, (c) => paintFineBalloons(c, l, d)));
     if (out('flag-small') || out('flag-big')) list.push(piece('flag', l.stall.base + 3, (c) => paintFineFlag(c, l, d, out('flag-big'))));
     return list;
   }
@@ -1166,6 +1170,20 @@ export class Street extends Phaser.Scene {
     return { actorId: who[0], posts: [one('front', posts.front[1]), one('back', posts.back[1])] };
   }
 
+  /**
+   * For the picture check: the mirror at the right end reaches down over the top of the head of a customer taking
+   * a cup. Returns a point in the overlap and a point on the mirror above the head, both in screen pixels. If the
+   * head is in front, the overlap looks like the head; if the mirror is in front (the old fault), it looks like the
+   * mirror.
+   */
+  hangCheck(): { name: 'aina'; inside: Spot; item: Spot }[] {
+    const l = this.place, { x: x0, base: b } = l.stall, { view } = this, dpr = this.screen.dpr;
+    const atScreen = (x: number, y: number): Spot => ({ x: ((x - view.x) * view.unit) / dpr, y: ((y - view.y) * view.unit) / dpr });
+    const at = (end: Spot): boolean => [...this.actors.values()].some((a) => a.sprite.visible && Math.abs(a.x - end.x) < 3 && Math.abs(a.y - end.y) < 3);
+    if (!at(l.ends.right)) return [];
+    return [{ name: 'aina', inside: atScreen(x0 + 57.8, b - 20.5), item: atScreen(x0 + 59.4, b - 25.5) }];
+  }
+
   /** The left and right of the stall's places and of everyone standing at it, in screen pixels, for the checks. */
   reach(): { left: number; right: number } {
     const { view } = this, l = this.place;
@@ -1213,8 +1231,41 @@ export class Street extends Phaser.Scene {
     return out;
   }
 
+  /**
+   * Pairs where a helper rests on a customer: Guddu beside the person whose cup he is handing over, or any of the
+   * hands standing at a waiting, drinking, water or returning body. Guddu's own target is allowed to be close; a
+   * neighbour is not. Walking helpers and walking customers are left to `overlaps()`'s walking rule.
+   */
+  helperOverlaps(): { a: string; b: number; ax: number; ay: number; bx: number; by: number; aStage: string; bStage: string }[] {
+    const m = this.morning, atHome = (a: Actor): boolean => a.pose === 'stand' || a.pose === 'wash' || a.pose === 'wash2';
+    const helpers: { key: string; a: Actor }[] = [];
+    if (this.keeper && atHome(this.keeper)) helpers.push({ key: 'keeper', a: this.keeper });
+    if (this.cook && atHome(this.cook)) helpers.push({ key: 'cook', a: this.cook });
+    for (const a of this.hands) {
+      if (this.errand) continue;
+      if (a === this.guddu && this.waiterTarget !== null && a.pose === 'give') helpers.push({ key: 'guddu', a });
+      else if (a !== this.guddu && atHome(a)) helpers.push({ key: a.key, a });
+      else if (a === this.guddu && this.waiterTarget === null && atHome(a)) helpers.push({ key: 'guddu', a });
+    }
+    const people = [...this.actors.entries()].flatMap(([id, a]) => {
+      const c = m?.customers.find((x) => x.id === id);
+      if (!c || c.family || !a.sprite.visible) return [];
+      const place = this.resting(c, a), resting = !!place && Math.hypot(a.x - place.x, a.y - place.y) < 1, returning = c.stage === 'leaving' && !!a.glass;
+      return [{ id, a, c, resting, returning }];
+    });
+    const out: { a: string; b: number; ax: number; ay: number; bx: number; by: number; aStage: string; bStage: string }[] = [];
+    for (const h of helpers) for (const p of people) {
+      if (h.key === 'guddu' && this.waiterTarget === p.id) continue;
+      if (!(p.resting || p.returning)) continue;
+      if (Math.abs(h.a.x - p.a.x) < BODY.x && Math.abs(h.a.y - p.a.y) < BODY.y) {
+        out.push({ a: h.key, b: p.id, ax: Math.round(h.a.x * 10) / 10, ay: Math.round(h.a.y * 10) / 10, bx: Math.round(p.a.x * 10) / 10, by: Math.round(p.a.y * 10) / 10, aStage: h.a.pose, bStage: p.c.stage });
+      }
+    }
+    return out;
+  }
+
   /** How many pairs of people are drawn on top of one another, for the check that nobody is. */
-  crowding(): number { return this.overlaps().length; }
+  crowding(): number { return this.overlaps().length + this.helperOverlaps().length; }
 
   /** Whether Guddu is here carrying cups round rather than away at the market. */
   private gudduServing(): boolean { return !!this.guddu && !this.errand; }
@@ -1223,45 +1274,55 @@ export class Street extends Phaser.Scene {
   private stepGuddu(dt: number, open: boolean): void {
     const a = this.guddu;
     if (!a) return;
-    const l = this.place, { stall } = l, home = { x: stall.x + 56, y: stall.base - 5 }, edge = l.edge.left;
+    const l = this.place, { stall } = l, home = { x: stall.x + 56, y: stall.base - 5 }, route = errandRoute(l);
     const m = this.morning, frame = Math.floor(this.clock * 7) % 4;
     if (m?.fetch && m.fetch !== this.errandFetch) {
       this.errandFetch = m.fetch;
-      this.errand = { due: m.fetch.due, phase: 'leave' };
+      this.errand = { due: m.fetch.due, phase: 'leave', leg: 0 };
       this.waiterTarget = null;
       this.waiterHold = 0;
+      // if he was out among the guests, he starts the run from home so he never cuts through the counter front
+      if (Math.hypot(a.x - home.x, a.y - home.y) > 0.5) { a.x = home.x; a.y = home.y; }
     }
     if (!open && this.errand && this.errand.phase !== 'back') {
       this.errand.phase = 'back';
-      a.x = edge.x; a.y = edge.y;
+      this.errand.leg = 0;
+      a.x = route.back[0].x; a.y = route.back[0].y;
     }
     if (this.errand) {
-      const far = Math.hypot(edge.x - home.x, edge.y - home.y);
-      const speed = Math.max(WALK_SPEED * 2, far / 1.1);
+      // the run goes behind the table and out past the left of the field, never across the queue or the ends
+      const run = route.back.reduce((n, p, i, all) => (i ? n + Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0);
+      const speed = Math.max(WALK_SPEED * 2, run / 1.1);
       if (this.errand.phase === 'leave') {
-        if (!this.go(a, edge, null, dt, speed)) {
+        const i = this.errand.leg ?? 0, to = route.leave[i];
+        if (!this.go(a, to, null, dt, speed)) {
           a.sprite.setVisible(true); a.shadow.setVisible(true);
           this.show(a, `walk${frame}` as Pose);
           a.sprite.setDepth(Math.round(a.y));
-        } else {
+        } else if (i + 1 >= route.leave.length) {
           a.sprite.setVisible(false); a.shadow.setVisible(false);
-          this.errand.phase = 'away';
+          this.errand.phase = 'away'; this.errand.leg = 0;
+        } else {
+          this.errand.leg = i + 1;
         }
         return;
       }
       if (this.errand.phase === 'away') {
-        if (m?.fetch && m.time < m.fetch.due - far / speed - 0.35) return;
-        a.x = edge.x; a.y = edge.y; a.sprite.setVisible(true); a.shadow.setVisible(true);
-        this.errand.phase = 'back';
+        if (m?.fetch && m.time < m.fetch.due - run / speed - 0.35) return;
+        a.x = route.back[0].x; a.y = route.back[0].y; a.sprite.setVisible(true); a.shadow.setVisible(true);
+        this.errand.phase = 'back'; this.errand.leg = 0;
       }
-      if (!this.go(a, home, null, dt, speed)) {
+      const i = this.errand.leg ?? 0, to = route.back[i];
+      if (!this.go(a, to, null, dt, speed)) {
         a.sprite.setVisible(true); a.shadow.setVisible(true);
         this.show(a, `walk${frame}` as Pose);
         a.sprite.setDepth(Math.round(a.y));
-      } else {
+      } else if (i + 1 >= route.back.length) {
         a.dir = -1; this.show(a, 'stand');
         a.sprite.setDepth(stall.base - 5); a.shadow.setVisible(false);
         this.errand = null; this.errandFetch = null;
+      } else {
+        this.errand.leg = i + 1;
       }
       return;
     }
@@ -1269,10 +1330,14 @@ export class Street extends Phaser.Scene {
     if (target) {
       if (this.waiterTarget !== target.id) { this.waiterTarget = target.id; this.waiterHold = 0; }
       const spot = spotFor(l, target.place!), side = spot.x < stall.x + stall.width / 2 ? -1 : 1;
-      const at = { x: spot.x + side * 8, y: spot.y + 2 };
+      // stand beside the person being served, on a side clear of the neighbours (the target itself is not in the way)
+      const occupied: Spot[] = [];
+      for (const [id, o] of this.actors) if (id !== target.id && o.sprite.visible) occupied.push({ x: o.x, y: o.y });
+      for (const h of [this.keeper, this.cook, ...this.hands]) if (h && h !== a && h.sprite.visible) occupied.push({ x: h.x, y: h.y });
+      const at = besideSpot(spot, occupied, side);
       a.sprite.setVisible(true); a.shadow.setVisible(true);
       if (!this.go(a, at, null, dt, WALK_SPEED * 1.35)) this.show(a, `carry${frame}` as Pose);
-      else { a.dir = side === 1 ? -1 : 1; this.show(a, 'give'); }
+      else { a.dir = at.x > spot.x ? -1 : 1; this.show(a, 'give'); }
       a.sprite.setDepth(Math.round(a.y));
       return;
     }

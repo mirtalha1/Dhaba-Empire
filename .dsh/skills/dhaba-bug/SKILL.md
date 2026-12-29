@@ -22,6 +22,11 @@ All paths and commands below are from the repository root.
    (or an existing one extended). Looking at a random screenshot is not a check; a check
    that only counts people standing still misses cups being handed over or coming back,
    the water beat and layer order.
+   If the fault is about a bought thing, decoration, work, roof, cot, helper or event/festival
+   prop, add it to `src/views/review.ts` and the all-items scene in `tools/stage.mjs` rather
+   than only a one-off scene, and add a pixel sample if it overlaps a person. A standing
+   piece that is sorted at a fixed height instead of its feet line is caught by
+   `tests/review.test.ts`; a new fixture name with no owner fails it too.
 4. Find the cause before patching. Search for the same mistake elsewhere, as the
    rulebook asks. Never loosen an existing test just to make it pass.
 5. Fix the cause, run the new test, then `npm run ready` (which runs `npm run stage`). For a visual, layout or larger

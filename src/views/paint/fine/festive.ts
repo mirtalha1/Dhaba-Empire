@@ -94,7 +94,8 @@ export function paintFineBunting(c: Ctx, l: Layout, d: number, festival: Festiva
 /** The thing made ready for a festival, on a low stool by the table. */
 export function paintFinePrep(c: Ctx, l: Layout, d: number, festival: FestivalId): void {
   const { x: x0, width: w, base } = l.stall;
-  const x = x0 + w + 4, b = base + 6;
+  // beside the right end of the table, on the line just behind whoever stands there to take a cup
+  const x = x0 + w + 4, b = base + 3;
   edged(c, d, (p) => {
     for (const leg of [x + 1, x + 13]) p.rect(leg, b - 5, 1, 5, C.dwood);
     p.rect(x, b - 6.2, 15, 1.4, C.wood);
@@ -132,7 +133,8 @@ export function paintFinePrep(c: Ctx, l: Layout, d: number, festival: FestivalId
 
 /** The goat that waits by the tree before Bari Eid, a garland round its neck. */
 export function paintFineGoat(c: Ctx, l: Layout, d: number): void {
-  const x = 4, b = l.stall.base + 9;
+  // by the left field, behind the waiting line so a waiting person is drawn in front of it
+  const x = 4, b = l.stall.base + 4;
   edged(c, d, (p) => {
     p.line([[x + 1.4, b - 1], [x, b]], 0.4, C.dwood).rect(x - 0.4, b - 5, 0.9, 5, C.dwood);
     p.line([[x + 0.2, b - 4.6], [x + 6, b - 3], [x + 14, b - 8]], 0.3, '#c99a4a');
@@ -173,7 +175,8 @@ export function paintFineTable(c: Ctx, l: Layout, d: number): void {
 
 /** The man with the balloons, on the days of Eid. */
 export function paintFineBalloons(c: Ctx, l: Layout, d: number): void {
-  const x = l.stall.x + l.stall.width + 34, b = l.stall.base + 12;
+  // beside the first right-hand waiting place, a step behind it so the waiter is in front
+  const x = l.stall.x + l.stall.width + 34, b = l.stall.base + 8;
   edged(c, d, (p) => {
     p.rect(x - 2, b - 6, 1.6, 6, '#3a3048').rect(x + 1, b - 6, 1.6, 6, '#3a3048');
     p.poly([[x - 3, b - 5], [x - 2.4, b - 15], [x + 3, b - 15], [x + 3.6, b - 5]], '#2fa39a');
@@ -186,10 +189,20 @@ export function paintFineBalloons(c: Ctx, l: Layout, d: number): void {
   });
 }
 
-/** The mandi: animals tied to pegs across the yard, waiting to be looked over. */
-export function paintFineMandi(c: Ctx, l: Layout, d: number): void {
-  const b = l.stall.base + 10;
-  [[l.stall.x + l.stall.width + 14, b - 8], [l.stall.x + l.stall.width + 34, b + 1], [l.stall.x - 46, b + 2]].forEach(([x, y], i) => edged(c, d, (p) => {
+/** Where each mandi animal stands and the line its feet are on; behind the queue, not in its places. */
+export function mandiAt(l: Layout, i: 0 | 1 | 2): { x: number; y: number } {
+  const base = l.stall.base;
+  return [
+    { x: l.stall.x + l.stall.width + 14, y: base + 2 },
+    { x: l.stall.x + l.stall.width + 34, y: base + 4 },
+    { x: l.stall.x - 46, y: base + 4 },
+  ][i];
+}
+
+/** The mandi: animals tied to pegs across the yard, waiting to be looked over. Each is its own piece on its own line. */
+export function paintFineMandi(c: Ctx, l: Layout, d: number, which: 0 | 1 | 2): void {
+  const { x, y } = mandiAt(l, which), i = which;
+  edged(c, d, (p) => {
     const coat = ['#f1e7d4', '#8a5229', '#4a3a40'][i], patch = ['#8a5229', '#f1e7d4', '#cbb89a'][i], size = [0.8, 1, 1.15][i];
     const at = (dx: number, dy: number): [number, number] => [x + dx * size, y + dy * size];
     p.line([at(1, -1), at(0, 0)], 0.4, '#5a3a2a').line([at(0.4, -1), at(8, -9)], 0.3, '#c99a4a');
@@ -198,5 +211,5 @@ export function paintFineMandi(c: Ctx, l: Layout, d: number): void {
     p.poly([at(8, -7), at(9.6, -12), at(12, -11), at(11, -6)], coat);
     p.oval(...at(9, -12.2), 2.2 * size, 2 * size, coat).oval(...at(7.2, -11.4), 1.3 * size, 1.1 * size, patch);
     p.poly([at(10, -13), at(12.4, -10.4), at(10, -10.8)], patch).line([at(9.2, -14), at(10.4, -15.8)], 0.6, '#5a4440').rect(...at(8, -12.8), 0.6, 0.6, '#1a1020');
-  }));
+  });
 }

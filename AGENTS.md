@@ -41,6 +41,9 @@ first, and wait.
 - `src/content` — numbers and words.
 - `src/rules` — the game's logic, with no drawing.
 - `src/views` — the picture.
+- `src/views/review.ts` — the picture review register: every thing, decoration, work, roof,
+  cot, helper, event, festival and prop, where it is drawn and what checks it. New items
+  belong there; `tests/review.test.ts` fails until they are.
 - `src/screens` — cards and buttons.
 - `src/main.ts` — joins them. `src/save.ts` — saving.
 - Phaser is version 4.3.0. Use the Phaser 4 skills in `node_modules/phaser/skills/`;
@@ -69,9 +72,19 @@ The skills in `.dsh/skills/` hold the detailed workflows:
   that before saying you looked.
 - A picture fault gets a deterministic scene in `tools/stage.mjs` (or an extended one), so
   `npm run ready` measures it: stand-ins overlapping, anyone behind the table line, the
-  train over the poles, roof posts over a customer, water spoken but not drunk. Looking at
-  a random screenshot is not a check. A check that only counts people standing still does
-  not cover cups coming back, cups being handed over, the water beat or z-order.
+  train over the poles, roof posts over a customer, the mirror over a counter end, helpers
+  on customers, water spoken but not drunk, all items at once. Looking at a random
+  screenshot is not a check. A check that only counts people standing still does not cover
+  cups coming back, cups being handed over, the water beat or z-order.
+- Anything that stands up is its own fixture (or its own prop piece) sorted by the ground
+  line its feet stand on, not at a fixed height; overhead things that reach head height are
+  their own piece too. `src/views/review.ts` records the feet line and extents;
+  `tests/review.test.ts` fails if a piece is on the wrong side of a person's feet, if a
+  fixture name has no owner, or if a new THING/DECOR/WORK/event/festival/season/helper is
+  not registered. `npm run stage` runs the all-items scene at 390 and 970; open
+  `shots/stage-{phone,wide}-everything.png` and read `docs/item-review.md` before saying
+  the existing items were reviewed. `STAGE_ALL=1 npm run stage` covers the mandi/Shaadi and
+  petrol days too.
 - The relevant rulebook checks pass, with new or updated tests for the change. A check
   measures the thing reported, at the size and in the state reported.
 - Visual or first-week changes: the handoff shows the important screenshots.

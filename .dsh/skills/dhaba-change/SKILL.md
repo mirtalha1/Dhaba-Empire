@@ -25,7 +25,11 @@ root. If the request is a fault, use `dhaba-bug` as well.
    visual, layout or larger changes also run `npm run check` (ready plus the full walk)
    and look at the new pictures in `shots/` at phone and 970 wide, including
    `shots/stage-*.png`. For a picture or timing change, add or extend a scene in
-   `tools/stage.mjs` so the thing changed is measured by the gate. If Playwright cannot launch on this
+   `tools/stage.mjs` so the thing changed is measured by the gate. A new THING, DECOR piece,
+   WORK, roof, cot, helper or event/festival prop goes into `src/views/review.ts` as well;
+   `tests/review.test.ts` fails until it is registered, and a new standing piece must be its
+   own fixture sorted by its feet line. A low hanging piece (head height) gets its own piece
+   behind the counter ends. If Playwright cannot launch on this
    machine, use the `PLAYWRIGHT` and `CHROME` paths from `docs/handoff.md` (see
    `dhaba-playtest`); the scripts also fall back to a cached Chromium. For balance
    changes, follow `dhaba-balance`.

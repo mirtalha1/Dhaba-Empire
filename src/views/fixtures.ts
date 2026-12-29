@@ -31,12 +31,14 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   if (has('tandoor')) add('tandoor', b - 4, (c, d) => paintFineTandoor(c, l, d));
   if (has('parking')) add('parking', l.road - 1, (c, d) => paintFineParking(c, l, d));
   if (has('billboard')) add('billboard', 2.5, (c, d) => paintFineBillboard(c, l, d));
-  if (has('jhandi') && !has('pakka')) add(roof ? 'jhandi-under' : 'jhandi', b - 8, (c, d) => paintFineJhandi(c, l, d, roof));
+  // the flags hang under the eaves once there is a roof (the brick room's tin roof included); without one their
+  // two poles stand on the ground at b - 2, so they sort by that line and Guddu (at b - 5) passes behind them
+  if (has('jhandi')) add(roof ? 'jhandi-under' : 'jhandi', roof ? b - 8 : b - 2, (c, d) => paintFineJhandi(c, l, d, roof));
   const { floor, roof: crest, keep, pic, hang } = dress;
   if (floor) add('floor', 2.6, (c, d) => paintFloor(c, l, d, floor));
   if (crest && roof) add('crest', b + 5.7, (c, d) => paintRoofPiece(c, l, d, b - (has('hall') ? 74.4 : 49), crest));
   // rain takes in the paper kite, covers the picture and rolls up the mat
-  if (keep && !(rain && keep === 'guddi')) add('keepsake', b - 2, (c, d) => paintKeepsake(c, l, d, keep));
+  if (keep && !(rain && keep === 'guddi')) add('keepsake', b, (c, d) => paintKeepsake(c, l, d, keep));
   if (pic && rain) add('pic-covered', b - 6, (c, d) => paintFineCover(c, l.stall.x + l.stall.width + 39, b - 6, 14, 26, d));
   else if (pic) add('pic', b - 6, (c, d) => paintPictureStand(c, l, d, pic));
   if (has('dari') && rain) add('dari-rolled', b + 2.5, (c, d) => paintFineRolledDari(c, l, d));
@@ -48,18 +50,22 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
     add('roof-posts-front', b + ROOF_FRONT_LINE, (c, d) => paintFineRoofPosts(c, l, d, false));
   }
   // the brick room leaves no space for the clock
-  const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => has(id) && !(id === 'ghari' && has('pakka')));
+  // the high line hangs over everyone's head; the mirror and the money plant reach down to head height at the
+  // ends of the counter, so they hang on the roof's front line and a customer at the end passes in front of them
+  const hanging = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => has(id) && !(id === 'ghari' && has('pakka')));
+  const hung: string[] = hanging.filter((id) => id !== 'aina' && id !== 'plant'), low: string[] = hanging.filter((id) => id === 'aina' || id === 'plant');
   if (roof && hung.length) add(`hung-${hung.join('+')}`, b + 5.2, (c, d) => paintFineHanging(c, l, d, (id) => hung.includes(id)));
+  if (roof && low.length) add(`hung-low-${low.join('+')}`, b, (c, d) => paintFineHanging(c, l, d, (id) => low.includes(id)));
   if (roof && hang) add('hang', b + 5.3, (c, d) => paintHang(c, l, d, hang));
   // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it. In the
   // rain they are stood on end against the table: the first at its right end, the second at its left. The third, which
   // the tarpaulin does not reach, leans beside the first
-  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 5 };
+  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 15 };
   COTS.filter((cot) => has(cot.thing)).forEach((cot) => {
     const front = b + 21, dry = tarp && COVERED.includes(cot.thing);
-    if (dry) add(`${cot.thing}-tarp`, front + 1, (c, d) => paintFineTarp(c, l.stall.x + cot.from, cot.to - cot.from, front, d));
-    if (rain && !dry) add(`${cot.thing}-stood${tarp ? '-in' : ''}`, b + (cot.thing === 'charpai3' ? 2.9 : 3), (c, d) => paintFineStoodCot(c, stand[cot.thing], b + 2.5, d, dress.seat));
-    else add(cot.thing, front - 0.5, (c, d) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, dress.seat));
+    if (dry) add(`${cot.thing}-tarp`, front, (c, d) => paintFineTarp(c, l.stall.x + cot.from, cot.to - cot.from, front, d));
+    if (rain && !dry) add(`${cot.thing}-stood${tarp ? '-in' : ''}`, b + 2.5, (c, d) => paintFineStoodCot(c, stand[cot.thing], b + 2.5, d, dress.seat));
+    else add(cot.thing, front, (c, d) => paintFineCharpai(c, l.stall.x + cot.from, cot.to - cot.from, front, d, dress.seat));
   });
   return list;
 }

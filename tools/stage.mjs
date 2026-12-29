@@ -1,6 +1,6 @@
-// Stages four moments of the real game in a browser and checks the picture faults that slipped through before:
-// a full queue with empty glasses coming back, hot-day water at the matka, the train passing the poles, and a
-// customer at the counter under the roof posts.
+// Stages the moments the picture review checks: a full queue with empty glasses coming back, hot-day water at the
+// matka, the train passing the poles, a customer under the roof posts (thatch, tin and the brick room), and the
+// all-items scene with every thing, decoration, work, cot, helper and festival prop at once.
 // Run after `npm run build`. Uses the same cached Chromium as the other tools and adds nothing to install.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -8,7 +8,9 @@ import path from 'node:path';
 import { launch } from './browser.mjs';
 import { trainAt, trainKForPole } from '../src/views/daylight.ts';
 import { poleXs } from '../src/views/paint/fine/ground.ts';
-import { MORNING } from '../src/content/economy.ts';
+import { MORNING, THINGS } from '../src/content/economy.ts';
+import { PIECES } from '../src/content/decor.ts';
+import { WORKS } from '../src/content/town.ts';
 
 const root = path.resolve(process.env.DIST || 'dist'), types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const server = http.createServer((q, r) => {
@@ -36,22 +38,26 @@ async function open(width, height, dpr, touch) {
 }
 
 /** A fixed seed and day, full shelf, and the stall open. Weather is the rules' own for that seed and day. */
-async function start(page, { seed, day, weather, things = [], ice = 0 }) {
-  await page.evaluate(({ seed, day, weather, things, ice }) => {
+async function start(page, { seed, day, weather, things = [], ice = 0, extra = {} }) {
+  // on a computer the active tab folds the menu card away; switch away and back on the fresh page (cheap, before
+  // the stall has all its things) so a 970 picture is staged with the card open, the way the game is played there
+  await page.evaluate(() => document.querySelector('[data-tab="goal"]')?.click());
+  await page.waitForTimeout(120);
+  await page.evaluate(() => document.querySelector('[data-tab="today"]')?.click());
+  await page.waitForTimeout(200);
+  await page.evaluate(({ seed, day, weather, things, ice, extra }) => {
     const c = window.chaiCheck, g = c.state().game;
     Object.assign(g, {
       seed, day, phase: 'before', cash: 500000, stars: 5, served: 5000, things: [...things], since: [0, 0], steps: [],
       morning: null, report: null, away: null, city: undefined, settings: { recipe: [3, 3, 3], price: 55 },
       shelf: { milk: 400, patti: 400, sugar: 400, gur: 0 },
-    });
+    }, extra);
     if (ice) g.ice = ice; else delete g.ice;
     c.day(day, weather);
     c.give(0);
-  }, { seed, day, weather, things, ice });
+  }, { seed, day, weather, things, ice, extra });
   await page.waitForTimeout(350);
-  await page.click('[data-tab="today"]');
-  await page.waitForTimeout(200);
-  await page.click('[data-do="open"]');
+  await page.evaluate(() => document.querySelector('[data-do="open"]')?.click());
   await page.waitForFunction(() => window.chaiCheck.state().phase === 'open');
   await page.waitForTimeout(300);
 }
@@ -86,9 +92,20 @@ const colorGap = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] 
 
 /** The colour of the picture around each point, from a screenshot of the scene. */
 async function sample(page, points) {
-  const raw = await page.locator('#scene').screenshot();
-  const sceneW = await page.evaluate(() => document.getElementById('scene').getBoundingClientRect().width);
-  return page.evaluate(async ({ b64, points, sceneW }) => {
+  const box = await page.locator('#scene').boundingBox();
+  if (!box) throw new Error('the scene is not on the page');
+  const raw = await page.screenshot({ clip: box });
+  return sampleRaw(page, raw, { x: 0, y: 0, scale: raw.readUInt32BE(16) / box.width }, points);
+}
+
+/** Reads colours from an image already taken (a whole-page screenshot), with the scene's offset in page pixels. */
+async function sampleFull(page, raw, box, points) {
+  const vw = page.viewportSize().width;
+  return sampleRaw(page, raw, { x: box.x, y: box.y, scale: raw.readUInt32BE(16) / vw }, points);
+}
+
+async function sampleRaw(page, raw, at, points) {
+  return page.evaluate(async ({ b64, points, at }) => {
     const image = new Image();
     image.src = `data:image/png;base64,${b64}`;
     await image.decode();
@@ -96,9 +113,8 @@ async function sample(page, points) {
     c.width = image.width; c.height = image.height;
     const x = c.getContext('2d');
     x.drawImage(image, 0, 0);
-    const scale = image.width / sceneW;
     const mean = (p) => {
-      const cx = Math.round(p.x * scale), cy = Math.round(p.y * scale);
+      const cx = Math.round((p.x + at.x) * at.scale), cy = Math.round((p.y + at.y) * at.scale);
       let r = 0, g = 0, b = 0, n = 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const px = cx + dx, py = cy + dy;
@@ -109,10 +125,128 @@ async function sample(page, points) {
       return n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : [0, 0, 0];
     };
     return Object.fromEntries(Object.entries(points).map(([k, p]) => [k, mean(p)]));
-  }, { b64: raw.toString('base64'), points, sceneW });
+  }, { b64: raw.toString('base64'), points, at });
+}
+
+const ALL_THINGS = THINGS.map((t) => t.id);
+const ALL_DECOR = {
+  own: PIECES.map((p) => p.id),
+  at: { cloth: 'chamak', floor: 'tiles', seat: 'takiya', wall: 'sheesh', roof: 'taj', keep: 'sehra', pic: 'masjid', hang: 'jhalar' },
+};
+const ALL_WORKS = Object.fromEntries(WORKS.map((w) => [w.id, { day: 1, by: 'dada' }]));
+
+/**
+ * Stages the all-items scene: every thing, every work, every cot, Baba's cart, all helpers, one decoration of each
+ * kind and a full set of customers (six waiting, six on the standing places, a takeaway at the right end and a
+ * cold-water visitor at the left end). Guddu is serving the person at standing place 4 so his serving place and the
+ * tarp/cot/roof ordering are all in the picture.
+ */
+async function stageFull(page, { day, extra = {} }) {
+  // open with the bare stall (fast to click through), then give it every thing: the heavy painting of all the
+  // things happens after the click, so Playwright is not waiting for a busy main thread while the menu loads
+  await start(page, { seed: 2, day, weather: 'clear', things: [], extra: { baba: { told: 0, in: true }, works: { done: ALL_WORKS }, decor: ALL_DECOR, ...extra } });
+  await clock(page, 'freeze');
+  // freeze the rules before the heavy all-things picture is painted, so no customer can finish before we stage them
+  await page.evaluate((ids) => {
+    const c = window.chaiCheck, g = c.state().game;
+    g.things = [...ids];
+    c.give(0);
+  }, ALL_THINGS);
+  await page.evaluate(() => {
+    const c = window.chaiCheck, m = c.state().game.morning;
+    m.due = []; m.customers = []; delete m.thirsty; delete m.ice; m.visits = []; m.trays = []; m.soldOut = null; m.waterId = null; m.time = 40; m.brewing = 999;
+    let id = m.nextId;
+    const add = (o) => { const row = { id: id++, side: 1, look: 200 + id, woman: false, party: 100 + id, member: 0, takeaway: false, stage: 'waiting', t: 0, place: null, mind: 0, queued: 6, served: false, says: null, ...o }; m.customers.push(row); return row.id; };
+    for (let i = 0; i < 6; i++) add({ stage: 'waiting', place: { kind: 'wait', index: i }, side: i < 2 || i === 5 ? -1 : 1, queued: 5 + i });
+    for (const i of [0, 1, 2, 3, 5]) add({ stage: 'drinking', place: { kind: 'stand', index: i }, side: i < 3 ? -1 : 1, served: true, t: 12 });
+    const target = add({ stage: 'pouring', place: { kind: 'stand', index: 4 }, side: 1, served: false });
+    const water = add({ stage: 'water', place: { kind: 'stand', index: 1 }, side: -1, served: false });
+    const takeaway = add({ stage: 'pouring', takeaway: true, place: { kind: 'wait', index: 2 }, side: 1, served: false });
+    m.pouringId = takeaway; m.waterId = water; m.nextId = id;
+    c.give(0);
+    window.__everything = { target, water, takeaway };
+  });
+  // wait for the new actors to exist, then put the pourer on their cot and Guddu beside them: the all-items scene
+  // is too heavy for slow walking in headless rendering, and the check is about the resting order, not the walk
+  await page.waitForFunction(() => {
+    const s = window.__dhabaStreet, e = window.__everything, act = s.actorsInfo();
+    return !!e && [e.target, e.water, e.takeaway].every((id) => act.some((a) => a.id === id));
+  }, null, { timeout: 10000 }).catch(() => {});
+  await page.evaluate(() => {
+    const s = window.__dhabaStreet, e = window.__everything, l = s.place;
+    const c = s.morning.customers.find((x) => x.id === e.target), a = s.actors.get(e.target), spot = l.standing[4];
+    if (a) { a.x = spot.x; a.y = spot.y; a.cot = s.cotFor(c); }
+    if (s.guddu) { s.guddu.x = spot.x - 8; s.guddu.y = spot.y + 2; }
+  });
+  await page.waitForFunction(() => {
+    const s = window.__dhabaStreet, e = window.__everything, t = s.actors.get(e.target), g = s.gudduInfo();
+    return !!t && !!g && g.serving && Math.hypot(g.x - t.x, g.y - t.y) < 14;
+  }, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(500);
+}
+
+/** Checks the full scene: every thing present, all people measured, the cart inside the visible picture, card open wide. */
+async function checkFull(page, { name, width, scene, words }) {
+  const now = await page.evaluate(() => {
+    const s = window.__dhabaStreet, l = s.place, g = window.chaiCheck.state().game;
+    return {
+      overlaps: s.overlaps(), helpers: s.helperOverlaps(), behind: s.behindStall(), table: s.inTheTable(), cot: s.inACot(),
+      things: g.things, missing: window.__allThings.filter((id) => !g.things.includes(id)), stall: l.stall, w: l.w, covered: s.screen.covered,
+      thelaRight: l.stall.x + l.stall.width + 57 + 24, thelaLeft: l.stall.x + l.stall.width + 57,
+      guddu: s.gudduInfo(),
+    };
+  });
+  if (now.missing.length) problems.push(`${name} ${scene}: things missing from the all-items scene: ${now.missing.join(', ')}`);
+  if (now.overlaps.length) problems.push(`${name} ${scene}: ${now.overlaps.length} pairs of customers overlapped, e.g. ${JSON.stringify(now.overlaps[0])}`);
+  if (now.helpers.length) problems.push(`${name} ${scene}: ${now.helpers.length} helper overlaps, e.g. ${JSON.stringify(now.helpers[0])}`);
+  if (now.behind) problems.push(`${name} ${scene}: ${now.behind} people were behind the stall's front line`);
+  if (now.table) problems.push(`${name} ${scene}: someone stood in the table (${now.table})`);
+  if (now.cot) problems.push(`${name} ${scene}: someone stood in a cot (${now.cot})`);
+  if (now.thelaRight > now.w - now.covered + 0.5) problems.push(`${name} ${scene}: Baba's cart is cut off at the right (cart to ${now.thelaRight}, visible to ${now.w - now.covered})`);
+  if (width > 600 && !(now.covered > 0)) problems.push(`${name} ${scene}: the 970 scene was staged with the menu card folded (nothing covered)`);
+  if (!now.guddu?.serving) problems.push(`${name} ${scene}: Guddu was not serving the customer at standing place 4`);
+  // one whole-page picture is both the artefact and the colour source for the mirror check; a second screenshot
+  // of the busy all-items canvas takes much longer than the check itself
+  const raw = await page.screenshot();
+  fs.writeFileSync(`shots/stage-${name}-${scene}.png`, raw);
+  const box = await page.locator('#scene').boundingBox();
+  const hang = await page.evaluate(() => window.__dhabaStreet.hangCheck());
+  const hangNames = hang.map((h) => h.name).sort().join(',');
+  if (hangNames !== 'aina') problems.push(`${name} ${scene}: the mirror check could not find a customer at the right end (${hangNames || 'none'})`);
+  const cols = await sampleFull(page, raw, box, Object.fromEntries(hang.flatMap((h) => [[`${h.name}Inside`, h.inside], [`${h.name}Item`, h.item]])));
+  for (const h of hang) {
+    const inside = cols[`${h.name}Inside`], item = cols[`${h.name}Item`], gap = colorGap(inside, item);
+    // the overlap is the customer's head if the mirror hangs behind; if the mirror is in front (the old fault), the
+    // overlap is the same colour as the mirror above the head
+    if (gap < 30) problems.push(`${name} ${scene}: the ${h.name} hangs over the customer at the counter end (overlap ${JSON.stringify(inside)} vs mirror ${JSON.stringify(item)})`);
+    console.log(`${name} ${scene} ${h.name}: overlap ${JSON.stringify(inside)}, mirror ${JSON.stringify(item)}, gap ${gap}`);
+  }
+  console.log(`${name} ${scene}: ${now.things.length} things, ${now.overlaps.length} overlaps, ${now.helpers.length} helper overlaps, ${now.behind} behind, ${now.table} in table, ${now.cot} in cot, cart to ${now.thelaRight.toFixed(1)} of ${(now.w - now.covered).toFixed(1)} visible`);
+  return now;
 }
 
 for (const [name, width, height, dpr, touch] of sizes.filter(([s]) => !onlySize || s === onlySize)) {
+  // ---- 0. All items at once: all 66 things, all works, all cots, all helpers and every decoration kind ----
+  // Mir: "thats why i said we need a pipeline catching these issues fix and a review of all existing items".
+  // The scenes use the real prop days for seed 2: day 31 is Choti Eid (balloons, goat, free table, flag, bunting and
+  // festival goods), day 34 is a mandi day with Shaadi next door (three animals and the shamiana), and day 11 is the
+  // petrol price jump (the pump sign).
+  const fullScenes = [
+    ['everything', 31, { feasts: { day: 31, done: { table: 'yes', flag: 'big' }, pet: true, flags: 1 } }],
+    // the mandi and petrol days are the optional second half of the review: `STAGE_ALL=1 npm run stage` or
+    // `STAGE_ONLY=mandi npm run stage`. `ready` runs the everything scene; the register covers the rest structurally.
+    ...(only === 'mandi' || process.env.STAGE_ALL ? [['mandi', 34, { feasts: { day: 34, done: { table: 'yes', flag: 'big' }, flags: 1 } }]] : []),
+    ...(only === 'petrol' || process.env.STAGE_ALL ? [['petrol', 11, {}]] : []),
+  ];
+  for (const [scene, day, extra] of fullScenes) {
+    if (only && only !== scene) continue;
+    const page = await open(width, height, dpr, touch);
+  await page.evaluate((ids) => { window.__allThings = ids; }, ALL_THINGS);
+  await stageFull(page, { day, extra });
+  await checkFull(page, { name, width, scene, words: day });
+    await page.close();
+  }
+
   // ---- 1. A full queue, someone taking a cup at the left end, and two empty glasses coming back ----
   if (!only || only === 'queue') {
     const page = await open(width, height, dpr, touch);
@@ -231,34 +365,36 @@ for (const [name, width, height, dpr, touch] of sizes.filter(([s]) => !onlySize 
     await page.close();
   }
 
-  // ---- 3. A customer at the right counter end under the thatch roof: the roof posts stand behind them ----
+  // ---- 3. A customer at the right counter end under every roof: thatch, tin and the brick room's tin roof ----
   if (!only || only === 'roof') {
-    const page = await open(width, height, dpr, touch);
-    await start(page, { seed: 2, day: 40, weather: 'clear', things: ['chhappar', 'matka'] });
-    await clock(page, 'freeze');
-    await page.evaluate(() => {
-      const c = window.chaiCheck, m = c.state().game.morning;
-      m.due = []; m.customers = []; delete m.thirsty; delete m.ice; m.visits = []; m.trays = []; m.soldOut = null; m.waterId = null; m.time = 40; m.brewing = 999;
-      m.pouringId = 207;
-      m.customers.push({ id: 207, side: 1, look: 207, woman: false, party: 207, member: 0, takeaway: false, stage: 'pouring', t: 1, place: { kind: 'stand', index: 4 }, mind: 0, queued: 5, served: false, says: null });
-      m.nextId = 208;
-      c.give(0);
-    });
-    await page.waitForFunction(() => !!window.__dhabaStreet.roofCheck(), null, { timeout: 15000 }).catch(() => {});
-    const info = await page.evaluate(() => window.__dhabaStreet.roofCheck());
-    if (!info) problems.push(`${name} roof: nobody was drawn at the right counter end`);
-    else {
-      const cols = await sample(page, Object.fromEntries(info.posts.flatMap((p) => [[`${p.name}Above`, p.above], [`${p.name}Inside`, p.inside], [`${p.name}Aside`, p.aside]])));
-      await page.screenshot({ path: `shots/stage-${name}-roof.png` });
-      for (const p of info.posts) {
-        const above = cols[`${p.name}Above`], inside = cols[`${p.name}Inside`], aside = cols[`${p.name}Aside`];
-        const postGap = colorGap(above, aside), bodyGap = colorGap(inside, above);
-        if (postGap < 18) problems.push(`${name} roof: the ${p.name} post does not stand out from the background (${JSON.stringify({ above, aside })})`);
-        if (bodyGap < 25) problems.push(`${name} roof: the ${p.name} post is drawn over the customer at the right end (body ${JSON.stringify(inside)} vs post ${JSON.stringify(above)})`);
-        console.log(`${name} roof ${p.name}: post ${JSON.stringify(above)}, inside ${JSON.stringify(inside)}, beside ${JSON.stringify(aside)}, body gap ${bodyGap}`);
+    for (const [roof, suffix] of [['chhappar', ''], ['tin', '-tin'], ['pakka', '-pakka']]) {
+      const page = await open(width, height, dpr, touch);
+      await start(page, { seed: 2, day: 40, weather: 'clear', things: [roof, 'matka'] });
+      await clock(page, 'freeze');
+      await page.evaluate(() => {
+        const c = window.chaiCheck, m = c.state().game.morning;
+        m.due = []; m.customers = []; delete m.thirsty; delete m.ice; m.visits = []; m.trays = []; m.soldOut = null; m.waterId = null; m.time = 40; m.brewing = 999;
+        m.pouringId = 207;
+        m.customers.push({ id: 207, side: 1, look: 207, woman: false, party: 207, member: 0, takeaway: false, stage: 'pouring', t: 1, place: { kind: 'stand', index: 4 }, mind: 0, queued: 5, served: false, says: null });
+        m.nextId = 208;
+        c.give(0);
+      });
+      await page.waitForFunction(() => !!window.__dhabaStreet.roofCheck(), null, { timeout: 15000 }).catch(() => {});
+      const info = await page.evaluate(() => window.__dhabaStreet.roofCheck());
+      if (!info) problems.push(`${name} roof ${roof}: nobody was drawn at the right counter end`);
+      else {
+        const cols = await sample(page, Object.fromEntries(info.posts.flatMap((p) => [[`${p.name}Above`, p.above], [`${p.name}Inside`, p.inside], [`${p.name}Aside`, p.aside]])));
+        await page.screenshot({ path: `shots/stage-${name}-roof${suffix}.png` });
+        for (const p of info.posts) {
+          const above = cols[`${p.name}Above`], inside = cols[`${p.name}Inside`], aside = cols[`${p.name}Aside`];
+          const postGap = colorGap(above, aside), bodyGap = colorGap(inside, above);
+          if (postGap < 18) problems.push(`${name} roof ${roof}: the ${p.name} post does not stand out from the background (${JSON.stringify({ above, aside })})`);
+          if (bodyGap < 25) problems.push(`${name} roof ${roof}: the ${p.name} post is drawn over the customer at the right end (body ${JSON.stringify(inside)} vs post ${JSON.stringify(above)})`);
+          console.log(`${name} roof${suffix} ${p.name}: post ${JSON.stringify(above)}, inside ${JSON.stringify(inside)}, beside ${JSON.stringify(aside)}, body gap ${bodyGap}`);
+        }
       }
+      await page.close();
     }
-    await page.close();
   }
 
   // ---- 4. The train passing: it runs behind the electricity poles, not over them ----

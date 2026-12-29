@@ -22,7 +22,10 @@ All paths and commands below are from the repository root.
    `shots/sight-*.png` and `shots/stage-*.png`; `npm run firstweek`, `npm run sight` and
    `npm run stage` make them. The staged pictures show a full queue with empty glasses
    coming back, a hot morning at the matka, a customer at the counter under the roof posts
-   and the train passing the poles. For a broad
+   and the train passing the poles, plus the all-items scene (`shots/stage-*-everything.png`:
+   every thing, decoration kind, work, cot, helper and festival prop). `STAGE_ALL=1 npm run stage`
+   also makes the mandi/Shaadi and petrol pictures; `docs/item-review.md` is the item-by-item
+   review. For a broad
    walk, run `node tools/look.mjs` (or `LOOK_ONLY=phone`, `LOOK_ONLY=small`, or
    `LOOK_ONLY=wide`) or the full `npm run check`, and inspect `shots/`. The full walk
    can take over ten minutes.
@@ -37,6 +40,9 @@ All paths and commands below are from the repository root.
    coming back or being handed over), nobody behind the stall or in the field, the train
    behind the poles, the roof posts behind the customer at the counter, and a cold-water
    visitor visibly drinking from the matka's steel tumbler after saying they wanted water.
+   In the all-items picture check the mirror and money plant at the counter ends, the
+   tarpaulin over the cots, the roof posts, Baba's cart beside the ambulance, and the
+   festival props behind the queue.
    If `read_image` says the model does not declare image input, the DSH profile is
    missing `input: [text, image]`; fix that before saying the pictures were looked at.
 7. Report in plain words what worked, what is wrong, how to trigger it, screenshot

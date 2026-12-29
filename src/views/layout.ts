@@ -83,6 +83,17 @@ export function layout(w: number, h: number, covered = 0, cart = false): Layout 
   };
 }
 
+/**
+ * Where Guddu runs for the market and comes back: behind the counter and out past the left of the field, so he
+ * never crosses the table front, the queue or the ends. The points are in order, starting after his home.
+ */
+export function errandRoute(l: Layout): { leave: Spot[]; back: Spot[] } {
+  const behind = l.stall.base - 16, far = { x: l.edge.left.x, y: l.stall.base - 8 };
+  const leave: Spot[] = [{ x: l.stall.x + 52, y: behind }, { x: l.stall.x - 22, y: behind }, far];
+  const home = { x: l.stall.x + 56, y: l.stall.base - 5 };
+  return { leave, back: [far, { x: l.stall.x - 22, y: behind }, { x: l.stall.x + 52, y: behind }, home] };
+}
+
 export function spotFor(l: Layout, place: Place): Spot {
   return (place.kind === 'stand' ? l.standing : l.waiting)[place.index];
 }

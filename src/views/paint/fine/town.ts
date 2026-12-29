@@ -13,8 +13,9 @@ export function townSpot(l: Layout, id: WorkId): { x: number; y: number; depth: 
     case 'batti': return { x: 16, y: l.yard + 6, depth: l.yard + 6 };
     // the van is on the road, not parked
     case 'van': return { x: 18, y: l.yard + 8, depth: l.yard + 8 };
-    case 'pul': return { x: 6, y: l.horizon + 12, depth: l.horizon };
-    case 'gaari': return { x: seen - 34, y: l.yard + 9, depth: l.yard + 9 };
+    case 'pul': return { x: 6, y: l.horizon + 12, depth: l.horizon + 12 };
+    // on the road shoulder, in front of Baba's cart, so the two do not cover each other when both are there
+    case 'gaari': return { x: seen - 31, y: l.road + 6, depth: l.road + 6 };
   }
 }
 
@@ -82,7 +83,8 @@ export function paintFineWork(c: Ctx, l: Layout, d: number, id: WorkId, grown: n
   edged(c, d, (p) => {
     if (id === 'nal') cooler(p, at.x, at.y);
     else if (id === 'shajar') [at.x, at.x + 20, seen - 50, seen - 30].forEach((x, i) => tree(p, x, at.y, grown, i));
-    else if (id === 'batti') { lamp(p, at.x, at.y, night); lamp(p, seen - 18, at.y, night); }
+    // the right lamp stands inside the cart's place if it goes any further right, so it stands short of it
+    else if (id === 'batti') { lamp(p, at.x, at.y, night); lamp(p, seen - 44, at.y, night); }
     else if (id === 'pul') bridge(p, at.x, at.y, l.w);
     else if (id === 'gaari') ambulance(p, at.x, at.y);
   });

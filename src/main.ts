@@ -327,7 +327,10 @@ function fit(): void {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   // on a computer the menus lie over the right of the picture: the stall and its queue are set in what is left
   covered = wide.matches && !folded ? $('dock').offsetWidth + 16 : 0;
-  const px = Math.max(1, Math.floor(Math.min(((cw - covered) * dpr) / (covered ? (madeWay ? CART_ROOM : ROOM) : SMALLEST.w), (ch * dpr) / tallest)));
+  // Baba's cart needs CART_ROOM across; on a phone that means a slightly wider picture than the bare stall, so the
+  // cart is not cut off at the right edge (with the menu card open the card already takes its side into account)
+  const across = covered ? (madeWay ? CART_ROOM : ROOM) : (madeWay ? CART_ROOM : SMALLEST.w);
+  const px = Math.max(1, Math.floor(Math.min(((cw - covered) * dpr) / across, (ch * dpr) / tallest)));
   const w = Math.ceil((cw * dpr) / px), h = Math.ceil((ch * dpr) / px);
   // the canvas has as many pixels as the screen, so that what is seen from near can be drawn finer
   zoom = 1 / dpr;

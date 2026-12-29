@@ -10,7 +10,7 @@ export interface Spot { x: number; y: number }
  * table's line and clear of the ends where cups are taken and empty ones put down: nobody waits behind the stall,
  * out in the field, or in the way of a glass coming back.
  */
-export const WAIT: readonly Spot[] = [{ x: -35, y: 9 }, { x: -51, y: 5 }, { x: 84, y: 9 }, { x: 99, y: 5 }, { x: 96, y: 23 }, { x: -45, y: 23 }];
+export const WAIT: readonly Spot[] = [{ x: -35, y: 9 }, { x: -51, y: 5 }, { x: 84, y: 9 }, { x: 99, y: 5 }, { x: 96, y: 23 }, { x: -45, y: 24 }];
 /** Where someone stands to drink, in front of those waiting and between them. There is nowhere to sit yet. */
 export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -10, y: 22 }, { x: 25, y: 23 }, { x: -27, y: 22 }, { x: 58, y: 22 }, { x: 75, y: 22 }];
 /**
@@ -82,6 +82,25 @@ export const RETURN: Record<'left' | 'right', Spot> = { left: ENDS.left, right: 
 /** How close two people's feet may be before their drawn bodies overlap: one body's width, and a step. */
 export const BODY = { x: 13, y: 9 } as const;
 export const tooClose = (a: Spot, b: Spot): boolean => Math.abs(a.x - b.x) < BODY.x && Math.abs(a.y - b.y) < BODY.y;
+
+/**
+ * Where a helper stands to put a cup into someone's hand: beside them, never on a neighbour. The nearest side is
+ * tried first, then the other side, then the same distance behind the counter line, then in front. `occupied` holds
+ * the other people's feet (the person being served is left out).
+ */
+export function besideSpot(target: Spot, occupied: readonly Spot[], side: 1 | -1 = target.x < 24 ? -1 : 1): Spot {
+  const free = (p: Spot): boolean => occupied.every((o) => !tooClose(p, o));
+  const tryOrder: Spot[] = [
+    { x: target.x + side * 8, y: target.y + 2 },
+    { x: target.x - side * 8, y: target.y + 2 },
+    { x: target.x + side * 8, y: target.y - 10 },
+    { x: target.x - side * 8, y: target.y - 10 },
+    { x: target.x + side * 8, y: target.y + 10 },
+    { x: target.x - side * 8, y: target.y + 10 },
+    { x: target.x, y: target.y + 10 },
+  ];
+  return tryOrder.find(free) ?? tryOrder[0];
+}
 
 /** A woman and a man who are strangers keep at least this far apart: wide enough that they never look like company. */
 export const KEEP_APART = 40;

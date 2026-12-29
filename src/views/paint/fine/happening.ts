@@ -23,7 +23,8 @@ export function paintFineShamiana(c: Ctx, l: Layout, d: number): void {
 /** The thing that stands on a low stool, or by the road, on the other kinds of day. */
 export function paintFineHappening(c: Ctx, l: Layout, d: number, event: EventId): void {
   const { x: x0, width: w, base } = l.stall;
-  const x = x0 + w + 4, b = base + 6;
+  // the stool stands beside the right end, behind whoever is at the counter there; the petrol sign stands by the road
+  const x = x0 + w + 4, b = base + 3;
   edged(c, d, (p) => {
     const stool = () => {
       for (const leg of [x + 1, x + 13]) p.rect(leg, b - 5, 1, 5, C.dwood);
@@ -47,7 +48,8 @@ export function paintFineHappening(c: Ctx, l: Layout, d: number, event: EventId)
       p.oval(cx, t - 5.6, 1.8, 2.8, '#fff6c8').oval(cx, t - 5, 0.7, 1.4, '#ff9a1f');
       p.rect(cx - 2, t - 9.4, 4, 1.2, '#3f7a8a').line([[cx - 2.4, t - 3], [cx - 3, t - 9], [cx, t - 12], [cx + 3, t - 9], [cx + 2.4, t - 3]] as Pt[], 0.35, '#3f7a8a');
     } else if (event === 'petrol') {
-      const px = x + 18, py = l.road - 2;
+      // by the road, behind the standing row and clear of the waiting places and the right counter end
+      const px = x + 12, py = l.road - 3;
       p.rect(px + 6, py - 14, 1.2, 14, '#6a6272');
       p.rect(px, py - 26, 13, 13, '#fbf4e4').rect(px, py - 26, 13, 3, '#2f66d8');
       p.rect(px + 2.6, py - 20.6, 2.2, 5.6, '#3a3038').rect(px + 3, py - 19.6, 1.4, 1.6, '#9fd0d8');
