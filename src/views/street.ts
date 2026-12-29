@@ -21,7 +21,7 @@ import { SUN, paintFineLand, paintFineNear, paintFineSky, paintFineStone, paintF
 import { BROLLY, CHILD, paintFineBrolly, paintFineChild, paintFineFlask, paintFinePerson, paintFineScholar } from './paint/fine/people.ts';
 import { PEOPLE } from '../content/characters.ts';
 import { STORIES, type Crew } from '../content/crew.ts';
-import { matkaIceAt, matkaTumblerAt, paintFineCup, paintFineIce, paintFineMilkCan, paintFineRoadSlate, paintFineSlate, paintFineTub, paintFineTumbler, ROAD_SLATE, roadSlateAt } from './paint/fine/stall.ts';
+import { matkaIceAt, matkaTumblerAt, paintFineCup, paintFineIce, paintFineMilkCan, paintFineRoadSlate, paintFineSlate, paintFineTub, paintFineTumbler, ROAD_SLATE, roadSlateAt, roofPosts } from './paint/fine/stall.ts';
 import { paintFineRide } from './paint/fine/vehicles.ts';
 import { paintFineFamilies } from './paint/fine/grow.ts';
 import { paintFineBricks, paintFineWork, townSpot } from './paint/fine/town.ts';
@@ -1148,6 +1148,24 @@ export class Street extends Phaser.Scene {
     return { k, poleX, above: atScreen(poleX, l.horizon - 25), band: atScreen(poleX, l.horizon - 3), aside: atScreen(poleX - 5, l.horizon - 25), depth: { train: this.far.depth, near: LAYER.near } };
   }
 
+  /**
+   * For the picture check: the roof posts and points on each one above a customer's head and through their body,
+   * for a customer standing at the right end of the counter. If the post stands behind them, the upper sample is
+   * wood and the lower one is the customer; if the post is drawn over them (the old fault), both are wood.
+   */
+  roofCheck(): { actorId: number; posts: { name: 'front' | 'back'; postX: number; above: Spot; inside: Spot; aside: Spot }[] } | null {
+    const l = this.place, end = l.ends.right, posts = roofPosts(l), { view } = this, dpr = this.screen.dpr;
+    const atScreen = (x: number, y: number): Spot => ({ x: ((x - view.x) * view.unit) / dpr, y: ((y - view.y) * view.unit) / dpr });
+    const who = [...this.actors.entries()].find(([, a]) => a.sprite.visible && Math.abs(a.x - end.x) < 2 && Math.abs(a.y - end.y) < 2);
+    if (!who) return null;
+    const base = l.stall.base;
+    const one = (name: 'front' | 'back', postX: number) => ({
+      name, postX, above: atScreen(postX, base - 36), inside: atScreen(postX, base - 12),
+      aside: atScreen(postX + (name === 'front' ? 6 : -6), base - 36),
+    });
+    return { actorId: who[0], posts: [one('front', posts.front[1]), one('back', posts.back[1])] };
+  }
+
   /** The left and right of the stall's places and of everyone standing at it, in screen pixels, for the checks. */
   reach(): { left: number; right: number } {
     const { view } = this, l = this.place;
@@ -1284,6 +1302,10 @@ export class Street extends Phaser.Scene {
       if (o === a || !o.sprite.visible) continue;
       const c = m?.customers.find((x) => x.id === id);
       if (c?.stage === 'leaving' && o.glass && o.returnEnd === end) return false;
+      // a cup about to be handed over at this end claims it before the pourer has finished walking there
+      if (c?.stage === 'pouring' && c.place && endFor(spotOf(c.place)) === end) return false;
+      // the matka's end is the left one: a cold-water visitor walking to it claims that end too
+      if (c?.stage === 'water' && end === 'left') return false;
       if (Math.abs(o.x - spot.x) < BODY.x && Math.abs(o.y - spot.y) < BODY.y) return false;
     }
     return true;

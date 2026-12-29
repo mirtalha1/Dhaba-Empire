@@ -3,6 +3,10 @@ import { test } from 'node:test';
 import { TRAIN, TRAINS, trainAt, trainHead, trainKForPole } from '../src/views/daylight.ts';
 import { LAYER } from '../src/views/layers.ts';
 import { poleXs } from '../src/views/paint/fine/ground.ts';
+import { fixtures } from '../src/views/fixtures.ts';
+import { layout } from '../src/views/layout.ts';
+import { ENDS, WAIT } from '../src/rules/places.ts';
+import { ROOF_BACK_LINE, ROOF_FRONT_LINE, roofPosts } from '../src/views/paint/fine/stall.ts';
 
 // Mir: "the train seems to be magically in front of poles when tracks are behind".
 test('the train is drawn over the land and under the poles and trees', () => {
@@ -22,4 +26,30 @@ test('there is a moment in the morning when a carriage passes in front of a pole
       assert.ok(under, `a carriage covers the pole at ${poleX} when ${w} wide`);
     }
   }
+});
+
+// Mir: "when thatched roof is bought people pass through its pillars".
+test('the roof posts are their own pieces, behind a customer at the counter and in the yard', () => {
+  const l = layout(195, 180), base = l.stall.base, posts = roofPosts(l);
+  // a customer taking or returning a cup stands in front of the right front and back posts
+  const end = { x: l.stall.x + ENDS.right.x, y: base + ENDS.right.y };
+  for (const x of [posts.front[1], posts.back[1]]) {
+    assert.ok(Math.abs(end.x - x) < 6, `a counter-end customer overlaps the post at ${x}`);
+  }
+  assert.ok(posts.front[1] > end.x - 6 && posts.front[1] < end.x + 6, 'the right front post is inside a customer\'s body');
+  assert.ok(posts.back[1] > end.x - 6 && posts.back[1] < end.x + 6, 'the right back post is inside a customer\'s body');
+  for (const things of [['chhappar'], ['tin'], ['pakka']] as const) {
+    const list = fixtures(l, [...things], {}, false);
+    const depth = (name: string): number => { const f = list.find((x) => x.name === name); assert.ok(f, `${things[0]}: ${name} is drawn`); return f.depth; };
+    const front = depth('roof-posts-front'), back = depth('roof-posts-back'), top = depth(things[0] === 'chhappar' ? 'thatch' : 'tin');
+    assert.equal(front, base + ROOF_FRONT_LINE, `${things[0]}: front posts stand on the table's front line`);
+    assert.equal(back, base + ROOF_BACK_LINE, `${things[0]}: back posts stand on the table's back line`);
+    assert.ok(front < end.y, `${things[0]}: a customer at the counter end draws over the front posts`);
+    assert.ok(back < end.y, `${things[0]}: a customer at the counter end draws over the back posts`);
+    assert.ok(top > front && top > back, `${things[0]}: the canopy is still over the posts`);
+    assert.ok(front < top && back < top, `${things[0]}: the posts are under the canopy`);
+    // every waiting place is in front of the front posts too
+    for (const w of WAIT) assert.ok(base + w.y > front, `${things[0]}: waiting place ${JSON.stringify(w)} is behind the roof posts`);
+  }
+  assert.ok(posts.front.length === 2 && posts.back.length === 2, 'a roof has four posts');
 });

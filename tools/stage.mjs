@@ -1,5 +1,6 @@
-// Stages three moments of the real game in a browser and checks the picture faults that slipped through before:
-// a full queue with empty glasses coming back, hot-day water at the matka, and the train passing the poles.
+// Stages four moments of the real game in a browser and checks the picture faults that slipped through before:
+// a full queue with empty glasses coming back, hot-day water at the matka, the train passing the poles, and a
+// customer at the counter under the roof posts.
 // Run after `npm run build`. Uses the same cached Chromium as the other tools and adds nothing to install.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -230,7 +231,37 @@ for (const [name, width, height, dpr, touch] of sizes.filter(([s]) => !onlySize 
     await page.close();
   }
 
-  // ---- 3. The train passing: it runs behind the electricity poles, not over them ----
+  // ---- 3. A customer at the right counter end under the thatch roof: the roof posts stand behind them ----
+  if (!only || only === 'roof') {
+    const page = await open(width, height, dpr, touch);
+    await start(page, { seed: 2, day: 40, weather: 'clear', things: ['chhappar', 'matka'] });
+    await clock(page, 'freeze');
+    await page.evaluate(() => {
+      const c = window.chaiCheck, m = c.state().game.morning;
+      m.due = []; m.customers = []; delete m.thirsty; delete m.ice; m.visits = []; m.trays = []; m.soldOut = null; m.waterId = null; m.time = 40; m.brewing = 999;
+      m.pouringId = 207;
+      m.customers.push({ id: 207, side: 1, look: 207, woman: false, party: 207, member: 0, takeaway: false, stage: 'pouring', t: 1, place: { kind: 'stand', index: 4 }, mind: 0, queued: 5, served: false, says: null });
+      m.nextId = 208;
+      c.give(0);
+    });
+    await page.waitForFunction(() => !!window.__dhabaStreet.roofCheck(), null, { timeout: 15000 }).catch(() => {});
+    const info = await page.evaluate(() => window.__dhabaStreet.roofCheck());
+    if (!info) problems.push(`${name} roof: nobody was drawn at the right counter end`);
+    else {
+      const cols = await sample(page, Object.fromEntries(info.posts.flatMap((p) => [[`${p.name}Above`, p.above], [`${p.name}Inside`, p.inside], [`${p.name}Aside`, p.aside]])));
+      await page.screenshot({ path: `shots/stage-${name}-roof.png` });
+      for (const p of info.posts) {
+        const above = cols[`${p.name}Above`], inside = cols[`${p.name}Inside`], aside = cols[`${p.name}Aside`];
+        const postGap = colorGap(above, aside), bodyGap = colorGap(inside, above);
+        if (postGap < 18) problems.push(`${name} roof: the ${p.name} post does not stand out from the background (${JSON.stringify({ above, aside })})`);
+        if (bodyGap < 25) problems.push(`${name} roof: the ${p.name} post is drawn over the customer at the right end (body ${JSON.stringify(inside)} vs post ${JSON.stringify(above)})`);
+        console.log(`${name} roof ${p.name}: post ${JSON.stringify(above)}, inside ${JSON.stringify(inside)}, beside ${JSON.stringify(aside)}, body gap ${bodyGap}`);
+      }
+    }
+    await page.close();
+  }
+
+  // ---- 4. The train passing: it runs behind the electricity poles, not over them ----
   if (!only || only === 'train') {
     const page = await open(width, height, dpr, touch);
     await start(page, { seed: 2, day: 40, weather: 'clear' });

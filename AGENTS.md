@@ -69,9 +69,9 @@ The skills in `.dsh/skills/` hold the detailed workflows:
   that before saying you looked.
 - A picture fault gets a deterministic scene in `tools/stage.mjs` (or an extended one), so
   `npm run ready` measures it: stand-ins overlapping, anyone behind the table line, the
-  train over the poles, water spoken but not drunk. Looking at a random screenshot is not
-  a check. A check that only counts people standing still does not cover cups coming back,
-  cups being handed over, the water beat or z-order.
+  train over the poles, roof posts over a customer, water spoken but not drunk. Looking at
+  a random screenshot is not a check. A check that only counts people standing still does
+  not cover cups coming back, cups being handed over, the water beat or z-order.
 - The relevant rulebook checks pass, with new or updated tests for the change. A check
   measures the thing reported, at the size and in the state reported.
 - Visual or first-week changes: the handoff shows the important screenshots.

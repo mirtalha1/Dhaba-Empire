@@ -665,13 +665,19 @@ export function paintFineTarp(c: Ctx, x: number, width: number, front: number, d
   });
 }
 
-/** A roof on four posts over the table: thatch, or tin sheets. */
+/** Where the roof's posts stand: two at the table's front line and two at its back, and how high they reach. */
+export const roofPosts = (l: Layout): { front: readonly number[]; back: readonly number[]; top: number } => {
+  const { x: x0, width: w, base: b } = l.stall, left = x0 - 17, right = x0 + w + 16;
+  return { front: [left + 4, right - 5.4], back: [left + 9, right - 10], top: b - 40 };
+};
+/** The ground lines of the front and back posts, from the table's base. */
+export const ROOF_FRONT_LINE = 0, ROOF_BACK_LINE = -6;
+
+/** The roof's canopy and crossbar: high overhead, over everyone's head. The posts are their own pieces (below). */
 export function paintFineRoof(c: Ctx, l: Layout, d: number, tin: boolean): void {
   const { x: x0, width: w, base: b } = l.stall;
   const left = x0 - 17, right = x0 + w + 16;
   edged(c, d, (p) => {
-    for (const x of [left + 4, right - 5.4]) { p.rect(x, b - 40, 1.6, 40, C.dwood); p.rect(x, b - 40, 0.5, 40, C.wood); }
-    for (const x of [left + 9, right - 10]) p.rect(x, b - 40, 1, 34, '#6b4526');
     p.rect(left + 3, b - 40.6, right - left - 6, 1.2, C.wood);
     if (tin) {
       p.poly([[left + 4, b - 49], [right - 4, b - 49], [right + 1, b - 41], [left - 1, b - 41]], '#aebbc3');
@@ -688,6 +694,19 @@ export function paintFineRoof(c: Ctx, l: Layout, d: number, tin: boolean): void 
       }
       p.line([[left + 1, b - 43.6], [right - 1, b - 43.6]], 0.6, '#7a5420');
     }
+  });
+}
+
+/**
+ * The roof's four posts as pieces of their own, sorted by the ground line each stands on: a customer at the counter
+ * end or in the yard is in front of the front posts, and nobody is drawn behind a post that stands at the table.
+ * `back` is the pair at the table's back line (their feet are six units behind the table's front).
+ */
+export function paintFineRoofPosts(c: Ctx, l: Layout, d: number, back: boolean): void {
+  const { base: b } = l.stall, posts = roofPosts(l);
+  edged(c, d, (p) => {
+    if (back) for (const x of posts.back) p.rect(x, b - 40, 1, 34, '#6b4526');
+    else for (const x of posts.front) { p.rect(x, b - 40, 1.6, 40, C.dwood); p.rect(x, b - 40, 0.5, 40, C.wood); }
   });
 }
 

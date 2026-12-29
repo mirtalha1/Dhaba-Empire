@@ -8,7 +8,7 @@ import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineStall, paintFineStoodCot, paintFineTarp } from './paint/fine/stall.ts';
+import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -41,7 +41,12 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   else if (pic) add('pic', b - 6, (c, d) => paintPictureStand(c, l, d, pic));
   if (has('dari') && rain) add('dari-rolled', b + 2.5, (c, d) => paintFineRolledDari(c, l, d));
   else if (has('dari')) add('dari', 3, (c, d) => paintFineDari(c, l, d));
-  if (roof) add(tin ? 'tin' : 'thatch', b + 5, (c, d) => paintFineRoof(c, l, d, tin));
+  if (roof) {
+    add(tin ? 'tin' : 'thatch', b + 5, (c, d) => paintFineRoof(c, l, d, tin));
+    // the posts are their own pieces on the lines they stand on, so people at the counter pass in front of them
+    add('roof-posts-back', b + ROOF_BACK_LINE, (c, d) => paintFineRoofPosts(c, l, d, true));
+    add('roof-posts-front', b + ROOF_FRONT_LINE, (c, d) => paintFineRoofPosts(c, l, d, false));
+  }
   // the brick room leaves no space for the clock
   const hung = ['parandi', 'mitthu', 'ghari', 'plant', 'aina', 'bulbs'].filter((id) => has(id) && !(id === 'ghari' && has('pakka')));
   if (roof && hung.length) add(`hung-${hung.join('+')}`, b + 5.2, (c, d) => paintFineHanging(c, l, d, (id) => hung.includes(id)));
