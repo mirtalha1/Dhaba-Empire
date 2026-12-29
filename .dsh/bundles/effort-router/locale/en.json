@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Dhaba effort router",
+    "description": "Chooses low, high, or max reasoning effort from the first request of each new session, and honors explicit effort requests.",
+    "detail": "docs/DETAIL.md"
+  }
+}

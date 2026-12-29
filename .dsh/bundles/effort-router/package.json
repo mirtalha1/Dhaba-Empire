@@ -1,0 +1,25 @@
+{
+  "name": "@local/dhaba-effort-router",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chooses reasoning effort from the first request of each new DSH session.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
