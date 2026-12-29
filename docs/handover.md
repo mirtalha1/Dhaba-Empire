@@ -66,13 +66,14 @@ There are two versions:
 
 ## Where things stand
 
-All tests pass on this branch, and `npm run ready` passes (the one gate; see `docs/handoff.md`). It has everything `main` has, plus: the Shop and big cards, goals, the Plan tab's parts, the udhaar khata, the old game's prices, wages, unlocks, calendar and dish stars, the big roadside slate, the third charpai, emptying jars and glasses, the daylight fix, the bare start, the growing town, and clear ends to saving. The 29 Dec workflow job added the single `npm run ready` gate and the 390/970 close-view and try-on checks.
+All tests pass on this branch, and `npm run ready` passes (the one gate; see `docs/handoff.md`). It has everything `main` has, plus: the Shop and big cards, goals, the Plan tab's parts, the udhaar khata, the old game's prices, wages, unlocks, calendar and dish stars, the big roadside slate, the third charpai, emptying jars and glasses, the daylight fix, the bare start, the growing town, and clear ends to saving. The 29 Dec workflow job added the single `npm run ready` gate and the 390/970 close-view and try-on checks. The Goal tab's first screen now leads with the current chapter, puts a ready chapter action in the fixed bar, caps met goals at their target with a ✓, and folds Raunaq, road works, the notebook, the daybook and Jantri under one “More about your stall” row.
 
 `laptop-work` is an older, partial copy of the same work. Do not build on it. Its comparison lists are in `docs/compare/`.
 
 ## Still open
 
 - Nobody has compared every control and behaviour of the two games side by side. Expect gaps. `docs/compare/` is a starting index, not the truth.
+- Goal tab Job 2: the Lahore page still shows all four parts with repeated hints. Next job: show the next part first, with paid and future parts compact.
 - Review jobs 8–10 in `docs/handoff.md` are still open: pictures and sound, speed and the remaining save edges, and phone/Windows polish.
 - Mir has not played the latest changes yet.
 - Lines in Roman Urdu and the music have not been checked by a person who knows them, other than what Mir has seen in play.

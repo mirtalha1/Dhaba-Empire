@@ -430,6 +430,34 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await page.waitForTimeout(700);
   await shot('9g-goal');
   await fits('goal');
+  // the ready chapter action stays in reach, and the records wait folded under More
+  const goalReady = await page.evaluate(() => {
+    const button = document.querySelector('#act [data-do="advance"]');
+    const r = button?.getBoundingClientRect();
+    const more = document.querySelector('details.more');
+    const body = more?.querySelector('.more-body');
+    const jantri = [...document.querySelectorAll('details.more h3')].find((h) => h.textContent?.includes('Jantri'));
+    const hidden = (el) => !!el && (typeof el.checkVisibility !== 'function' || !el.checkVisibility());
+    return {
+      actionOnScreen: !!button && !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+      actionInBar: !!button && !document.querySelector('#panel [data-do="advance"]'),
+      moreFolded: !!more && !more.open,
+      recordsHidden: hidden(body) && hidden(jantri),
+    };
+  });
+  if (!goalReady.actionOnScreen || !goalReady.actionInBar) problems.push(`${name}: the chapter action is not in the fixed bar on the Goal tab`);
+  if (!goalReady.moreFolded || !goalReady.recordsHidden) problems.push(`${name}: the Goal records are not folded under More`);
+  await page.click('details.more > summary');
+  await page.waitForTimeout(400);
+  const goalMore = await page.evaluate(() => {
+    const more = document.querySelector('details.more');
+    const body = more?.querySelector('.more-body');
+    return { open: !!more?.open, shows: !!body && (typeof body.checkVisibility !== 'function' || body.checkVisibility()) };
+  });
+  if (!goalMore.open || !goalMore.shows) problems.push(`${name}: the Goal records do not open under More`);
+  await shot('9g-goal-more');
+  await page.click('details.more > summary');
+  await page.waitForTimeout(300);
   await page.click('[data-do="advance"]');
   await page.waitForTimeout(700);
   await shot('9h-second-chapter');

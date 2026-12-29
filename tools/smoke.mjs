@@ -52,6 +52,16 @@ for (const [name, width, height, dpr] of sizes) {
     if ((await page.getAttribute(`[data-tab="${tab}"]`, 'aria-current')) !== 'true') problems.push(`${name}: the ${tab} tab is not marked`);
     if (name !== 'wide' && Math.abs((await tall()) - before) > 1) problems.push(`${name}: the picture changes size on the ${tab} tab`);
     await fits(`tab ${tab}`);
+    if (tab === 'goal') {
+      const goal = await page.evaluate(() => {
+        const more = document.querySelector('details.more');
+        const body = more?.querySelector('.more-body');
+        const jantri = [...document.querySelectorAll('details.more h3')].find((h) => h.textContent?.includes('Jantri'));
+        const hidden = (el) => !!el && (typeof el.checkVisibility !== 'function' || !el.checkVisibility());
+        return { more: !!more, folded: !!more && !more.open, hidden: hidden(body) && hidden(jantri) };
+      });
+      if (!goal.more || !goal.folded || !goal.hidden) problems.push(`${name}: the Goal records are not folded under More`);
+    }
   }
   await page.click('[data-do="open"]');
   await page.waitForFunction(() => window.chaiCheck.state().phase === 'open');

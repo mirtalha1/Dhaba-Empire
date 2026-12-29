@@ -697,9 +697,9 @@ export function goals(g: Game): Goal[] {
   // the last chapter in the home town is the road to Lahore
   if (chapterOf(g) === 3 && !g.city) return PARTS_OF_LAHORE.map((p, i) => goal(`${p.name}, ${p.is}`, (g.paid ?? 0) > i ? 1 : 0, 1, i ? `Pay the parts in order in the Goal tab; this one needs ${rs(p.cost)} and ${p.stars} stars.` : `Pay ${rs(p.cost)} in the Goal tab once you have ${p.stars} stars.`));
   return [
-    goal('Cups sold', g.served ?? 0, c.cups, 'Sell more cups at the stall.'),
+    goal('Cups sold', g.served ?? 0, c.cups, ''),
     goal('Stars', g.stars, c.stars, 'Serve a cup people like, and your name grows.'),
-    ...(c.things ? [goal('Things for the stall', g.things.length, c.things, 'Buy more things for the stall in the Shop. Decorations do not count.')] : []),
+    ...(c.things ? [goal('Things for the stall', g.things.length, c.things, 'Buy in the Shop. Decorations do not count.')] : []),
     ...c.needs.filter((id) => !away(g)(id)).map((id) => goal(THINGS.find((t) => t.id === id)!.name, g.things.includes(id as ThingId) ? 1 : 0, 1, 'Buy it in the Shop when it is on sale.')),
   ];
 }

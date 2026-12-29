@@ -242,6 +242,7 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 #pecha meter, #pecha progress { width: 100%; height: 12px; }
 #pecha .pull { min-height: 72px; font-weight: 700; background: var(--gold); color: #241a26; touch-action: none; user-select: none; -webkit-user-select: none; }
 .note.town h3, .note.town p { margin: 0; }
+.note.town li button { min-height: 44px; }
 .note.fest { border-color: #d98a0b; }
 .note.fest h3 { margin: 0 0 2px; }
 .note.fest .shelf { margin: 6px 0 0; }
@@ -252,7 +253,18 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 .note.climb li { display: flex; justify-content: space-between; gap: 8px; }
 .note.climb li.done { color: var(--gold); }
 .note.climb.ripe { border-color: var(--gold); }
-.note.climb .rise { background: var(--gold); color: #241a26; font-weight: 700; min-height: 44px; }
+.note.climb .climb-missing { margin: 0; color: var(--gold); }
+.note.next-arrive h3, .note.next-arrive p { margin: 0; }
+/* the records, notebook and week wait under one tap, so the climb and the next arrival come first */
+.more { background: var(--card); border-left: 4px solid var(--gold); }
+.more > summary { position: relative; display: grid; gap: 2px; padding: 9px 12px 9px 30px; min-height: 44px; cursor: pointer; list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: "▸"; position: absolute; left: 10px; top: 7px; color: var(--gold); font-size: 18px; line-height: 1.2; }
+.more[open] > summary::before { content: "▾"; }
+.more > summary:focus-visible { outline: 3px solid #ff8fb4; outline-offset: 2px; }
+.more > summary > span { font-weight: 700; }
+.more > summary small { font-size: 13px; font-weight: 400; line-height: 1.2; color: var(--soft); }
+.more-body { display: grid; gap: 8px; padding: 0 10px 10px; }
 
 /* one thing up close */
 #zoom { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: 16px; background: #0c1418aa; }

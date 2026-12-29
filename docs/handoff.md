@@ -5,8 +5,8 @@ For whoever picks this up next, person or AI. Read this after `docs/handover.md`
 ## Current state
 
 - **Live build:** https://mirtalha1.github.io/Dhaba-Empire/ — served from the `gh-pages` branch, built from `dist/`. Latest verified asset: `assets/index-eX9_ZmOO.js`.
-- **Working tree:** the review fixes and the 29 Dec workflow job are committed on `claude/takeover-first-look`. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
-- **Tests:** `npm test` passes, **291 tests** (was 254 before the review work). `npm run ready` passes: build, tests, smoke, visual check, first week, pretend players and the 120-day run. `npm run build` passes.
+- **Working tree:** the review fixes, the 29 Dec workflow job and the Goal tab first-screen job are committed on `claude/takeover-first-look`. Nothing has been merged into `main`; do not merge until Mir has played it and said yes.
+- **Tests:** `npm test` passes, **293 tests** (was 291 before the Goal tab job; 254 before the review work). `npm run ready` passes: build, tests, smoke, visual check, first week, pretend players and the 120-day run. `npm run build` passes.
 - **Playthrough:** `tools/firstweek.mjs` passes at 390 and 970 widths; screenshots in `shots/` were reviewed after the major passes. `npm run sight` checks the 390/970 close view and try-on visibility; its pictures are `shots/sight-*.png`.
 - **Test gate:** `npm run ready` is the one gate: build, `npm test`, `npm run smoke`, `npm run sight`, `npm run firstweek`, `npm run players`, `npm run longrun`. CI runs that same command and uploads `shots/`. `npm run check` adds the full browser walk `tools/look.mjs` (phone, small, wide, online copy and flicker) for visual, layout or larger changes. `LOOK_ONLY=phone|small|wide` runs one walk size without the online copy or flicker. `npm run smoke` is still the quick browser check (320/390/970 wide: loads, fits, tabs, one-tap open, day-over ledger, reload keeps the stall).
 - **Local browser tool paths used here:**
@@ -88,6 +88,21 @@ Done from item 7:
 
 Nothing left from item 7. Note some items were handled by earlier jobs: day-over order (`For tomorrow:`), Plan detail, Sunday promise, Goal “Next to arrive”, and the seating-safe narrative cleanup below.
 
+## Goal tab — first screen (Job 1) — done
+
+Mir asked for a review of the Goal tab, a comparison with peer games and a plan, then approved the first job: make the first screen work and fold the records. The Lahore-page cleanup (Job 2) is still open.
+
+- **Order and length.** The Goal tab now runs: road → chapter heading → chapter goals → **Next to arrive** → **Saving for** → **More about your stall**. Raunaq, road works, Dada’s copy, the recipe notebook, the daybook and Jantri sit inside one closed “More about your stall” row. Nothing was removed.
+- **Counts and hints.** A met goal shows its target with a ✓ (`1,200 of 1,200 ✓`, `2.4 of 2.4 ✓`, `18 of 18 ✓`), never the raw over-target count. The obvious cups hint is gone; the stars and shop hints stay while short; a finished goal has no hint. The finish line is one sentence; the new chapter’s description still shows on Plan.
+- **Action in reach.** When a chapter can be left, a Lahore part paid or the stall moved, the action sits in the fixed bar above the tabs — `Make it a pakka dhaba`, `Pay Bayana · Rs 30,000`, or `Move to Lahore` — instead of the bottom of the card. If a Lahore part is not affordable, the card says what is missing (`Needs Rs 30,000; Rs 25,000 more in the box.` or `Needs 3.8 stars; you have 3.2.`). The bar appears only on the Goal tab.
+- **More stays open.** A tap inside the folded records redraws the Goal tab without closing More (`main.ts` keeps the open state around `render`).
+- **Next to arrive** is now one line and one bar; the separate requirement tag and progress line were removed. It starts at 413px on a 390×760 phone, just below the 395px panel, and is fully visible at 970 wide.
+- **Road works buttons** inside More now use the 44px `quiet` button height.
+- **Measured at 390×760 (before → after):** Goal Day 1 3.7 → **1.5 screens**; Chapter 1 done 3.3 → **1.4**; Lahore road 6.1 → **2.0**. At 970×760: 2.6 → **1.1** on Day 1 and 4.6 → **1.4** on the Lahore road. The old game’s Goal page is 2.2 screens on a fresh Day 1.
+- **Checked:** `npm test` (293 tests), `npm run ready`, and the full walk at 390, 320 and 1366 wide; screenshots `shots/phone-9g-goal.png`, `phone-9g-goal-more.png`, `wide-9g-goal.png`, `wide-9g-goal-more.png`, `phone-1e-tab-goal.png` and `wide-1e-tab-goal.png` were reviewed. No rule, target or save-shape changes; old saves load.
+- **Still to do (Job 2):** the Lahore page still shows all four parts with the repeated “Pay the parts in order in the Goal tab” hints. Next job: only the next part needs the full row, cost and pay; paid and future parts compact. Chapter targets are a separate balance question (old: 250 people, 3.2 stars, 3 raunaq; new: 1,200 cups, 2.4 stars, 18 things) — do not change them in the layout job.
+- **What Mir should play:** open Goal on a new stall and check the chapter bars and Next to arrive. Finish Chapter 1 and check the gold button at the foot of the screen. Open “More about your stall” and check the notebook, Jantri and records. In Lahore, check “Pay Bayana” is at the foot when you can afford it, and the shortfall line when you cannot.
+
 ## Review jobs 8–10 — still open
 
 Some item-8 work is already in `6d24105` (close-up framing, try-on focus, azan), and the 29 Dec workflow job now checks close-up framing and try-on visibility. The rest is still open:
@@ -112,6 +127,8 @@ Some item-8 work is already in `6d24105` (close-up framing, try-on focus, azan),
 - `tests/people.test.ts` — unread stories no longer blocking another person, met-card clearing after its morning, the compact story row and opened story, and yes/no refused on a story.
 - `tests/rules6.test.ts` — top-up jar priority/shelf floor/quote/short-jar display, rising star caps, kettle+Bashir, weather wants, Friday/Mangal/Budh, Sunday prices, advice ranking, Lahore Goal/move labels.
 - `tests/behavior.test.ts` — delayed market delivery, Guddu capacity, seating-safe story/family-visit text.
+- `tests/goals.test.ts` — Goal counts capped at target with ✓, hints only while short, compact Next to arrive, ready chapter action in the fixed bar, Lahore pay/move and shortfall, and the records folded under More.
+- `tools/smoke.mjs`, `tools/look.mjs` — Goal records start folded under More; the ready chapter action is on screen in the fixed bar; More opens and shows the records.
 - Updated existing tests for changed goal/balance/event/UI expectations (`day.test.ts`, `events.test.ts`, `game.test.ts`, `goals.test.ts`, `menus.test.ts`, `pantry.test.ts`, `shopscreen.test.ts`, etc.).
 
 ## Publishing and saves

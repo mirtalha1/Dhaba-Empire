@@ -467,20 +467,39 @@ function copyBook(g: Game): string {
     <button class="go" data-do="closecopy">Done</button>`;
 }
 
-/** Where the climb stands: the chapter, what it still asks, and the step up once all of it is done. */
+/** Where the climb stands: the chapter and what it still asks. A ready step lives in the fixed action bar. */
 function climb(g: Game): string {
   const n = chapterOf(g), c = CHAPTERS[n - 1], all = goals(g), part = nextPart(g), nextCh = CHAPTERS[n];
-  const rows = all.map((x) => `<li class="${x.done ? 'done' : ''}"><span>${x.name}</span><span class="num">${(Math.floor(x.have * 10) / 10).toLocaleString('en-PK')} of ${x.need.toLocaleString('en-PK')}</span><i style="--w:${Math.min(100, Math.round((x.have / x.need) * 100))}%"></i>${x.done ? '' : `<small class="soft how">${x.how}</small>`}</li>`).join('');
-  const short = part && (g.stars < part.stars - 1e-9 ? `Needs a name of ${part.stars} stars.` : g.cash < part.cost ? 'Not enough in the box yet.' : '');
-  const pay = part ? `<button class="rise" data-do="part"${short ? ' disabled' : ''}>Pay ${part.name} · ${rupees(part.cost)}</button>${short ? `<p class="soft">${short}</p>` : ''}` : '';
+  const rows = all.map((x) => {
+    // a goal that is met reads as met, not as "66 of 18" or "1,300 of 1,200"
+    const shown = (x.done ? x.need : Math.floor(Math.min(x.have, x.need) * 10) / 10).toLocaleString('en-PK');
+    const hint = !x.done && x.how ? `<small class="soft how">${x.how}</small>` : '';
+    return `<li class="${x.done ? 'done' : ''}"><span>${x.name}</span><span class="num">${shown} of ${x.need.toLocaleString('en-PK')}${x.done ? ' <span class="tick" aria-label="Done">✓</span>' : ''}</span><i style="--w:${Math.min(100, Math.round((x.have / x.need) * 100))}%"></i>${hint}</li>`;
+  }).join('');
+  const short = g.phase === 'before' && part && (g.stars < part.stars - 1e-9
+    ? `Needs ${part.stars} stars; you have ${(Math.floor(g.stars * 10) / 10).toFixed(1)}.`
+    : g.cash < part.cost ? `Needs ${rupees(part.cost)}; ${rupees(part.cost - g.cash)} more in the box.` : '');
   // not only in the morning: the evening that meets the last goal says so too
-  const opens = !nextCh ? '' : g.city && 'cityBegins' in nextCh ? nextCh.cityBegins : 'begins' in nextCh ? nextCh.begins : '';
-  const moment = c.next && all.every((x) => x.done) ? `<p class="goal"><b>Chapter ${n} is finished.</b> Next is Chapter ${n + 1} · ${nextCh.name}. ${opens}</p>` : '';
-  const up = g.phase !== 'before' ? '' : canMove(g) ? '<button class="rise" data-do="moving">Move to Lahore</button>' : canAdvance(g) ? `<button class="rise" data-do="advance">${g.city && 'cityNext' in c ? c.cityNext : c.next}</button>` : pay;
-  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><ul>${rows}</ul>${moment}${up}</div>`;
+  const moment = c.next && all.every((x) => x.done) ? `<p class="goal"><b>Chapter ${n} is finished.</b> Next is Chapter ${n + 1} · ${nextCh.name}.</p>` : '';
+  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><ul>${rows}</ul>${short ? `<p class="soft climb-missing">${short}</p>` : ''}${moment}</div>`;
 }
+/** Whether the next Lahore part has both the money and the name behind it. */
+const canPayPart = (g: Game): boolean => {
+  const part = nextPart(g);
+  return !!part && g.cash >= part.cost && g.stars >= part.stars - 1e-9;
+};
 /** Whether there is a step to take, so that the card is brought to the top. */
-const ripe = (g: Game): boolean => canAdvance(g) || canMove(g) || (!!nextPart(g) && g.cash >= nextPart(g)!.cost && g.stars >= nextPart(g)!.stars - 1e-9);
+const ripe = (g: Game): boolean => canAdvance(g) || canMove(g) || canPayPart(g);
+
+/** The one chapter step that is ready, for the fixed bar above the tabs. */
+function goalAction(g: Game): string {
+  if (g.phase !== 'before') return '';
+  const c = CHAPTERS[chapterOf(g) - 1];
+  if (canMove(g)) return '<button class="go" data-do="moving">Move to Lahore</button>';
+  if (canAdvance(g)) return `<button class="go" data-do="advance">${g.city && 'cityNext' in c ? c.cityNext : c.next}</button>`;
+  const part = nextPart(g);
+  return part && canPayPart(g) ? `<button class="go" data-do="part">Pay ${part.name} · ${rupees(part.cost)}</button>` : '';
+}
 
 const MINDERS: Record<Manager, string> = { bashir: 'Bashir Chacha', nasreen: 'Nasreen Apa', cousin: 'Your cousin' };
 
@@ -810,12 +829,17 @@ const taken = (v: View): boolean => v.g.phase === 'before' && (!!v.moving || (v.
 function nextArrive(g: Game): string {
   const a = nextArrival(g);
   if (!a) return '';
-  if (!a.cups || !a.days) return `<div class="note"><h3>Next to arrive</h3><p>${a.title}</p></div>`;
+  if (!a.cups || !a.days) return `<div class="note next-arrive"><h3>Next to arrive</h3><p>${a.title}</p></div>`;
   const pct = Math.min(100, Math.round(Math.min(a.days[0] / a.days[1], a.cups[0] / a.cups[1]) * 100));
-  return `<div class="note"><h3>Next to arrive</h3>
-    <p><b>${a.name}.</b> ${a.need ? `<span class="tag lock">${a.need}</span>` : ''}</p>
-    <div class="bar"><i style="width:${pct}%"></i></div>
-    <p class="soft">${a.days[0]} of ${a.days[1]} days, ${a.cups[0].toLocaleString('en-PK')} of ${a.cups[1].toLocaleString('en-PK')} cups sold.</p></div>`;
+  return `<div class="note next-arrive"><h3>Next to arrive</h3><p>${a.title}</p>
+    <div class="bar"><i style="width:${pct}%"></i></div></div>`;
+}
+
+/** What looks back or looks around: not the next step, so it waits behind one tap. */
+function more(g: Game, leaf = 0): string {
+  const where = townOpen(g) ? 'Road works · ' : '';
+  return `<details class="more"><summary><span>More about your stall</span><small>${where}Raunaq · notebook · week ahead · records</small></summary>
+    <div class="more-body">${town(g)}${raunaq(g)}${notebookRow(g)}${daybook(g, leaf)}${copyRow(g)}${jantri(g)}</div></details>`;
 }
 
 /** Where the story has got to, the climb, and what is being saved for. */
@@ -832,12 +856,7 @@ function goalTab(g: Game, leaf = 0): string {
     ${climb(g)}
     ${nextArrive(g)}
     ${savingRow(g)}
-    ${raunaq(g)}
-    ${town(g)}
-    ${copyRow(g)}
-    ${notebookRow(g)}
-    ${daybook(g, leaf)}
-    ${jantri(g)}`;
+    ${more(g, leaf)}`;
 }
 
 /** A wedding in the mohalla: what they ask for, at what price, and who carries it. */
@@ -868,7 +887,7 @@ function town(g: Game): string {
     if (t?.on === w.id || t?.ready === w.id) return '';
     const why = w === next ? `<br>${w.ask}<br><i>“${w.say}”</i> <span class="soft">${w.by}</span>` : '';
     const short = w.cost - g.cash, busy = !!(t?.on || t?.ready);
-    return `<li><b>${w.name}</b>: ${w.is.toLowerCase()}.${why}<br><span class="soft">${w.brings} It takes ${w.days === 1 ? 'one night' : `${w.days} nights`}.</span><br><button data-do="town.build.${w.id}"${canBuild(g, w.id) ? '' : ' disabled'}>Pay ${rupees(w.cost)}</button>${short > 0 ? ` <span class="soft">${rupees(short)} more to go</span>` : busy ? ' <span class="soft">One work at a time</span>' : shut ? ' <span class="soft">Before you open</span>' : ''}</li>`;
+    return `<li><b>${w.name}</b>: ${w.is.toLowerCase()}.${why}<br><span class="soft">${w.brings} It takes ${w.days === 1 ? 'one night' : `${w.days} nights`}.</span><br><button class="quiet" data-do="town.build.${w.id}"${canBuild(g, w.id) ? '' : ' disabled'}>Pay ${rupees(w.cost)}</button>${short > 0 ? ` <span class="soft">${rupees(short)} more to go</span>` : busy ? ' <span class="soft">One work at a time</span>' : shut ? ' <span class="soft">Before you open</span>' : ''}</li>`;
   }).join('');
   return `<div class="note story"><h3>What this road needs</h3>${intro}${ready}${on}<ul class="week">${rows}</ul></div>`;
 }
@@ -1095,6 +1114,10 @@ export function actHtml(v: View): string {
   const g = v.g;
   if (taken(v) || g.phase === 'open') return '';
   if (g.phase === 'done') return `<button class="go" data-do="next">Set up ${morningOf(g, g.day + 1).toLowerCase()} ${g.day + 1}</button>`;
+  if (v.tab === 'goal' && !v.person && !v.reading && !v.khata) {
+    const action = goalAction(g);
+    if (action) return action;
+  }
   if (v.tab !== 'today' || v.person || v.reading || v.khata) return '';
   const f = dayForecast(g), { cost, udhaar } = stockQuote(g), stocking = cost > 0 || udhaar > 0;
   const bits = [
