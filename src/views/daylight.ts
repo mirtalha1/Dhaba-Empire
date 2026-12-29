@@ -97,10 +97,27 @@ export const atStall = (things: readonly string[], evening: boolean): readonly s
 
 /** When the trains go by, far off across the fields, as shares of the day. */
 export const TRAINS: readonly (readonly [number, number])[] = [[0.08, 0.2], [0.62, 0.74]];
+/** How the train is drawn: the length of a carriage, how many there are, and where the head starts and ends. */
+export const TRAIN = { car: 15, cars: 6, lead: 4, tail: 8 } as const;
 /** How far across the picture a train has got, 0 to 1, or null when there is none. */
 export function trainAt(k: number): number | null {
   const run = TRAINS.find(([from, to]) => k >= from && k <= to);
   return run ? (k - run[0]) / (run[1] - run[0]) : null;
+}
+/** Where the front of the train is across the picture, for a given width. */
+export function trainHead(k: number, w: number): number | null {
+  const at = trainAt(k);
+  return at === null ? null : -TRAIN.lead + at * (w + TRAIN.car * (TRAIN.cars + 1) + TRAIN.tail);
+}
+/**
+ * A share of the day at which a carriage lies across a pole at `poleX`, so the check can look at what is drawn over
+ * the pole. The train's front is placed so carriage `carriage` is centred on the pole.
+ */
+export function trainKForPole(w: number, poleX: number, carriage = 2): number {
+  const head = poleX + (carriage + 1) * TRAIN.car - (TRAIN.car - 1) / 2;
+  const at = (head + TRAIN.lead) / (w + TRAIN.car * (TRAIN.cars + 1) + TRAIN.tail);
+  const [from, to] = TRAINS[0];
+  return from + at * (to - from);
 }
 
 /** When the children walk to school, as shares of the six hours from six. */

@@ -17,7 +17,7 @@ import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Sp
 import { eventById, weatherLikes, type EventId, type TownEvent } from './events.ts';
 import { weekday } from './week.ts';
 import { MATCH_RUSH } from '../content/events.ts';
-import { CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, ICE_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, BREW_LINES, GUR_LINES, WAIT_LINES, WEATHER_LINES } from '../content/lines.ts';
+import { AFTER_WATER_LINES, CUP_LINES, DEAR_LINES, EVENT_LINES, FESTIVAL_LINES, FINE_LINES, HAPPY_LINES, PARCEL_LINES, TAP_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, SPICE_LINES, BREW_LINES, GUR_LINES, WAIT_LINES, WATER_LINES, WEATHER_LINES } from '../content/lines.ts';
 import { TOWNS, type CityId } from '../content/cities.ts';
 import { REMEMBERED } from '../content/dada.ts';
 import { fairPrice, starsAfter, tasteOf, value, willing, worstPart, type Recipe } from './cup.ts';
@@ -28,7 +28,7 @@ import type { Sent, Tray } from './bazaar.ts';
 import { costOfGoods, cupsFrom, GOOD_IDS, shortest, stepPrices, packPrices, useCup, type Good, type Stock, type Sweet } from './stock.ts';
 import type { Weather } from './weather.ts';
 
-export type Stage = 'coming' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
+export type Stage = 'coming' | 'water' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
 /** A spot in one of the two lists in places.ts. */
 export type Place = { kind: 'wait' | 'stand'; index: number };
 
@@ -172,6 +172,8 @@ export interface Morning {
   /** Lines already said, oldest first. Carried from one morning to the next. */
   heard: string[];
   pouringId: number | null;
+  /** Whoever is at the matka drinking a glass of cold water, one at a time, or null. */
+  waterId: number | null;
   /** Families who saw the line and went on, by their number. */
   turned?: number[];
   /** The state of the dice, a plain number so that a morning can be saved half way. */
@@ -260,11 +262,11 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
   // nobody sets out so late that the stall has shut before they get there
   const last = span - MORNING.walkIn - MORNING.think - MORNING.pour - 2;
   // some time in the busy hours, as often as the road is busy then
-  const when = () => {
+  const when = (early = 0) => {
     let pick = random() * total;
     let k = 0;
     while (pick > rush[k]) pick -= rush[k++];
-    return Math.min(last, (k + random()) * slice);
+    return Math.min(Math.max(0, last - early), (k + random()) * slice);
   };
   const out: Arrival[] = [];
   for (let party = 1; out.length < many; party++) {
@@ -283,7 +285,7 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
   out.sort((a, b) => a.at - b.at);
   // those the heat would keep walking, unless there is something cold: drawn last, so the others come as they would have
   const parched = matka && weather === 'heat' && sky < 1 ? Math.round(MORNING.people * (0.85 + stars * 0.1) * luck * crowd) - many : 0;
-  const thirsty = Array.from({ length: Math.max(0, parched) }, (_, i): Arrival => ({ at: when(), party: 500 + i, member: 0, woman: random() < MORNING.women, takeaway: false, side: random() < 0.55 ? -1 : 1, mind: random(), cold: true }));
+  const thirsty = Array.from({ length: Math.max(0, parched) }, (_, i): Arrival => ({ at: when(MORNING.water), party: 500 + i, member: 0, woman: random() < MORNING.women, takeaway: false, side: random() < 0.55 ? -1 : 1, mind: random(), cold: true }));
   return { due: out, thirsty: thirsty.sort((a, b) => a.at - b.at) };
 }
 
@@ -371,6 +373,7 @@ export function openMorning(seed: number, stall: Stall, settings: Settings, hear
     nextId: 1,
     heard: [...heard],
     pouringId: null,
+    waterId: null,
     dice: (seed ^ 0x2545f491) | 0,
     perks: { ...stall.perks },
     festival: stall.festival ?? null,
@@ -453,7 +456,7 @@ export function greet(m: Morning, id: number): number {
   const c = m.customers.find((x) => x.id === id);
   if (!c || m.done || c.stage === 'gone') return 0;
   const drinking = c.stage === 'drinking' && c.t >= MORNING.sips[0] + MORNING.sip;
-  if (c.stage !== 'leaving') say(m, c, m.townTalk && throwDie(m) < 0.5 ? m.townTalk : drinking ? TAP_LINES.drinking : TAP_LINES.waiting, []);
+  if (c.stage !== 'leaving') say(m, c, m.townTalk && throwDie(m) < 0.5 ? m.townTalk : c.stage === 'water' ? TAP_LINES.water : drinking ? TAP_LINES.drinking : TAP_LINES.waiting, []);
   if (!drinking || c.tipped || worstPart(m.settings.recipe, todays(m).likes) || (m.tally.tapped ?? 0) + MOOD.smallTip > m.tally.took / 10) return 0;
   c.tipped = true;
   m.tally.tapped = (m.tally.tapped ?? 0) + MOOD.smallTip;
@@ -466,15 +469,18 @@ function leave(c: Customer): void {
 }
 
 /** What people say of this weather, without wishing for what the stall already has. */
-export function weatherLines(weather: Exclude<Weather, 'clear'>, perks: Perks): readonly string[] {
+export function weatherLines(weather: Exclude<Weather, 'clear'>, perks: Perks, cold = false): readonly string[] {
   return WEATHER_LINES[weather].filter((line) =>
     !(perks.pakora > 0 && line.startsWith('Pakoray '))
     && !(perks.lassi > 0 && line.startsWith('Lassi '))
-    && !(perks.roof && line.startsWith('Chhat ')));
+    && !(perks.roof && line.startsWith('Chhat '))
+    // with iced water standing in the matka, nobody asks whether there is cold water
+    && !(cold && line === 'Thanda paani hai?'));
 }
 
 /** Small talk, which half the time is about the weather when there is some. */
-const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? weatherLines(m.weather, m.perks) : usual);
+const coldWater = (m: Morning): boolean => m.ice !== undefined && ((m.ice ?? 0) > 0 || (m.tally.drank ?? 0) > 0);
+const talk = (m: Morning, usual: readonly string[]): readonly string[] => (m.event && throwDie(m) < 0.6 ? EVENT_LINES[m.event] : m.festival && throwDie(m) < 0.6 ? FESTIVAL_LINES[m.festival] : m.weather !== 'clear' && throwDie(m) < 0.5 ? weatherLines(m.weather, m.perks, coldWater(m)) : usual);
 
   /** The town, and what people in it like and would pay on this particular morning. */
 function todays(m: Morning) {
@@ -636,6 +642,7 @@ export function closeEarly(m: Morning): void {
   m.thirsty = [];
   m.customers = [];
   m.pouringId = null;
+  m.waterId = null;
 }
 
 function stepOne(m: Morning, out: Happening[]): void {
@@ -653,7 +660,7 @@ function stepOne(m: Morning, out: Happening[]): void {
   // cold water brings them in, while it lasts
   while (m.thirsty?.length && m.thirsty[0].at <= m.time) {
     const a = m.thirsty.shift()!;
-    if (m.ice) { m.ice--; m.tally.drank = (m.tally.drank ?? 0) + 1; m.due.unshift(a); }
+    if (m.ice) { m.ice--; m.due.unshift(a); }
     else m.tally.parched = (m.tally.parched ?? 0) + 1;
   }
   while (m.due.length && m.due[0].at <= m.time) {
@@ -672,7 +679,22 @@ function stepOne(m: Morning, out: Happening[]): void {
   for (const c of m.customers) {
     c.t += STEP;
     if (c.says && m.time >= c.says.until) c.says = null;
-    if (c.stage === 'coming' && c.t >= MORNING.walkIn) move(c, 'thinking');
+    if (c.stage === 'coming' && c.t >= MORNING.walkIn) {
+      // whoever stopped for the cold water drinks it first: one at the matka, and not while a cup is being handed over there
+      if (c.cold) {
+        const free = (m.waterId ?? null) === null && m.pouringId === null;
+        if (free) {
+          m.waterId = c.id;
+          move(c, 'water');
+          if (throwDie(m) < MOOD.praise) say(m, c, WATER_LINES, out);
+        }
+      } else move(c, 'thinking');
+    } else if (c.stage === 'water' && c.t >= MORNING.water) {
+      // the glass is finished and set back; now they think about a cup of chai like anyone else
+      m.waterId = null;
+      m.tally.drank = (m.tally.drank ?? 0) + 1;
+      move(c, 'thinking');
+    }
     else if (c.stage === 'thinking' && c.t >= MORNING.think) {
       const { recipe, price } = m.settings, lifted = 1 + cupLift({ ...m.settings, masala: potOf(m) }, m.weather);
       // whoever arrives while the shelf is empty is told so, and goes
@@ -722,7 +744,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       }
       c.place = spot;
       move(c, 'waiting');
-      if (c.cold && throwDie(m) < MOOD.praise) say(m, c, ICE_LINES, out);
+      if (c.cold && throwDie(m) < MOOD.praise) say(m, c, AFTER_WATER_LINES, out);
       // a greeting from someone you know
       if (c.who && c.friend) say(m, c, PEOPLE[c.who].hello, out);
     } else if (c.stage === 'waiting') {
@@ -746,7 +768,8 @@ function stepOne(m: Morning, out: Happening[]): void {
       }
       if (c.t >= MORNING.drink * (c.family ? FAMILY.sits : 1)) leave(c);
     }
-    else if (c.stage === 'leaving' && c.t >= MORNING.walkOut) move(c, 'gone');
+    // someone taking an empty glass back may have to wait for a busy end of the table to clear
+    else if (c.stage === 'leaving' && c.t >= MORNING.walkOut + (c.served && !c.takeaway ? MORNING.returnGrace : 0)) move(c, 'gone');
   }
   // a tray for a shop is made on the same stove, so while it brews the line waits
   if (m.brewing) m.brewing = Math.max(0, m.brewing - STEP);
@@ -773,6 +796,8 @@ function stepOne(m: Morning, out: Happening[]): void {
       }
       const room = next.takeaway ? (proper(m, next, ENDS[endFor(spotOf(next.place!))]) ? next.place : null) : freePlace(m, next, 'stand');
       if (!room) continue;
+      // the left end is the matka's end: while someone is drinking water there, the cup is handed over at the right
+      if ((m.waterId ?? null) !== null && endFor(spotOf(room)) === 'left') continue;
       if (cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet) < 1) { shut(m, out); break; }
       next.place = room;
       m.pouringId = next.id;

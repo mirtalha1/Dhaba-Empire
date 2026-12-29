@@ -42,7 +42,7 @@ import { evening, kinToday, type Kameti } from './kameti.ts';
 import { inPot, putBy, type Pot } from './gullak.ts';
 import { weatherFor, type Weather } from './weather.ts';
 
-export const VERSION = 5;
+export const VERSION = 6;
 
 export type Manager = 'bashir' | 'nasreen' | 'cousin';
 export interface Home {
@@ -496,7 +496,7 @@ export function shortages(g: Game): { need: number; goods: { good: Good; for: nu
   // while open, only the part of the day still to come counts, rushes and all
   let share = 1, waiting = 0;
   if (m) {
-    const t = m.tally, unserved = m.customers.filter((c) => c.stage === 'coming' || c.stage === 'thinking' || c.stage === 'waiting').length;
+    const t = m.tally, unserved = m.customers.filter((c) => c.stage === 'coming' || c.stage === 'water' || c.stage === 'thinking' || c.stage === 'waiting').length;
     const been = t.sold + t.tooDear + t.poorCup + t.gaveUp + t.missed;
     share = m.due.length / Math.max(1, m.due.length + unserved + been);
     waiting = unserved;
@@ -822,7 +822,7 @@ export function advice(m: Morning, soured: number): string {
   let most = 0, part = 0, way = 0;
   t.grumbles.forEach((pair, p) => pair.forEach((n, w) => { if (n > most) { most = n; part = p; way = w; } }));
   if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere for a better cup. Change the cup, one block at a time.`;
-  if ((t.parched ?? 0) >= 6) return `${t.parched} left in the heat because there was no cold water. On the next hot day, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
+  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on in the heat because there was no cold water. On the next hot day, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
   if (most >= 3) return `${most} ${most === 1 ? 'person' : 'people'} wanted ${way === 0 ? 'more' : 'less'} ${names[part]}. ${way === 0 ? 'Tap one more block.' : 'Tap one block down.'}`;
   // some always walk on; it is worth a word only when they are many
   if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} found your price too expensive. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;

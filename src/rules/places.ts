@@ -5,10 +5,12 @@
 export interface Spot { x: number; y: number }
 
 /**
- * Where someone waits for their turn: three to the left of the table and three to the right, each a whole body's
- * width from the next, and one more place behind for when the left is full. Nobody stands on top of anybody.
+ * Where someone waits for their turn: two to the left of the table and two to its right, each a whole body's width
+ * from the next, and one more in front on each side for when that side is full. Every place is in front of the
+ * table's line and clear of the ends where cups are taken and empty ones put down: nobody waits behind the stall,
+ * out in the field, or in the way of a glass coming back.
  */
-export const WAIT: readonly Spot[] = [{ x: -19, y: 5 }, { x: -35, y: 9 }, { x: -51, y: 5 }, { x: 64, y: 5 }, { x: 80, y: 9 }, { x: 96, y: 5 }, { x: -27, y: -14 }];
+export const WAIT: readonly Spot[] = [{ x: -35, y: 9 }, { x: -51, y: 5 }, { x: 84, y: 9 }, { x: 99, y: 5 }, { x: 96, y: 23 }, { x: -45, y: 23 }];
 /** Where someone stands to drink, in front of those waiting and between them. There is nowhere to sit yet. */
 export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -10, y: 22 }, { x: 25, y: 23 }, { x: -27, y: 22 }, { x: 58, y: 22 }, { x: 75, y: 22 }];
 /**
@@ -25,8 +27,10 @@ export const COVERED: readonly string[] = ['charpai', 'charpai2'];
 
 /** Ground nobody walks over. A cot's back and front are the usual ones. */
 export interface Box { from: number; to: number; back?: number; front?: number }
+/** The line in front of the table: every waiting, standing, taking or setting-down place is forward of it. */
+export const FRONT = 3;
 /** The table with the maker's place behind it. */
-export const TABLE: Box = { from: -3, to: 51, back: -13, front: 3 };
+export const TABLE: Box = { from: -3, to: 51, back: -13, front: FRONT };
 /** The ground under a cot, from its back legs to its front ones. */
 const COT = { back: 17, front: 21 } as const;
 /** Whether the straight way between two spots goes over a cot, or the table. */
@@ -67,6 +71,17 @@ export function wayRound(a: Spot, b: Spot, cots: readonly Box[]): Spot {
  * Every spot here is in front of the table's line, so that nobody's way goes through the table or behind it.
  */
 export const ENDS: Record<'left' | 'right', Spot> = { left: { x: -7, y: 4 }, right: { x: 55, y: 4 } };
+
+/**
+ * Where an empty glass is put down: the same end of the table as taking a cup, beside the tub on the left and the
+ * clean glasses on the right. A returning glass and a cup being taken never use the same end at once (Street picks
+ * whichever end is free), and both ends are a body's width from the waiting places.
+ */
+export const RETURN: Record<'left' | 'right', Spot> = { left: ENDS.left, right: ENDS.right };
+
+/** How close two people's feet may be before their drawn bodies overlap: one body's width, and a step. */
+export const BODY = { x: 13, y: 9 } as const;
+export const tooClose = (a: Spot, b: Spot): boolean => Math.abs(a.x - b.x) < BODY.x && Math.abs(a.y - b.y) < BODY.y;
 
 /** A woman and a man who are strangers keep at least this far apart: wide enough that they never look like company. */
 export const KEEP_APART = 40;

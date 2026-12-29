@@ -112,21 +112,6 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, cr
       }
     }
   }
-  // the electricity poles that follow the road, their wires sagging from one to the next
-  const poles = [w * 0.2, w * 0.82], wireY = hz - Math.min(52, Math.max(30, hz * 0.4));
-  for (let k = 0; k < 2; k++) {
-    let last = -w * 0.2;
-    for (const x of [...poles, w * 1.2]) {
-      const sag: [number, number][] = [];
-      for (let i = 0; i <= 12; i++) { const t = i / 12; sag.push([last + (x - last) * t, wireY + k * 4 + Math.sin(t * Math.PI) * 5]); }
-      p.line(sag, 0.25, far('#3a2c4a', 0.25));
-      last = x;
-    }
-  }
-  for (const x of poles) {
-    p.rect(x - 0.7, wireY - 3, 1.4, yard - wireY + 3, '#6a5248').rect(x - 0.7, wireY - 3, 0.5, yard - wireY + 3, '#8a7060');
-    for (const y of [wireY - 1, wireY + 3]) { p.rect(x - 4, y, 8, 0.8, '#5a4440'); for (const dx of [-3.6, 3]) p.rect(x + dx, y - 1, 0.8, 1, '#9fd0d8'); }
-  }
   // the yard: beaten earth, lighter towards the road; in the city it is laid in brick
   const city = town !== 'lalamusa', yh = road - yard, a = city ? '#b98472' : '#cf9355', b = city ? '#cf9c84' : '#e6b476';
   for (let y = 0; y < yh; y += 1) p.rect(0, yard + y, w, 1.2, mix(a, b, y / yh));
@@ -184,6 +169,33 @@ export function paintFineLand(c: Ctx, l: Layout, weather: Weather, d: number, cr
   if (weather === 'rain') for (let i = 0; i < 7; i++) {
     const x = at(i, 83, w) + 3, y = yard + 8 + at(i, 17, yh - 11), r = 7 + (i % 4);
     p.oval(x, y, r, 2, '#8a8fa0').oval(x - 1, y - 0.3, r * 0.6, 1, '#9da4b6').line([[x - 3, y - 0.6], [x + 1, y - 0.6]], 0.35, '#d5dde8');
+  }
+}
+
+/** Where the electricity poles stand across the picture, from its left edge. The train passes behind them. */
+export const poleXs = (w: number): readonly number[] => [w * 0.2, w * 0.82];
+
+/**
+ * What stands on the road's edge in front of the fields: the electricity poles and wires, and the shisham trees.
+ * It is its own layer, in front of the train, so a passing train never draws over a pole or a trunk.
+ */
+export function paintFineNear(c: Ctx, l: Layout, weather: Weather, d: number, town: CityId = 'lalamusa'): void {
+  const p = new Pen(c, d), { w, horizon: hz, yard } = l;
+  const far = (col: string, k: number) => mix(col, SKY[weather][1], k);
+  // the poles follow the road, their wires sagging from one to the next
+  const poles = poleXs(w), wireY = hz - Math.min(52, Math.max(30, hz * 0.4));
+  for (let k = 0; k < 2; k++) {
+    let last = -w * 0.2;
+    for (const x of [...poles, w * 1.2]) {
+      const sag: [number, number][] = [];
+      for (let i = 0; i <= 12; i++) { const t = i / 12; sag.push([last + (x - last) * t, wireY + k * 4 + Math.sin(t * Math.PI) * 5]); }
+      p.line(sag, 0.25, far('#3a2c4a', 0.25));
+      last = x;
+    }
+  }
+  for (const x of poles) {
+    p.rect(x - 0.7, wireY - 3, 1.4, yard - wireY + 3, '#6a5248').rect(x - 0.7, wireY - 3, 0.5, yard - wireY + 3, '#8a7060');
+    for (const y of [wireY - 1, wireY + 3]) { p.rect(x - 4, y, 8, 0.8, '#5a4440'); for (const dx of [-3.6, 3]) p.rect(x + dx, y - 1, 0.8, 1, '#9fd0d8'); }
   }
   // the two shisham trees; in the city there is room for one
   for (const [x, y] of town === 'lalamusa' ? [[11, yard + 2], [w - 12, yard + 3]] : [[w - 12, yard + 3]]) edged(c, d, (q) => {

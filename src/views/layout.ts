@@ -1,6 +1,6 @@
 // The one list of where things are. Every view of the stall draws from this, so two views cannot disagree.
 import type { Place } from '../rules/morning.ts';
-import { ENDS, STAND, WAIT } from '../rules/places.ts';
+import { ENDS, RETURN, STAND, WAIT } from '../rules/places.ts';
 
 export interface Spot { x: number; y: number }
 
@@ -20,6 +20,8 @@ export interface Layout {
   /** Where people stand to drink, and where they wait their turn: the lists the rules choose from, put on the street. */
   standing: Spot[];
   waiting: Spot[];
+  /** Where an empty glass is put down, at the left and right ends of the table. */
+  returns: Record<'left' | 'right', Spot>;
   /** The height of the lane beside the stall (runs rightward) and the near lane (runs leftward). Keep left. */
   farLane: number;
   nearLane: number;
@@ -74,6 +76,7 @@ export function layout(w: number, h: number, covered = 0, cart = false): Layout 
     ends: { left: on(ENDS.left), right: on(ENDS.right) },
     standing: STAND.map(on),
     waiting: WAIT.map(on),
+    returns: { left: on(RETURN.left), right: on(RETURN.right) },
     farLane: road + 14,
     nearLane: Math.min(h - 2, road + 42),
     edge: { left: { x: -12, y: base + 15 }, right: { x: w + 12, y: base + 15 } },

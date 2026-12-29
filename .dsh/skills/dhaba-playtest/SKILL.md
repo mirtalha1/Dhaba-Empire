@@ -18,8 +18,10 @@ All paths and commands below are from the repository root.
 2. `npm run ready` includes `npm run smoke`, which checks 320, 390 and 970 wide, the
    tabs, opening the day, finishing a day, and reloading the saved stall. It also runs
    `npm run sight`, the 390/970 close-view and try-on check.
-3. For anything visible or in the first week, inspect `shots/week-*.png` and
-   `shots/sight-*.png`; `npm run firstweek` and `npm run sight` make them. For a broad
+3. For anything visible or in the first week, inspect `shots/week-*.png`,
+   `shots/sight-*.png` and `shots/stage-*.png`; `npm run firstweek`, `npm run sight` and
+   `npm run stage` make them. The staged pictures show a full queue with empty glasses
+   coming back, a hot morning at the matka and the train passing the poles. For a broad
    walk, run `node tools/look.mjs` (or `LOOK_ONLY=phone`, `LOOK_ONLY=small`, or
    `LOOK_ONLY=wide`) or the full `npm run check`, and inspect `shots/`. The full walk
    can take over ten minutes.
@@ -29,7 +31,11 @@ All paths and commands below are from the repository root.
 5. Compare with `reference/old-game/` when the behaviour should match, and with
    `docs/old-game.md` for differences that are on purpose.
 6. Look at the pictures, not just pass/fail: the pixel-art look, close and far views,
-   people not walking through things, rain, bubbles, and blank or flashing frames.
+   people not walking through things, rain, bubbles, and blank or flashing frames. In
+   the staged pictures check especially: nobody standing on anyone (including a cup
+   coming back or being handed over), nobody behind the stall or in the field, the train
+   behind the poles, and a cold-water visitor visibly drinking from the matka's steel
+   tumbler after saying they wanted water.
    If `read_image` says the model does not declare image input, the DSH profile is
    missing `input: [text, image]`; fix that before saying the pictures were looked at.
 7. Report in plain words what worked, what is wrong, how to trigger it, screenshot

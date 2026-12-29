@@ -182,8 +182,6 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things
       p.line([[x0 - 11.4, b - 11], [x0 - 3.6, b - 11]], 0.4, '#8f4424');
       for (let i = 0; i < 4; i++) p.oval(x0 - 9.9 + i * 1.6, b - 9.9, 0.3, 0.3, '#f4e6d0');
       p.rect(x0 - 9.6, b - 16.4, 4.2, 0.9, '#a5522e');
-      p.poly([[x0 - 8.9, b - 16.4], [x0 - 6.1, b - 16.4], [x0 - 6.4, b - 19], [x0 - 8.6, b - 19]], STEEL);
-      p.line([[x0 - 8.2, b - 18.6], [x0 - 8.1, b - 16.8]], 0.4, STEEL_L);
     });
   }
 
@@ -490,6 +488,21 @@ const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001
 
 /** Where the ice sits in the mouth of the matka, in street units. */
 export const matkaIceAt = (stall: { x: number; base: number }): { x: number; y: number } => ({ x: stall.x - 7.5, y: stall.base - 17.4 });
+
+/** Where the steel tumbler sits on the matka's mouth. It is its own piece, so a drinker can take it and set it back. */
+export const matkaTumblerAt = (stall: { x: number; base: number }): { x: number; y: number } => ({ x: stall.x - 7.5, y: stall.base - 17.7 });
+
+/** The steel tumbler kept on the matka: straight sides, a bright rim and a glint of water. */
+export function paintFineTumbler(d: number): HTMLCanvasElement {
+  const out = sheet(3.4 * d, 3.0 * d);
+  edged(out.getContext('2d')!, d, (p) => {
+    p.poly([[0.3, 0.2], [3.1, 0.2], [2.8, 2.8], [0.6, 2.8]], STEEL);
+    p.poly([[0.5, 0.5], [0.9, 0.5], [1.1, 2.6], [0.8, 2.6]], STEEL_L);
+    p.poly([[2.6, 0.6], [2.9, 0.6], [2.7, 2.6], [2.5, 2.6]], STEEL_D);
+    p.line([[1.3, 0.9], [1.4, 1.6]], 0.35, '#9fe0f0');
+  });
+  return out;
+}
 
 /** Ice cubes packed into the mouth of the matka, round the steel cup. */
 export function paintFineIce(d: number): HTMLCanvasElement {

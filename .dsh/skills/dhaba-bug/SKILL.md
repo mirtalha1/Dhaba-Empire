@@ -18,10 +18,13 @@ All paths and commands below are from the repository root.
    (device, width, what was tapped, what should have happened). Do not guess-fix.
 3. Write a test that fails for the reported behaviour first; watch it fail for the right
    reason. For visual or timing faults, add or extend a browser measurement in `tools/`,
-   not just a unit test.
+   not just a unit test. A picture fault gets a deterministic scene in `tools/stage.mjs`
+   (or an existing one extended). Looking at a random screenshot is not a check; a check
+   that only counts people standing still misses cups being handed over or coming back,
+   the water beat and layer order.
 4. Find the cause before patching. Search for the same mistake elsewhere, as the
    rulebook asks. Never loosen an existing test just to make it pass.
-5. Fix the cause, run the new test, then `npm run ready`. For a visual, layout or larger
+5. Fix the cause, run the new test, then `npm run ready` (which runs `npm run stage`). For a visual, layout or larger
    fault run `npm run check` (ready plus the full walk) and look at the pictures in
    `shots/`. If Playwright cannot launch, use the `PLAYWRIGHT` and `CHROME` paths in
    `docs/handoff.md` instead of installing a browser; the scripts also fall back to a

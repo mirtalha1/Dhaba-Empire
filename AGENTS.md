@@ -61,12 +61,17 @@ The skills in `.dsh/skills/` hold the detailed workflows:
 ## Done means
 
 - `npm run ready` passes. That one command builds, runs the tests, the quick browser
-  check, the visual check, the first week, the pretend players and the run past day 100.
-  The same command runs in CI.
+  check, the visual check, the staged picture check, the first week, the pretend
+  players and the run past day 100. The same command runs in CI.
 - Visual, layout or larger changes also run `npm run check` (ready plus the full walk in
   `tools/look.mjs`), and you open the pictures in `shots/` yourself. If `read_image` says
   this model has no image input, the DSH profile is missing `input: [text, image]`; fix
   that before saying you looked.
+- A picture fault gets a deterministic scene in `tools/stage.mjs` (or an extended one), so
+  `npm run ready` measures it: stand-ins overlapping, anyone behind the table line, the
+  train over the poles, water spoken but not drunk. Looking at a random screenshot is not
+  a check. A check that only counts people standing still does not cover cups coming back,
+  cups being handed over, the water beat or z-order.
 - The relevant rulebook checks pass, with new or updated tests for the change. A check
   measures the thing reported, at the size and in the state reported.
 - Visual or first-week changes: the handoff shows the important screenshots.

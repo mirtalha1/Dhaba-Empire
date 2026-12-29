@@ -251,10 +251,16 @@ export const MORNING = {
   think: 1.2,
   pour: 3,
   drink: 14,
+  /** Seconds a cold-water visitor spends at the matka: the steel tumbler is raised twice and set back. */
+  water: 4.5,
+  waterSips: [1.5, 3.0],
+  waterSip: 1,
   /** When, in seconds of drinking, the glass is raised, and for how long. Nothing is said about a cup before the first. */
   sips: [2.2, 7, 11],
   sip: 1.1,
   walkOut: 5,
+  /** Seconds more for someone taking an empty glass back before they may leave: they wait for a busy end to clear. */
+  returnGrace: 2,
   /** How long someone waits in line before giving up. */
   patience: 24,
   /** Seconds for the runner to go to the market and bring more back. */

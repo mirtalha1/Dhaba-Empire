@@ -56,9 +56,9 @@ There are two versions:
 
 - `src/content`: numbers and words. `src/rules`: the game's logic, no drawing. `src/views`: the picture. `src/screens`: cards and buttons. `src/main.ts` joins them. `src/save.ts`: saving.
 - `npm ci`, `npm run dev`, `npm test`, `npm run build`. Node 22.18 or newer, since the tests run TypeScript directly.
-- `npm run ready` before handing over: build, tests, `smoke`, `sight`, first week, pretend players and the run past day 100. CI runs the same command. `npm run check` adds the full walk `tools/look.mjs` (over ten minutes on a slow machine); `tools/browser.mjs` falls back to a cached Chromium if the project's own browser is missing.
+- `npm run ready` before handing over: build, tests, `smoke`, `sight`, `stage`, first week, pretend players and the run past day 100. CI runs the same command. `npm run check` adds the full walk `tools/look.mjs` (over ten minutes on a slow machine); `tools/browser.mjs` falls back to a cached Chromium if the project's own browser is missing.
 - `npm run players` and `npm run longrun`: pretend players, for money and pace; both are in `ready`.
-- `npm run smoke` (quick phone/970 browser check), `npm run sight` (390/970 close-up and try-on check), `node tools/firstweek.mjs` (first week at both sizes, pictures in `shots/`).
+- `npm run smoke` (quick phone/970 browser check), `npm run sight` (390/970 close-up and try-on check), `npm run stage` (full queue + empty glasses coming back, hot-day water at the matka, train behind the poles; pictures `shots/stage-*.png`), `node tools/firstweek.mjs` (first week at both sizes, pictures in `shots/`).
 - `node tools/look.mjs`: a longer walk through every screen; it is part of `npm run check` for visual, layout or larger changes.
 - Open the page with `?check` for `window.chaiCheck` (`state()`, `skip(seconds)`), which the tools use.
 - Saves are in the browser under `chai-dhaba-2`. When the page runs inside claude.ai it also keeps an online copy (`src/save.ts`); anywhere else that part switches itself off. Mir has real saves, so old ones must always load.
@@ -66,7 +66,7 @@ There are two versions:
 
 ## Where things stand
 
-All tests pass on this branch, and `npm run ready` passes (the one gate; see `docs/handoff.md`). It has everything `main` has, plus: the Shop and big cards, goals, the Plan tab's parts, the udhaar khata, the old game's prices, wages, unlocks, calendar and dish stars, the big roadside slate, the third charpai, emptying jars and glasses, the daylight fix, the bare start, the growing town, and clear ends to saving. The 29 Dec workflow job added the single `npm run ready` gate and the 390/970 close-view and try-on checks. The Goal tab's first screen now leads with the current chapter, puts a ready chapter action in the fixed bar, caps met goals at their target with a ✓, and folds Raunaq, road works, the notebook, the daybook and Jantri under one “More about your stall” row.
+All tests pass on this branch, and `npm run ready` passes (the one gate; see `docs/handoff.md`). It has everything `main` has, plus: the Shop and big cards, goals, the Plan tab's parts, the udhaar khata, the old game's prices, wages, unlocks, calendar and dish stars, the big roadside slate, the third charpai, emptying jars and glasses, the daylight fix, the bare start, the growing town, and clear ends to saving. The 29 Dec workflow job added the single `npm run ready` gate and the 390/970 close-view and try-on checks. The Goal tab's first screen now leads with the current chapter, puts a ready chapter action in the fixed bar, caps met goals at their target with a ✓, and folds Raunaq, road works, the notebook, the daybook and Jantri under one “More about your stall” row. The picture-fault job moved the waiting line back in front of the stall (six places), made returning glasses use only a free end without crossing the queue, put the train behind the poles and roadside trees, gave cold-water visitors a real glass at the matka with a steel tumbler that is taken and put back, and added `tools/stage.mjs` to `npm run ready` so those four faults are measured at 390 and 970.
 
 `laptop-work` is an older, partial copy of the same work. Do not build on it. Its comparison lists are in `docs/compare/`.
 
@@ -75,5 +75,6 @@ All tests pass on this branch, and `npm run ready` passes (the one gate; see `do
 - Nobody has compared every control and behaviour of the two games side by side. Expect gaps. `docs/compare/` is a starting index, not the truth.
 - Goal tab Job 2: the Lahore page still shows all four parts with repeated hints. Next job: show the next part first, with paid and future parts compact.
 - Review jobs 8–10 in `docs/handoff.md` are still open: pictures and sound, speed and the remaining save edges, and phone/Windows polish.
+- Hot-day water beyond the matka needs a decision: the `nal` water cooler adds hot-day crowd but nobody drinks at it and advice can still say there was no cold water; nimbu pani (a cold drink) does not stop the parched/ice path; freezer ice blocks are not shown in the ice row before opening. These are balance/visual choices for a later job, not part of the picture-fault fix.
 - Mir has not played the latest changes yet.
 - Lines in Roman Urdu and the music have not been checked by a person who knows them, other than what Mir has seen in play.

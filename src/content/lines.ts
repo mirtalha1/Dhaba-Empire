@@ -10,14 +10,17 @@ export const CREW_LINES = {
   guddu: { name: 'Guddu', lines: ['Garam chai, garam chai!', 'Ji ustaad, abhi laya!', 'Tray chamka di, ustaad!'] },
 } as const;
 
-/** Said to you when you tap them: on the way or waiting, and with a glass in hand. */
-export const TAP_LINES: { readonly waiting: readonly string[]; readonly drinking: readonly string[] } = {
+/** Said to you when you tap them: on the way or waiting, with a glass of water at the matka, and with a glass in hand. */
+export const TAP_LINES: { readonly waiting: readonly string[]; readonly water: readonly string[]; readonly drinking: readonly string[] } = {
   waiting: ['Salam, ustaad!', 'Ek cup, jaldi.', 'Khushboo door tak aati hai.', 'Sab khair, ustaad?', 'Bus se pehle mil jaye gi?', 'Rasta lamba hai, ustaad.', 'Aaj bheer hai.'],
+  water: ['Thanda pani, ustaad.', 'Pani pi raha hoon, chai baad mein.', 'Matke ka pani, kya baat hai.', 'Zara sa pani aur.'],
   drinking: ['Wah, ustaad.', 'Shukria, ustaad.', 'Yahin roz {aata|aati} hoon.', 'Allah barkat de.', 'Din ban gaya.', 'Kal phir {aaun ga|aaun gi}.', 'Do ghoont aur.'],
 };
 
-/** Said by those who stopped for the matka on a hot morning. */
-export const ICE_LINES: readonly string[] = ['Thanda pani! Shukar hai.', 'Matke mein baraf? Wah.', 'Pehle pani, phir chai.', 'Is garmi mein yeh pani, ustaad!', 'Jaan mein jaan aayi.', 'Ek glass aur pani milega?'];
+/** Said while they drink at the matka, on a hot morning. */
+export const WATER_LINES: readonly string[] = ['Thanda pani! Shukar hai.', 'Matke mein baraf? Wah.', 'Is garmi mein yeh pani, ustaad!', 'Jaan mein jaan aayi.', 'Matke ka thanda pani! Jeete raho.', 'Allah bhala kare, thanda pani!', 'Matke ke pani ka apna hi maza.'];
+/** Said once they have had their water and are going on to the chai. */
+export const AFTER_WATER_LINES: readonly string[] = ['Pehle pani, phir chai.', 'Pani pi ke jaan aayi. Ab ek chai.', 'Ab chai ka maza aaye ga.', 'Chai bhi lao, jaldi.'];
 
 /** For milk, patti and sugar: [when there is too little, when there is too much]. */
 export const CUP_LINES: readonly (readonly [readonly string[], readonly string[]])[] = [

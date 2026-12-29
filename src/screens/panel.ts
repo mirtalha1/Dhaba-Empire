@@ -1085,7 +1085,7 @@ function result(v: View): string {
     ${climb(g)}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
-    ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} stopped for the cold water.` : ''}${r.parched ? ` ${r.parched} left because of the heat.` : ''}</p>` : ''}
+    ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} had a glass of cold water.` : ''}${r.parched ? ` ${r.parched} walked on in the heat.` : ''}</p>` : ''}
     ${cards(v)}
     ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
     <p class="soft">Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>`;
@@ -1229,7 +1229,7 @@ export function updateLive(root: HTMLElement, g: Game): void {
     } else if (offer) set('fetch', fetchWords(g, offer));
   }
   if (m.thirsty !== undefined) {
-    set('ice', m.ice ? `Cold water in the matka for ${m.ice} more.` : m.tally.parched ? `No ice left. ${m.tally.parched} left because of the heat.` : 'No ice in the matka.');
+    set('ice', m.ice ? `Cold water in the matka for ${m.ice} more.` : m.tally.parched ? `No ice left. ${m.tally.parched} walked on in the heat.` : 'No ice in the matka.');
     const more = root.querySelector<HTMLElement>('[data-live="ice-more"]');
     if (more) {
       more.hidden = !iceOffer(g) || cashNow(g) - m.tally.sold * m.perks.gas < icePrice(g);

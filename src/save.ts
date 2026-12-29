@@ -25,7 +25,11 @@ export function parse(text: string | null): Game | 'newer' | null {
     delete old.slate;
     // cups were not counted before the chapters: reckon what a stall of this age will have sold
     g.served ??= (g.day - 1) * 38;
-    if (g.morning) g.morning.perks ??= perksOf(g.things);
+    if (g.morning) {
+      g.morning.perks ??= perksOf(g.things);
+      // a morning saved before there was a water beat has nobody at the matka
+      g.morning.waterId ??= null;
+    }
     sweeten(g);
     mendKettle(g);
     fillPot(g);

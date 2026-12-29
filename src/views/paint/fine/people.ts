@@ -18,6 +18,19 @@ function glass(p: Pen, x: number, y: number, full = 1): void {
   p.line([[x + 0.7, y + 0.4], [x + 0.9, y + 3.9]], 0.35, '#ffffff');
 }
 
+/** The matka's steel tumbler, with cold water in it. `full` is how much water is left. */
+function tumbler(p: Pen, x: number, y: number, full = 1): void {
+  p.poly([[x, y], [x + 3.8, y], [x + 3.4, y + 4.8], [x + 0.4, y + 4.8]], '#c3d0d6');
+  p.poly([[x + 0.4, y + 0.9], [x + 0.8, y + 0.9], [x + 1.1, y + 4.3], [x + 0.7, y + 4.3]], '#f2f8fa');
+  p.poly([[x + 3.1, y + 1], [x + 3.5, y + 1], [x + 3.2, y + 4.4], [x + 2.9, y + 4.4]], '#8697a2');
+  if (full > 0) {
+    const top = y + 4.4 - 3.2 * full;
+    p.poly([[x + 0.5, top], [x + 3.3, top], [x + 3.1, y + 4.2], [x + 0.7, y + 4.2]], '#7fd0ec');
+    p.rect(x + 0.5, top, 2.8, 0.5, '#c9effa');
+  }
+  p.rect(x - 0.2, y - 0.2, 4.2, 0.6, '#c3d0d6');
+}
+
 function hand(p: Pen, x: number, y: number, skin: string): void {
   p.oval(x, y, 1.35, 1.45, skin);
   p.oval(x + 0.35, y - 0.4, 0.7, 0.6, light(skin, 0.25));
@@ -307,6 +320,18 @@ function body(p: Pen, k: Look, pose: Pose, seated = false, full = 1): void {
     glass(p, 3.2, -22.4, full);
     for (const y of [-20.2, -19]) p.line([[4.4, y], [6.6, y + 0.1]], 0.75, k.skin);
     if (k.f) p.line([[6.6, -18.6], [7.4, -17.2]], 0.4, C.gold);
+  } else if (pose === 'wsip') {
+    // the steel tumbler from the matka at the lips
+    arm(p, [[4, -17.8], [7.4, -16], [6.4, -19.4]], sleeve, k.skin);
+    tumbler(p, 3.2, -22.4, 1);
+    for (const y of [-20.2, -19]) p.line([[4.4, y], [6.6, y + 0.1]], 0.75, k.skin);
+    if (k.f) p.line([[6.6, -18.6], [7.4, -17.2]], 0.4, C.gold);
+  } else if (pose === 'whold') {
+    // the tumbler held down in front, between sips
+    arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
+    tumbler(p, 8.4, -16.8, 1);
+    for (const y of [-14.6, -13.4]) p.line([[9.2, y], [10, y + 0.1]], 0.75, k.skin);
+    if (k.f) for (const x of [6.4, 7.2]) p.line([[x, -14.8], [x + 0.2, -12.4]], 0.4, C.gold);
   } else if (hold || pose === 'give') {
     arm(p, [[4, -17.8], [4.8, -13.2], [8.2, -13.6]], sleeve, k.skin);
     // one handing a glass over has it drawn by itself, so that it can be full, rinsed or gone
