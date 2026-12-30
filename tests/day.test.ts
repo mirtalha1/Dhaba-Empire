@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DAY, PRICE } from '../src/content/economy.ts';
 import { weatherLikes } from '../src/rules/events.ts';
 import { dayShape, hourAt, spanOf } from '../src/rules/day.ts';
-import { buyThing, eventOf, leavesTooLittle, offeredNow, stockAndOpen, weatherOf, answerVisit, asked, canServe, cashNow, change, dayForecast, expectedGiveUps, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
+import { buyThing, eventOf, leavesTooLittle, offeredNow, stockAndOpen, weatherOf, answerVisit, asked, canServe, cashNow, change, dayForecast, expectedGiveUps, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, stockQuote, topUp, type Game } from '../src/rules/game.ts';
 import { STAND, WAIT } from '../src/rules/places.ts';
 import { goalFor, goalMet } from '../src/rules/goals.ts';
 import { deedOf, outcome, planVisits, type VisitId } from '../src/rules/visits.ts';
@@ -288,5 +288,27 @@ test('the evening names every visitor, short enough for one row, and never says 
     const { text } = deedOf(v, yes, o, m.settings.price);
     assert.ok(text.length <= 52, text);
     assert.doesNotMatch(text, /^(He|She|They|Everyone|One)\b|undefined/, text);
+  }
+});
+
+test('a stall that stocked up is not told at once to send for more, and the button does not come and go', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = newGame(seed, 0);
+    for (let day = 1; day <= 5 && g.phase === 'before'; day++) {
+      const full = stockQuote(g).cups >= likelyCups(g);
+      assert.ok(stockAndOpen(g));
+      assert.equal(fetchOffer(g), null, `seed ${seed} day ${day}: asked for more at the door`);
+      let was = false, turns = 0;
+      while ((g.phase as string) === 'open') {
+        run(g, 0.5);
+        if (asked(g)) answerVisit(g, false);
+        const on = !!fetchOffer(g);
+        if (on && !was) turns++;
+        if (full && on) assert.ok(g.morning!.time > 20, `seed ${seed} day ${day}: low after ${g.morning!.time} seconds`);
+        was = on;
+      }
+      assert.ok(turns <= 3, `seed ${seed} day ${day}: the button came ${turns} times`);
+      nextDay(g);
+    }
   }
 });

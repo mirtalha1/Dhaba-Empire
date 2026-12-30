@@ -143,6 +143,8 @@ export interface Tally {
 }
 
 export interface Morning {
+  /** The shelf has been called low, and is until there is enough for everybody again. */
+  low?: boolean;
   /** Where the count stood when the chai was last changed with the stall open. */
   newCup?: { sold: number; grumbles: Tally['grumbles'] };
   /** Trays still to go to the bazaar, those that have gone, and how long the stove is still on one. */

@@ -518,6 +518,10 @@ export function dayForecast(g: Game): DayForecast {
   return { stop, serve, cups, takings, stars: Math.round((next - g.stars) * 100) / 100, minutes: Math.round(shape.seconds / 60) };
 }
 
+/** How far the shelf must fall behind before it is called low. The count of who is still to come is a guess that moves with
+    every customer, so a cup or two either way is nothing: the runner is back in seconds. */
+const cupsAdrift = (left: number): number => (left <= 5 ? 1 : Math.max(3, Math.ceil(left * 0.1)));
+
 /** What will not stretch to the people still expected: each thing and how many it will do for. */
 export function shortages(g: Game): { need: number; goods: { good: Good; for: number }[]; extras: { id: Extra; have: number; of: number }[] } | null {
   const m = g.phase === 'open' ? g.morning : null;
@@ -531,10 +535,10 @@ export function shortages(g: Game): { need: number; goods: { good: Good; for: nu
     waiting = unserved;
   }
   const unsent = (m?.trays ?? []).reduce((a, t) => a + t.n, 0);
-  const need = m ? Math.ceil((likelyCups(g) - awayCups(g)) * share) + Math.round(waiting * 0.8) + unsent : likelyCups(g);
+  const need = m ? Math.round((likelyCups(g) - awayCups(g)) * share + waiting * 0.8) + unsent : likelyCups(g);
   if (need <= 0) return null;
   const shelf = shelfNow(g), recipe = g.settings.recipe, jar = larderNow(g), want = wanted(g);
-  const goods = cupGoods(g.settings.sweet).map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need);
+  const goods = cupGoods(g.settings.sweet).map((good, i) => ({ good, for: Math.floor(shelf[good] / recipe[i]) })).filter((x) => x.for < need && need - x.for >= (m && !m.low ? cupsAdrift(x.for) : 1));
   // spices go in every cup; the rest only some people take, so a little under is nothing to fuss about
   const extras = keeps(g.things).flatMap((id) => {
     // nothing can be done about qeema on a day no butcher opens
@@ -1011,7 +1015,7 @@ export function fetchOffer(g: Game): { packs: Stock; cost: number; cups: number;
   if (g.phase !== 'open' || !m || m.fetch) return null;
   const left = cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet), short = shortages(g)?.goods.length ? shortages(g)!.need : 0;
   // too late in the day for anyone else to come
-  if ((left > 5 && !short) || m.time > spanOf(m) - 20) return null;
+  if ((!short && !m.soldOut) || m.time > spanOf(m) - 20) return null;
   const rest = Math.max(8, Math.ceil(Math.max(short, likelyCups(g) * (1 - m.time / spanOf(m))) / 5) * 5);
   const money = spare(g), prices = buyingPrices(g);
   for (let cups = rest; cups > left; cups--) {
@@ -1045,6 +1049,7 @@ export function shutUp(g: Game): boolean {
 export function run(g: Game, seconds: number): Happening[] {
   if (g.phase !== 'open' || !g.morning) return [];
   const out = advance(g.morning, seconds);
+  g.morning.low = !g.morning.done && !!shortages(g)?.goods.length;
   if (g.morning.done) close(g);
   return out;
 }
