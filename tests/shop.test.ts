@@ -47,10 +47,10 @@ test('saving for something says what is still to go, and about how many days at 
   const g = stall(6);
   saveFor(g, 'radio');
   assert.equal(earning(g), null);
-  assert.deepEqual([saving(g)!.short, saving(g)!.days], [1400, null]);
+  assert.deepEqual([saving(g)!.short, saving(g)!.days], [1600, null]);
   g.takings = [200, 300, 250];
-  assert.equal(saving(g)!.days, 6);
-  g.cash = 1700;
+  assert.equal(saving(g)!.days, 7);
+  g.cash = 1900;
   assert.deepEqual([saving(g)!.short, saving(g)!.days], [0, 0]);
   assert.ok(buyThing(g, 'radio'));
   assert.equal(saving(g), null, 'nothing is saved for once it is owned');
@@ -101,7 +101,7 @@ test('while the stall is open, what is still to go counts the takings as cash on
   assert.ok(open(g));
   g.morning!.tally.took = 300;
   g.morning!.tally.tips = 50;
-  assert.equal(saving(g)!.short, 1050);
+  assert.equal(saving(g)!.short, 1250);
   assert.equal(savingShare(g, 700), 64);
 });
 

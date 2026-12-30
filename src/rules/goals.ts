@@ -76,6 +76,6 @@ export function goalSoFar(m: Morning): string {
   if (goalMet(m)) return 'done';
   if (g.kind === 'cups') return `${m.tally.sold} of ${g.target}`;
   if (g.kind === 'rusks') return `${m.tally.rusks ?? 0} of ${g.target}`;
-  if (g.kind === 'early') return `${m.tally.sold} of ${g.target} by 9 am`;
+  if (g.kind === 'early') return m.tally.sold >= g.target ? 'done' : `${m.tally.sold} of ${g.target} so far`;
   return 'so far so good';
 }

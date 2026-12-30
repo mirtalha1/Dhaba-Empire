@@ -1,6 +1,6 @@
 // Which mornings are out of the ordinary. The same seed and day always give the same answer.
 import { EVENTS } from '../content/events.ts';
-import { WEATHER_WANTS } from '../content/economy.ts';
+import { FIRST_BIG_DAY, WEATHER_WANTS } from '../content/economy.ts';
 import type { CityId } from '../content/cities.ts';
 import { festivalOn } from './calendar.ts';
 import type { Recipe } from './cup.ts';
@@ -18,7 +18,7 @@ export function eventOn(day: number, seed: number, city?: CityId, arrived = 1): 
   if (festivalOn(day)) return null;
   const first = day - arrived;
   // the first week keeps its own dates: a truck convoy on the third morning, a cricket match on the sixth
-  if (first === 2 && (!city || city === 'shahdara')) return eventById('convoy');
+  if (first === 2 && (!city || city === 'shahdara')) return FIRST_CONVOY;
   if (first === 5 && !city) return eventById('cricket');
   if (first < QUIET) return null;
   const random = makeRng((seed ^ Math.imul(day, 0x9e3779b1)) >>> 0);
@@ -28,6 +28,9 @@ export function eventOn(day: number, seed: number, city?: CityId, arrived = 1): 
   const list = EVENTS.filter((e) => !e.road || !city || city === 'shahdara');
   return list[Math.floor(random() * list.length)];
 }
+
+/** The first convoy a stall ever sees is its first big day: more trucks than any other, for whoever makes the cup they want. */
+const FIRST_CONVOY: TownEvent = { ...EVENTS.find((e) => e.id === 'convoy')!, people: FIRST_BIG_DAY as 1.3 };
 
 export const eventById = (id: EventId): TownEvent => EVENTS.find((e) => e.id === id)!;
 

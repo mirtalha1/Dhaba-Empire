@@ -68,6 +68,8 @@ test('the line goal allows for expected give-ups, and early asks for cups before
   watchGoal(failed);
   assert.equal(goalMet(failed), false, 'short of the target at nine is missed');
   assert.equal(goalSoFar(failed), 'not met today');
+  assert.equal(goalSoFar(make(3, 10)), '3 of 5 so far');
+  assert.equal(goalSoFar(make(6, 10)), 'done', 'never more than was asked for, as in 6 of 5');
   const met = make(6, 100);
   watchGoal(met);
   assert.equal(goalMet(met), true, 'reaching the target by nine is done');

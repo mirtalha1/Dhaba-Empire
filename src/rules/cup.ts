@@ -10,7 +10,7 @@ export const tasteOf = (r: Recipe, likes: Likes = ROAD_LIKES): number => Math.ex
 
 /** What people think this cup is worth at this stall. */
 export const fairPrice = (r: Recipe, stars: number, likes: Likes = ROAD_LIKES): number =>
-  PRICE.fair * (0.84 + stars * 0.06) * (0.65 + 0.35 * tasteOf(r, likes));
+  PRICE.fair * (0.84 + stars * 0.06) * (0.58 + 0.42 * tasteOf(r, likes));
 
 /** The share of people who still buy at this price. */
 export const willing = (price: number, fair: number): number => 1 / (1 + Math.exp((price / fair - 1.27) * 7.5));
@@ -29,8 +29,11 @@ export function worstPart(r: Recipe, likes: Likes = ROAD_LIKES): { part: 0 | 1 |
 /** The most stars one morning can add, growing as more cups have been sold. */
 export const starCap = (served = 0): number => (SWELL.find(([at]) => served < at) ?? [0, 0.25])[1];
 
+/** How much of the most a morning can add this one earned: none for a poor day, all of it for a very good one. */
+export const dayWorth = (happiness: number): number => Math.min(1, Math.max(0, (happiness - NAME.poorDay) / (NAME.fineDay - NAME.poorDay)));
+
 export const starsAfter = (stars: number, happiness: number, name = 0, served = 0): number => {
   const target = Math.min(5, Math.max(0, happiness * 5.6 - 0.3 + name));
-  const move = Math.min(starCap(served), Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
+  const move = Math.min(starCap(served) * dayWorth(happiness), Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
   return Math.min(5, Math.max(0, stars + move));
 };

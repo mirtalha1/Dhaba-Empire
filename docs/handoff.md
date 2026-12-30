@@ -15,6 +15,18 @@ For whoever picks this up next, person or AI. Read this after `docs/handover.md`
   - The browser scripts use those two when set, otherwise the project's `playwright` dev dependency (`npx playwright install chromium` once), falling back to a Chromium already in `~/.cache/ms-playwright/chromium-*`.
   - Screenshots can only be looked at when the DSH model route declares image input. The Command Code V4.1 Flash entry in `~/.dsh/cordis.patch.yml` was missing `input: [text, image]` on 29 Dec; it now has it. If `read_image` says the model does not declare image input, that is the cause, not the model.
 
+## Week 1 economy — 30 December (branch `week1-economy`, not merged or published)
+
+Mir chose: good days earn more stars; reading the day is clearly worth it; days 4 to 7 get more customers; the first convoy is the first big day.
+
+- **Stars** (`dayWorth` in `rules/cup.ts`, `NAME.poorDay`/`fineDay`): a morning adds a share of its cap by how pleased people were. Before, every player hit the cap.
+- **Cup**: a cup that is off costs more of its worth (`fairPrice`, 0.65/0.35 to 0.58/0.42).
+- **Forecast** (`passers`, `buyers`, `wantedCups` in `rules/game.ts`): reckoned from the same sums as the street, not from yesterday's sales. It now knows the day's cup, things just bought, and people who leave the line. Stock-up keeps a 12% margin; the promise does not include it.
+- **Crowd**: days 4 to 7 from 0.85 to 1.15, and 1.2 on days 8 to 14 so that day 8 is not a step down. Week 2 is not reviewed yet.
+- **First convoy**: 1.75 times the usual (`FIRST_BIG_DAY`), and day 3 is never rainy.
+- **Prices**: radio 1,700, board 1,000, kettle 1,400, burner 1,000. The "keep some for stock" warning counts the extra people a thing brings.
+- **Expectations changed**: lowest daily sales 5 to 10 cups (tighter); empty shopping mornings in 21 from 5 to 6 (looser: 1 of 24 pretend stalls reaches 6). Tests that held old prices or the old forecast were updated.
+
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.

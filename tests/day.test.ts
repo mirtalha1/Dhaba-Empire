@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { DAY, PRICE } from '../src/content/economy.ts';
+import { weatherLikes } from '../src/rules/events.ts';
 import { dayShape, hourAt, spanOf } from '../src/rules/day.ts';
-import { answerVisit, asked, canServe, cashNow, change, dayForecast, expectedGiveUps, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
+import { buyThing, eventOf, leavesTooLittle, offeredNow, stockAndOpen, weatherOf, answerVisit, asked, canServe, cashNow, change, dayForecast, expectedGiveUps, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
 import { STAND, WAIT } from '../src/rules/places.ts';
 import { goalFor, goalMet } from '../src/rules/goals.ts';
 import { planVisits, type VisitId } from '../src/rules/visits.ts';
@@ -32,17 +33,59 @@ test('days start at two minutes and grow to five, and the night opens with the m
   }
 });
 
-test('the forecast and stock plan count only what the kettle and standing places can serve', () => {
+test('the stock plan and the promise count only what the kettle and standing places can serve', () => {
   const g = newGame(2, 0);
   g.day = 30;
-  g.report = { day: 30, sold: 5000, missed: 0, drank: 0, before: 0, bought: 0, took: 0, tips: 0, gas: 0, lent: 0, after: 0, soured: 0, starsBefore: 0, stars: 0, advice: '' } as Game['report'];
+  g.stars = 5;
+  g.since = [20];
+  g.things = ['slate', 'board', 'garland', 'gulab', 'paint', 'jhandi', 'tin'];
+  g.settings = { recipe: [3, 4, 3], price: 40, brew: 'dum' };
   const cap = canServe(g), f = dayForecast(g);
-  assert.ok(cap > 0);
-  assert.equal(footfall(g), cap, 'crowd stops at what can be served');
+  assert.ok(f.stop > cap, `${f.stop} come by and ${cap} can be served`);
   assert.equal(likelyCups(g), cap, 'stock is planned for no more than can be served');
-  assert.equal(f.stop, cap);
-  assert.equal(f.cups, cap);
-  assert.ok(expectedGiveUps(g) >= Math.round(cap * 0.25));
+  assert.ok(f.cups < cap, 'some leave a line this long');
+  assert.ok(expectedGiveUps(g) >= Math.round(cap * 0.2));
+});
+
+/** Plays days with this cup each morning, buying the cheapest thing on offer when there is enough left for stock. */
+const played = (seed: number, days: number, cup: (g: Game) => [number, number, number]) => {
+  const g = newGame(seed, 0), out: { promised: number; took: number; stars: number; profit: number; sold: number }[] = [];
+  for (let d = 0; d < days; d++) {
+    const was = g.cash;
+    for (const t of [...offeredNow(g)].sort((a, b) => a.rupees - b.rupees)) if (!leavesTooLittle(g, t.id)) buyThing(g, t.id);
+    g.settings = { ...g.settings, recipe: cup(g), price: 55 };
+    const promised = dayForecast(g).takings;
+    assert.ok(stockAndOpen(g));
+    while (g.phase === 'open') { run(g, 1); if (asked(g)) answerVisit(g, false); }
+    const r = g.report!;
+    out.push({ promised, took: r.took, stars: g.stars, profit: g.cash - was + (r.fitted ?? 0), sold: r.sold });
+    nextDay(g);
+  }
+  return out;
+};
+const wants = (g: Game): [number, number, number] => weatherLikes([3, 4, 3], weatherOf(g), eventOf(g));
+const seeds = Array.from({ length: 40 }, (_, i) => i);
+const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+
+// Mir, 30 December: good days earn more stars, reading the day is worth it, and the first convoy is a big day
+test('in the first week reading the day pays, good days make the name, and the promise is kept', () => {
+  const reads = seeds.map((s) => played(s, 7, wants)), fixed = seeds.map((s) => played(s, 7, () => [3, 4, 3])), poor = seeds.map((s) => played(s, 7, () => [5, 1, 5]));
+  const week = (all: typeof reads) => sum(all.flat().map((d) => d.profit)) / all.length, stars = (all: typeof reads) => sum(all.map((x) => x[6].stars)) / all.length;
+  const gain = week(reads) / week(fixed);
+  assert.ok(gain > 1.15 && gain < 1.4, `reading the day earns ${gain.toFixed(2)} times one fixed cup`);
+  assert.ok(week(fixed) > 5000, 'one fixed cup still makes a living');
+  assert.ok(stars(reads) > stars(fixed) * 1.5 && stars(poor) < 0.1, `stars ${stars(reads)}, ${stars(fixed)}, ${stars(poor)}`);
+  const sold = (d: number) => sum(reads.map((x) => x[d].sold)) / reads.length;
+  assert.ok(sold(2) > sold(0) * 1.6, 'the first convoy is a big day');
+  assert.ok(sold(4) > sold(1), 'the longer days are busier too');
+  for (const all of [reads, fixed]) {
+    const kept = sum(all.flat().map((d) => d.took)) / sum(all.flat().map((d) => d.promised));
+    assert.ok(kept > 0.93 && kept < 1.07, `took ${kept.toFixed(2)} of what was promised`);
+  }
+});
+
+test('the first convoy is never rained off', () => {
+  for (const seed of seeds) assert.notEqual(weatherOf({ ...newGame(seed, 0), day: 3 }), 'rain');
 });
 
 test('a night’s trading is charged for, and the box still adds up', () => {

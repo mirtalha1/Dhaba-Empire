@@ -256,13 +256,13 @@ test('a new stall: something new can be bought most mornings, and there is alway
   for (const settings of [{ recipe: [3, 4, 3], price: 55 }, { recipe: [3, 3, 3], price: 50 }] as Settings[]) {
     for (let seed = 0; seed < 12; seed++) {
       const r = week(seed, settings, 21);
-      assert.ok(r.days.every((d) => d.sold >= 5), JSON.stringify(r.days.map((d) => d.sold)));
+      assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
       // now and then a morning is spent saving for something bigger, but not more than two running
       // a feast has its own things to get ready
       const gaps = r.bought.map((got) => !got.length);
       let run = 0, longest = 0;
       for (const gap of gaps) { run = gap ? run + 1 : 0; longest = Math.max(longest, run); }
-      assert.ok(longest <= 2 && gaps.filter(Boolean).length <= 5, `seed ${seed}: ${JSON.stringify(r.bought)}`);
+      assert.ok(longest <= 2 && gaps.filter(Boolean).length <= 6, `seed ${seed}: ${JSON.stringify(r.bought)}`);
     }
   }
 });
@@ -300,11 +300,12 @@ test('what goes in the pot costs a little, lifts the cup in its weather, and is 
   spiced.things = ['adrak'];
   spiced.settings.masala = ['adrak'];
   assert.equal(cupCostOf(spiced), cupCostOf(plain) + SPICES.adrak.cup);
-  for (const g of [plain, spiced]) { g.day = 2; topUp(g, 40); open(g); while (g.phase === 'open') run(g, 10); }
+  let packs = 0;
+  for (const g of [plain, spiced]) { g.day = 2; topUp(g, 40); if (g === spiced) packs = g.more?.adrak ?? 0; open(g); while (g.phase === 'open') run(g, 10); }
   const r = spiced.report!;
   // the jar is bought at the market: a pack comes with the basket, and topping up pays for the next
   assert.ok(r.sold > 0);
-  assert.equal(spiced.larder!.adrak, Math.max(0, EXTRAS.adrak.pack + (r.bought >= EXTRAS.adrak.rupees ? EXTRAS.adrak.pack : 0) - r.sold));
+  assert.equal(spiced.larder!.adrak, Math.max(0, EXTRAS.adrak.pack * (1 + packs) - r.sold));
   assert.equal(r.before - r.bought + r.took + r.tips + (r.reward ?? 0) + (r.other ?? 0) + (r.repaid ?? 0) - (r.power ?? 0) - (r.wire ?? 0) - r.gas - r.lent, r.after);
   // on a foggy morning more pay the same price for it
   assert.ok(r.sold >= plain.report!.sold, `${r.sold} against ${plain.report!.sold}`);

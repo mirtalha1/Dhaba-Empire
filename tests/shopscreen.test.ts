@@ -17,8 +17,8 @@ test('a thing you cannot afford has Save up, and the chosen one shows the real s
   saveFor(g, 'radio');
   const html = panelHtml(view(g, 'comfort'));
   assert.ok(html.includes('Save up'));
-  assert.ok(html.includes('Saving 18%'), 'saving for radio with Rs 280 of Rs 1,500 in hand is 18%');
-  g.cash = 1220;
+  assert.ok(html.includes('Saving 16%'), 'saving for radio with Rs 280 of Rs 1,700 in hand is 16%');
+  g.cash = 1400;
   assert.ok(panelHtml(view(g, 'comfort')).includes('Saving 90%'), 'the share follows the money in the box');
 });
 
@@ -64,7 +64,7 @@ test('open, the more-needed words count the takings too', () => {
   assert.ok(open(g));
   g.morning!.tally.took = 300;
   g.morning!.tally.tips = 50;
-  assert.ok(panelHtml(view(g, 'comfort')).includes('Rs 1,050 more needed'));
+  assert.ok(panelHtml(view(g, 'comfort')).includes('Rs 1,250 more needed'));
 });
 
 // Mir, twice: "the recipe bars are not aligned", "bars not started at the same alignment"
@@ -78,7 +78,7 @@ test('saving can be stopped, and ends in a Buy button once the money is there', 
   const g: Game = { ...newGame(3, 0), day: 8, steps: [4], cash: 150 };
   saveFor(g, 'radio');
   for (const tab of ['grow', 'today'] as const) assert.ok(panelHtml({ ...view(g, 'comfort'), tab }).includes('data-save="">Stop saving'), tab);
-  g.cash = 1500;
+  g.cash = 1700;
   const plan = panelHtml({ ...view(g, 'comfort'), tab: 'today' });
   assert.ok(plan.includes('Money ready for: Radio') && plan.includes('data-thing="radio"'), 'it is bought from the Plan tab');
 });

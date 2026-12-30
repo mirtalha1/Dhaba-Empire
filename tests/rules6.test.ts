@@ -18,7 +18,7 @@ const view = (g: Game, plan?: View['plan']): View => ({
 
 test('stock up buys the best-margin jars first, keeps a shelf floor, and says which jar stays short', () => {
   const g = {
-    ...newGame(1, 0), day: 5, things: ['rusks', 'packets'], cash: 800,
+    ...newGame(1, 0), day: 5, things: ['rusks', 'packets'], cash: 650,
     shelf: { milk: 0, patti: 0, sugar: 0, gur: 0 }, larder: { rusk: 0, packet: 0 },
   } as Game;
   const likely = likelyCups(g), quote = stockQuote(g), cash = g.cash;

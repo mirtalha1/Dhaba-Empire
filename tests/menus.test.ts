@@ -29,14 +29,14 @@ test('the morning stocks up and opens in one tap, and shelf-filling has one name
   const g = newGame(1, 0), day1 = view(g);
   const first = panelHtml(day1) + actHtml(day1);
   assert.doesNotMatch(first, /Not enough for today|Buy stock first|Top up|Buy what you can|Stock up for/);
-  assert.match(actHtml(day1), /<button class="go" data-do="open">Open the stall<small>About Rs 1,000 taken · Stars \+0\.10 · 2 min<\/small><\/button>/);
+  assert.match(actHtml(day1), /<button class="go" data-do="open">Open the stall<small>About Rs [\d,]+ taken · Stars \+0\.\d\d · 2 min<\/small><\/button>/);
   const short = { ...newGame(1, 0), day: 5, cash: 5000, shelf: { milk: 0, patti: 0, sugar: 0, gur: 0 } } as Game;
   const text = panelHtml(view(short)) + actHtml(view(short));
   assert.match(text, /Shelf: .*About \d+ may want one — \d+ cups short/);
-  assert.match(actHtml(view(short)), /<button class="go" data-do="open">Stock up & open<small>Rs [\d,]+ to stock · About Rs [\d,]+ taken · Stars [+−][\d.]+ · \d+ min<\/small><\/button>/);
+  assert.match(actHtml(view(short)), /<button class="go" data-do="open">Stock up & open<small>Rs [\d,]+ to stock · About Rs [\d,]+ taken · Stars (?:hold|[+−][\d.]+) · \d+ min<\/small><\/button>/);
   assert.doesNotMatch(text, /Buy stock first|Top up|Buy what you can|Stock up for/);
   const broke = { ...short, cash: 0 } as Game;
-  assert.match(actHtml(view(broke)), /<button class="go" data-do="open">Stock up & open<small>10 cups on udhaar · About Rs [\d,]+ taken · Stars [+−][\d.]+ · \d+ min<\/small><\/button>/);
+  assert.match(actHtml(view(broke)), /<button class="go" data-do="open">Stock up & open<small>10 cups on udhaar · About Rs [\d,]+ taken · Stars (?:hold|[+−][\d.]+) · \d+ min<\/small><\/button>/);
   const market = { ...view(short), tab: 'stock', stock: 'market' } as View;
   assert.match(panelHtml(market), /<button class="quiet" data-do="topup">Stock up · Rs [\d,]+<\/button>/);
 });
@@ -54,7 +54,7 @@ test('the settings menu keeps the standard list layout: left rows, switches, hea
 
 test('the Plan leads with the forecast, weekday and goal before the recipe, with strength words and brew trade-offs', () => {
   const page = panelHtml(view(newGame(1, 0)));
-  const order = ['class="fore"', 'About <b>20</b> may stop · you can serve around <b>40</b>.', 'class="soft jantri"', 'Today’s goal:', 'Reward Rs 50', 'For your stall: Price slate', 'plan-tabs', 'Doodh (milk)', '<small>Medium</small>', 'Faster, weaker', 'Slower, better'];
+  const order = ['class="fore"', 'may stop · you can serve around <b>40</b>.', 'class="soft jantri"', 'Today’s goal:', 'Reward Rs 50', 'For your stall: Price slate', 'plan-tabs', 'Doodh (milk)', '<small>Medium</small>', 'Faster, weaker', 'Slower, better'];
   let last = -1;
   for (const text of order) {
     const at = page.indexOf(text);

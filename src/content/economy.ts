@@ -52,11 +52,11 @@ export const THINGS = [
   { id: 'slate', step: 0, rupees: 400, name: 'Price slate', bringer: 'The sign painter from the adda brings a price slate for your new stall.', does: 'People see the price as they come up, so more stop.', more: 1.05 },
   { id: 'matka', step: 0, day: 2, rupees: 400, name: 'Matka of cool water', bringer: 'The potter from the bus stop leaves a matka for the hot days.', does: 'A free drink of water, so people wait longer in the line. On hot days you can buy ice for it.', patience: 6 },
   { id: 'sacking', step: 0, day: 3, rupees: 500, name: 'Wet sacking for the milk', bringer: 'The milkman brings wet sacking to cover the can, so less turns overnight.', does: 'Keeps the can cool, so less of the milk left over turns.', sours: 0.3 },
-  { id: 'radio', step: 1, rupees: 1500, name: 'Radio', bringer: 'The barber’s old radio: film songs and the news, so people tip more often.', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
-  { id: 'board', step: 1, rupees: 800, name: 'CHAI signboard', bringer: 'A carpenter at the adda paints a CHAI board, read from far up the road.', does: 'Read from far up the road, so more people stop.', more: 1.3 },
+  { id: 'radio', step: 1, rupees: 1700, name: 'Radio', bringer: 'The barber’s old radio: film songs and the news, so people tip more often.', does: 'Old film songs and the news. People tip more often.', tip: 0.1 },
+  { id: 'board', step: 1, rupees: 1000, name: 'CHAI signboard', bringer: 'A carpenter at the adda paints a CHAI board, read from far up the road.', does: 'Read from far up the road, so more people stop.', more: 1.3 },
   { id: 'gulab', step: 1, rupees: 300, name: 'Gulab in a painted pot', bringer: 'A neighbour from the mohalla brings a rose in a painted pot for the table.', does: 'A rose by the table. A few more people stop.', more: 1.01 },
-  { id: 'kettle', step: 1, rupees: 1200, name: 'Brass kettle', bringer: 'The bazaar blacksmith beats out a brass kettle that pours quicker.', does: 'Pours quicker, so the line moves faster.', pour: 2.5 },
-  { id: 'burner', step: 1, rupees: 900, name: 'Better burner', bringer: 'The stove repairman fits a better burner, to save Rs 2 of gas a cup.', does: 'Each cup costs Rs 2 less in gas.', gas: 2 },
+  { id: 'kettle', step: 1, rupees: 1400, name: 'Brass kettle', bringer: 'The bazaar blacksmith beats out a brass kettle that pours quicker.', does: 'Pours quicker, so the line moves faster.', pour: 2.5 },
+  { id: 'burner', step: 1, rupees: 1000, name: 'Better burner', bringer: 'The stove repairman fits a better burner, to save Rs 2 of gas a cup.', does: 'Each cup costs Rs 2 less in gas.', gas: 2 },
   { id: 'jhandi', step: 2, rupees: 600, name: 'Jhandiyan', bringer: 'A kite seller strings up paper jhandiyan, bright from the road.', does: 'Paper flags on a string, bright from the road. More people stop.', more: 1.01 },
   { id: 'paint', step: 4, rupees: 5000, name: 'Truck paint for the table', bringer: 'A truck painter from the adda paints the table the way the trucks are.', does: 'Painted the way the trucks are. More people stop, and some tip.', more: 1.05, tip: 0.05 },
   { id: 'elaichi', step: 0, rupees: 300, name: 'Jar of elaichi', bringer: 'A spice seller from the mandi leaves a jar of cardamom for the pot.', does: 'Cardamom for the pot, if you choose it. A little better on any day.' },
@@ -235,7 +235,7 @@ export const PRICE = { min: 35, max: 90, step: 5, start: 50, fair: 60 } as const
 export const DAY = {
   opens: 6, closes: 19, night: 23, evening: 18,
   // [up to this day, seconds, share of a full day's people]
-  first: [[1, 120, 0.6], [3, 180, 0.7], [7, 240, 0.85]] as readonly (readonly [number, number, number])[],
+  first: [[1, 120, 0.6], [3, 180, 0.7], [7, 240, 1.15], [14, 300, 1.2]] as readonly (readonly [number, number, number])[],
   seconds: [300, 390, 480],
   lit: 1.5, litCrowd: 1.25, power: 20, hurry: 3,
 } as const;
@@ -333,11 +333,17 @@ export const WEATHER_WANTS = {
  */
 export const CROWD = { full: 3, past: 0.5 } as const;
 
+/** How many times the usual come on the third morning, with the first truck convoy. */
+export const FIRST_BIG_DAY = 1.75;
+
 export const NAME = {
   /** A new stall is not known to anyone. */
   start: 0,
   /** The most stars one morning can add or take while nobody knows the stall yet. */
   mostPerMorning: 0.1,
+  /** How pleased people must be, 0 to 1, before a day adds anything to a name, and for it to add all it can. */
+  poorDay: 0.5,
+  fineDay: 0.85,
   /** How fast a name moves towards what people thought of the morning. */
   pace: 0.16,
 } as const;
