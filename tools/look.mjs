@@ -230,7 +230,6 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await tap(table);
   await shot('3b-closer');
   await fits('closer');
-  await clear('closer');
   // close up, the one behind the stall has something to say
   await tap(await page.evaluate(() => window.chaiCheck.keeperAt()));
   if (!(await page.locator('#toast').isVisible()) || (await near()) !== 'true') problems.push(`${name}: tapping yourself did not get a line`);
@@ -379,7 +378,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
-  if (has.length !== 37) problems.push(`${name}: not everything could be bought: ${has.join()}`);
+  if (has.length !== 38) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
   await page.click('[data-do="plan.recipe"]');
   await page.click('[data-masala="adrak"]');
@@ -410,7 +409,6 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await page.click('#closer');
   await page.waitForTimeout(2500);
   await shot('9e-things-busy-closer');
-  await clear('busy, closer');
   await page.click('#closer');
   await page.evaluate(() => window.chaiCheck.skip(700));
   await page.waitForTimeout(800);

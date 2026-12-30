@@ -46,7 +46,10 @@ for (const [name, width, height, dpr] of sizes) {
   });
   await page.waitForTimeout(700);
 
-  // 1. Look closer, at the size Mir uses: the stall and everyone waiting for it stay in sight and clear of the card
+  // 1. Look closer, at the size Mir uses: the picture really does come nearer, and the stall stays in sight and clear of the
+  // card. It is the picture that is measured: the button once said "Step back" over a view that had not moved at all
+  const wideOf = () => page.evaluate(() => { const r = window.chaiCheck.reach(); return r.right - r.left; });
+  const farWide = await wideOf();
   await page.click('#closer');
   await page.waitForTimeout(900);
   const frame = await page.evaluate(() => {
@@ -56,11 +59,12 @@ for (const [name, width, height, dpr] of sizes) {
     const wide = matchMedia('(min-width: 820px)').matches;
     return { left: r.left, right: r.right, stall: stall.x, edgeLeft: scene.left, edgeRight: wide ? Math.min(scene.right, dock.left) : scene.right, closer: document.getElementById('closer').getAttribute('aria-pressed') };
   });
-  if (frame.closer !== 'true') problems.push(`${name}: Look closer did not come closer`);
-  if (frame.left < frame.edgeLeft - 1 || frame.right > frame.edgeRight + 1 || frame.stall < frame.edgeLeft || frame.stall > frame.edgeRight)
-    problems.push(`${name}: the close view cuts off the stall or its places: ${JSON.stringify(frame)}`);
+  const times = (await wideOf()) / farWide;
+  if (frame.closer !== 'true' || times < 1.4) problems.push(`${name}: Look closer did not come closer: ${times.toFixed(2)} times`);
+  const room = Math.min(frame.stall - frame.edgeLeft, frame.edgeRight - frame.stall) / (frame.edgeRight - frame.edgeLeft);
+  if (room < 0.3) problems.push(`${name}: the close view does not look at the stall: ${JSON.stringify(frame)}`);
   await shot('closer');
-  console.log(`${name}: close view checked`);
+  console.log(`${name}: close view checked, ${times.toFixed(2)} times nearer`);
   await page.click('#closer');
   await page.waitForTimeout(700);
 

@@ -40,7 +40,7 @@ Mir asked for the azan mechanic to go (30 Dec): no toast, no music stopping, no 
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.
-- **970 close-up check.** `tools/sight.mjs` enters the close view at 390 and 970 with the card open and checks the stall and its places are inside the visible picture and clear of the card. It takes `shots/sight-{phone,wide}-closer.png`.
+- **Close-up check.** `tools/sight.mjs` measures that the close view is at least 1.4 times nearer at 390 and 970, with the stall in the middle and clear of the card. The ends of a long line may fall outside it.
 - **Try-on visibility check.** The same check tries every right-hand picture (calendar, Hunza poster, truck painting, Badshahi Masjid), truck parking and the board up the road, and checks the thing's own box is on screen and clear of the card. It takes `shots/sight-{phone,wide}-try-*.png`.
 - **Test hooks.** `chaiCheck.tryAt(id)` and `Street.tryBox(id)` report where a tried thing is drawn.
 - **Browser launch.** `tools/browser.mjs` falls back to a cached Chromium when the project's own download is missing, so `npm run ready` works on this box without setting `PLAYWRIGHT`/`CHROME`.

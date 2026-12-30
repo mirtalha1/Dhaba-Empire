@@ -932,7 +932,7 @@ function look(to: Focus): void {
   focus = to;
   $('closer').setAttribute('aria-pressed', String(to !== 'road'));
   $('closer').textContent = to === 'road' ? 'Look closer' : 'Step back';
-  street.look(to);
+  street.look(to, trying);
 }
 /** Where a pointer is on the picture, in screen pixels. */
 const onPicture = (e: MouseEvent) => {

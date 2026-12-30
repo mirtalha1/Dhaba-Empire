@@ -105,6 +105,9 @@ const KEEPER_SPEED = 62;
 /** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
 const GLASSES = 8, WASH = 0.65, WASHED_BY = 0.7;
 
+/** How many times nearer the stall is when it is looked at closer. */
+const NEARER = 2;
+
 export class Street extends Phaser.Scene {
   /** Filled in by the page: the morning being played, if one is open. */
   morning: Morning | null = null;
@@ -165,6 +168,8 @@ export class Street extends Phaser.Scene {
   /** Set while the stall's look is being chosen, so that the colours are seen as they are. */
   plain = false;
   private focus: Focus = 'road';
+  /** What is being tried on, which the close view keeps in the picture. */
+  private tried: string | null = null;
   private lesson = false;
   private lessonMilk = false;
   private pupils: Phaser.GameObjects.Image[] = [];
@@ -352,8 +357,9 @@ export class Street extends Phaser.Scene {
   }
 
   /** The close view is this same street seen from nearer, so the two can never disagree. Nearer is drawn finer. */
-  look(focus: Focus): void {
+  look(focus: Focus, tried: string | null = null): void {
     this.focus = focus;
+    this.tried = tried;
     if (!this.ready) return;
     this.aim();
     this.paintScene();
@@ -494,20 +500,22 @@ export class Street extends Phaser.Scene {
     return { x: (left - view.x) * view.unit, y: (top - view.y) * view.unit, w: w * view.unit, h: h * view.unit };
   }
   /** Where a thing being tried on is drawn, in screen pixels from the corner of the picture, for the shop checks. */
-  tryBox(id: string): { x: number; y: number; w: number; h: number } {
+  tryBox(id: string): { x: number; y: number; w: number; h: number } { return this.onScreen(...this.tryPlace(id)); }
+  /** The same box in units of the street: left, top, width and height. */
+  private tryPlace(id: string): [number, number, number, number] {
     const l = this.place, { x, width, base } = l.stall;
-    if (id === 'parking') return this.onScreen(3, l.road - 27, 10, 26);
+    if (id === 'parking') return [3, l.road - 27, 10, 26];
     if (id === 'billboard') {
       const bx = Math.round(l.w * 0.07), by = l.horizon + 8;
-      return this.onScreen(bx, by - 24, 24, 25);
+      return [bx, by - 24, 24, 25];
     }
     // a picture on two legs stands just past the signboard, to the right of the stall
-    if (PIECES.find((p) => p.id === id)?.kind === 'pic') return this.onScreen(x + width + 38, base - 31, 16, 25);
+    if (PIECES.find((p) => p.id === id)?.kind === 'pic') return [x + width + 38, base - 31, 16, 25];
     const small = ['slate', 'matka', 'rusks', 'packets', 'radio', 'thela', 'mitthu', 'tv', 'fridge', 'store'];
-    if (small.includes(id)) { const [left, top, w, h] = this.boxOf(id as OnStreet); return this.onScreen(left, top, w, h); }
+    if (small.includes(id)) { const [left, top, w, h] = this.boxOf(id as OnStreet); return [left, top, w, h]; }
     // anything else is part of the stall itself; it is seen when the stall is in the picture
     const tall = this.things.includes('hall') ? 56 : 38;
-    return this.onScreen(x + 4, base - tall, width - 8, tall);
+    return [x + 4, base - tall, width - 8, tall];
   }
   /** A box on the street, in screen pixels from the corner of the picture. */
   private onScreen(left: number, top: number, w: number, h: number): { x: number; y: number; w: number; h: number } {
@@ -552,11 +560,12 @@ export class Street extends Phaser.Scene {
     let unit = px;
     const across = this.across, down = this.place.h * px;
     if (focus === 'stall') {
-      // nearer, but never so near that the queue, the milestone or a thing beside the stall falls outside the picture
+      // always clearly nearer, and more so where the whole line still fits. On a phone the ends of a long line are let go:
+      // keeping everybody in the picture would mean not coming closer at all
       const each = dpr >= 3 ? 3 : 2, span = this.stage(), fit = across / Math.max(1, span.right - span.left + 4);
       const want = Math.min(down / 70, Math.max(2 * px, Math.min(across / 78, down / 100)));
-      const cap = Math.max(px, fit);
-      unit = Math.max(px, Math.floor(Math.min(want, cap) / each + 0.25) * each);
+      const cap = Math.max(NEARER * px, fit);
+      unit = Math.max(Math.ceil((1.4 * px) / each) * each, Math.floor(Math.min(want, cap) / each + 0.25) * each);
     } else if (focus === 'stone') {
       // near enough to read, in whole drawn pixels so the letters come out even
       unit = Math.max(4, Math.floor(Math.min(across / 40, down / 34) / size)) * size;
@@ -581,7 +590,14 @@ export class Street extends Phaser.Scene {
     const usual = Math.min(b + 34 - vh, b - 46), hall = this.things.includes('hall');
     // whatever stands on the roof, or on the hall over it
     const high = this.dress.roof ? (hall ? 90 : 64) : hall ? 80 : 0, top = high ? Math.min(usual, Math.max(b - high, b + 28 - vh)) : usual;
-    const span = this.stage(), middle = (span.left + span.right) / 2;
+    const span = this.stage(), whole = span.right - span.left <= half * 2;
+    // where the line does not fit, the table and whoever is being served are what is come to see
+    let middle = whole ? (span.left + span.right) / 2 : l.stall.x + l.stall.width / 2;
+    if (this.tried) {
+      // moved over only as far as it takes to have the thing itself in the picture
+      const [left, , w] = this.tryPlace(this.tried);
+      middle = Math.max(left + w + 6 - half, Math.min(left - 6 + half, middle));
+    }
     return { x: within(middle - half, l.w - vw), y: within(top, l.h - vh), unit };
   }
 
@@ -806,7 +822,7 @@ export class Street extends Phaser.Scene {
       g.fillStyle(0xffc25a, 0.85 * on).fillRect(wx, wy, 1.4, 1.6);
       halo(wx + 0.7, wy + 0.8, 4, 1);
     }
-    if (this.focus === 'road') for (const v of this.vehicles) {
+    if (this.focus !== 'stone') for (const v of this.vehicles) {
       const front = v.dir > 0 ? v.x + RIDES[v.ride].w : v.x, y = (v.dir > 0 ? l.farLane : l.nearLane) - 7;
       halo(front, y, 4, 3, 0xfff0b0);
       // the beam, fading as it reaches down the road
@@ -1551,9 +1567,8 @@ export class Street extends Phaser.Scene {
     }
     this.vehicles = this.vehicles.filter((v) => {
       v.x += v.dir * RIDES[v.ride].speed * dt;
-      // the road is behind whoever has come this close: what passes on it is not in the picture
       const far = this.scaleFor('road').fine;
-      v.sprite.setPosition(Math.round(v.x * far) / far, Math.round((v.dir > 0 ? l.farLane : l.nearLane) * far) / far).setVisible(this.focus === 'road');
+      v.sprite.setPosition(Math.round(v.x * far) / far, Math.round((v.dir > 0 ? l.farLane : l.nearLane) * far) / far).setVisible(this.focus !== 'stone');
       const gone = v.dir > 0 ? v.x > l.w + 4 : v.x < -RIDES[v.ride].w - 4;
       if (gone) v.sprite.destroy();
       return !gone;
