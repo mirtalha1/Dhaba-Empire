@@ -32,7 +32,7 @@ import { CHAPTERS } from '../content/chapters.ts';
 import { KNOWN, PARTS_OF_LAHORE, SENT, TAKE, TOWNS, type CityId, type Spot } from '../content/cities.ts';
 import { dayShape, hoursOf, hourAt, spanOf } from './day.ts';
 import { goalFor, goalMet, goalText, watchGoal, type DayGoal } from './goals.ts';
-import { apply, offer, outcome, planVisits, waiting, type Debt, type Festive, type Offer, type VisitId } from './visits.ts';
+import { deedOf, type Deed, apply, offer, outcome, planVisits, waiting, type Debt, type Festive, type Offer, type VisitId } from './visits.ts';
 import { advance, closeEarly, openMorning, type Happening, type Morning, type Settings } from './morning.ts';
 import { makeRng } from './rng.ts';
 import { GOOD_IDS, amount, costOfCup, costOfPacks, cupGoods, cupsFrom, noStock, packPrices, packsFor, stepPrices, type Good, type Stock } from './stock.ts';
@@ -111,6 +111,10 @@ export interface Report {
   /** What the day's choices brought in or cost, and what came of each. */
   other?: number;
   choices?: string[];
+  /** Who came to the counter with a question, and what you did. */
+  deeds?: Deed[];
+  /** The best cup for this kind of day was found today. */
+  found?: boolean;
   /** Paid back today by someone trusted earlier, or not. */
   repaid?: number;
   /** The day's goal and what it paid. */
@@ -675,6 +679,7 @@ export function answerVisit(g: Game, yes: boolean): string | null {
   if (o.buzz) g.buzz = g.day + 1;
   v.answer = yes ? 'yes' : 'no';
   v.said = o.said;
+  v.deed = deedOf(v, yes, o, m!.settings.price);
   return o.said;
 }
 
@@ -886,7 +891,8 @@ function close(g: Game): void {
   const owing = (g.debts ?? []).filter((d) => d.day <= g.day), repaid = owing.reduce((a, d) => a + (d.pays ? d.rupees : 0), 0);
   g.debts = (g.debts ?? []).filter((d) => d.day > g.day);
   const power = m.until === DAY.night ? DAY.power * (1 + wireOf(g.things, g.wire).on) : 0;
-  const choices = [...(m.visits ?? []).flatMap((v) => (v.said ? [v.said] : [])), ...owing.map((d) => (d.pays ? `The truck driver came back and paid his Rs ${d.rupees}.` : `The truck driver you trusted did not come back with your Rs ${d.rupees}.`))];
+  const deeds = (m.visits ?? []).flatMap((v) => (v.deed ? [v.deed] : v.said ? [{ text: v.said }] : []));
+  const choices = [...owing.map((d) => (d.pays ? `The truck driver came back and paid his Rs ${d.rupees}.` : `The truck driver you trusted did not come back with your Rs ${d.rupees}.`))];
   const pakora = takenFor(t, 'pakora'), wage = (m.perks.pakora ? PAKORA.wage : 0) + (m.perks.wage ?? 0);
   const pink = takenFor(t, 'pink'), naan = takenFor(t, 'naan');
   // the newer dishes are written up together
@@ -941,12 +947,12 @@ function close(g: Game): void {
   const spoiled = Math.floor(g.shelf.milk * sours), soured = spoiled + turned;
   g.shelf.milk -= spoiled;
   const guests = t.guests ?? [];
-  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...(t.fams?.came && { fams: { ...t.fams } }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, ...(fitted > 0 && { fitted }), bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
+  g.report = { ...(plates && { sides }), ...(baba && { baba }), ...(other && { other }), ...(deeds.length && { deeds }), ...(choices.length && { choices }), ...(repaid && { repaid }), ...(m.goal && { goal: { text: goalText(m.goal), met } }), ...(reward && { reward }), ...(power && { power }), ...(wire && { wire }), ...(crew.advance && { advance: crew.advance }), ...(t.fams?.came && { fams: { ...t.fams } }), ...((trays.cups || trays.paid) && { trays: { cups: trays.cups, worth: trays.worth, paid: trays.paid } }), ...(wed && { wedding: { cups: wed.cups, of: wed.of, paid: wed.paid } }), guests, day: g.day, sold: t.sold, before, ...(fitted > 0 && { fitted }), bought, took: t.took, tips: t.tips, missed: t.missed, dear: t.tooDear, poor: t.poorCup, slow: t.gaveUp, rusks, ...(snacks && { snacks }), pakora, lassi, pink, naan, extra, flags, home: g.home?.sends, festival: m.festival ?? null, gas, spice, wage, lent: paid, after: g.cash, soured, starsBefore: g.stars, stars: m.stars, advice: advice(m, soured), ...((ice > 0 || m.thirsty !== undefined) && { ice, drank: t.drank ?? 0, parched: t.parched ?? 0 }) };
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
   const { famous, found, spices } = note((g.book ??= { pages: {}, famous: [] }), m);
-  if (found) (g.report.choices ??= []).push('You found the cup people want on a day like this. It is in your notebook.');
+  if (found) g.report.found = true;
   for (const { id, suits } of spices) (g.report.choices ??= []).push(suits ? `${SPICES[id].name} went down well in this weather.` : `${SPICES[id].name} was wrong for this weather. People left some of it.`);
   if (famous) (g.report.choices ??= []).push(`People are asking for your ${famous} by name. It is in your notebook.`);
   const skill = practise(g.made ?? {}, t.made ?? {});
@@ -963,7 +969,7 @@ function close(g: Game): void {
   settle(g.people, guests, g.day);
   const potted = putBy(g, g.cash - (before - fitted));
   if (potted) Object.assign(g.report, { potted, after: g.cash });
-  if (writeDay((g.diary ??= { days: [] }), { d: g.day, cups: t.sold + away, made: g.cash + potted - (before - fitted), sky: m.weather, notes: [...(g.report.choices ?? [])] })) g.report.best = true;
+  if (writeDay((g.diary ??= { days: [] }), { d: g.day, cups: t.sold + away, made: g.cash + potted - (before - fitted), sky: m.weather, notes: [...deeds.map((d) => `${d.text}.`), ...(found ? ['Found the cup people want on a day like this.'] : []), ...(g.report.choices ?? [])] })) g.report.best = true;
   // the kameti comes last, so that its money is neither the day's takings nor anything to save from
   const kam = evening(g, g.cash);
   if (kam.paid || kam.got || kam.notes.length) {

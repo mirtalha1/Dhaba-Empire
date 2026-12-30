@@ -7,7 +7,7 @@ import { dayShape, hourAt, spanOf } from '../src/rules/day.ts';
 import { buyThing, eventOf, leavesTooLittle, offeredNow, stockAndOpen, weatherOf, answerVisit, asked, canServe, cashNow, change, dayForecast, expectedGiveUps, fetchOffer, footfall, goalToday, likelyCups, newGame, nextDay, open, run, shortages, topUp, type Game } from '../src/rules/game.ts';
 import { STAND, WAIT } from '../src/rules/places.ts';
 import { goalFor, goalMet } from '../src/rules/goals.ts';
-import { planVisits, type VisitId } from '../src/rules/visits.ts';
+import { deedOf, outcome, planVisits, type VisitId } from '../src/rules/visits.ts';
 
 const stall = (seed = 1): Game => ({ ...newGame(seed, 0), settings: { recipe: [3, 4, 3], price: PRICE.start } });
 const start = (g: Game) => { topUp(g, likelyCups(g) + 20); assert.ok(open(g)); };
@@ -132,7 +132,9 @@ test('an answer moves money, cups or the name, and says which', () => {
   answerVisit(g, true);
   assert.ok(cashNow(g) < had && g.morning!.shelf.milk > milk);
   finish(g);
-  assert.equal(g.report!.choices!.filter((x) => !/notebook/.test(x)).length, 2);
+  assert.equal(g.report!.deeds!.length, 2);
+  assert.deepEqual(g.report!.deeds![0], { text: 'You gave a faqir a cup', stars: 0.03 });
+  assert.ok(g.report!.deeds![1].rupees! < 0);
   assert.ok(g.report!.other! < 0);
   sums(g);
 });
@@ -187,6 +189,7 @@ test('a choice left alone costs nothing', () => {
   assert.equal(g.stars, other.stars);
   assert.equal(g.cash, other.cash);
   assert.deepEqual(g.report!.choices, other.report!.choices);
+  assert.equal(g.report!.deeds, undefined);
 });
 
 test('cups given on trust are paid for double the next day, or never are', () => {
@@ -273,5 +276,17 @@ test('the screens use plain words', () => {
     if (!file.endsWith('.ts')) continue;
     const shown = readFileSync(new URL(file, root), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line));
     assert.deepEqual(shown.filter((line) => old.test(line)), [], file);
+  }
+});
+
+test('the evening names every visitor, short enough for one row, and never says only “he” or “they”', () => {
+  const g = stall();
+  start(g);
+  const m = g.morning!, ids = ['faqir', 'milkman', 'bus', 'credit', 'family', 'friend', 'inspector', 'sipahi', 'wallet', 'vlogger', 'qawwal', 'rival', 'bikers', 'dor', 'salis', 'gosht'] as const;
+  for (const id of ids) for (const yes of [true, false]) for (let seed = 1; seed <= 12; seed++) {
+    const v = { id, at: 0, until: 99, who: 'master' as const }, o = outcome(v, yes, m, { money: 3000, seed, day: 9, milk: 160, likely: 50 });
+    const { text } = deedOf(v, yes, o, m.settings.price);
+    assert.ok(text.length <= 52, text);
+    assert.doesNotMatch(text, /^(He|She|They|Everyone|One)\b|undefined/, text);
   }
 });

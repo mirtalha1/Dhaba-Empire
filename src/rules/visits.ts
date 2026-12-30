@@ -20,7 +20,11 @@ export interface Visit {
   /** What was answered, and what came of it. */
   answer?: 'yes' | 'no';
   said?: string;
+  /** The same for the evening, when nobody remembers who "he" was. */
+  deed?: Deed;
 }
+/** One visitor in the evening's list: who it was and what you did, and what it did to the name and the box. */
+export interface Deed { text: string; stars?: number; rupees?: number }
 /** Money lent over a counter, to come back on a later day, or not. */
 export interface Debt { day: number; rupees: number; pays: boolean }
 
@@ -222,6 +226,31 @@ export function outcome(v: Visit, yes: boolean, m: Morning, c: Ctx): Outcome {
     return quarrel(c).right === (yes ? 0 : 1) ? { nudge: 0.06, said: `A fair word. They shook hands on it, and both had chai. ${stars(0.06)}` } : { nudge: -0.02, said: `A man behind them said that was not worth half of it. ${stars(-0.02)}` };
   }
   return yes ? { lend: 4, nudge: 0.06, said: `Your fridge holds 4 litres less tonight. She has told the whole street how kind you are. ${stars(0.06)}` } : { said: 'She tried the bakery next. Everybody’s fridge is full today.' };
+}
+
+/** How the evening tells it. Each line names the visitor, since it is read hours after they left. */
+export function deedOf(v: Visit, yes: boolean, o: Outcome, price: number): Deed {
+  const name = v.who ? PEOPLE[v.who].name : '', good = (o.nudge ?? 0) > 0, up = (o.money ?? 0) > 0;
+  const words: Record<VisitId, string> = {
+    faqir: yes ? 'You gave a faqir a cup' : 'You sent a faqir away',
+    milkman: yes ? 'You bought the milkman’s spare can' : 'You refused the milkman’s old milk',
+    bus: yes ? `${o.sell} cups for a bus, at a lower rate` : o.sell ? `${o.sell} cups for a bus, at full price` : 'A bus wanted a lower rate and left',
+    credit: yes ? `${o.give} cups on udhaar for a truck driver` : 'No udhaar for a truck driver',
+    friend: yes ? `You sent ${name} a cup` : `${name} went without a cup`,
+    sipahi: yes ? 'You gave the policeman chai and money' : good ? 'You argued with the policeman and won' : 'The policeman fined you',
+    family: yes ? 'Free chai for a stranded family' : 'A stranded family waited here',
+    inspector: !yes ? 'You paid off the food inspector' : good ? 'The food inspector found a clean kitchen' : 'The food inspector fined you',
+    wallet: yes ? 'You found the owner of a lost wallet' : 'You kept a lost wallet safe',
+    vlogger: !yes ? 'The vlogger paid for one cup' : o.buzz ? 'The vlogger’s video is out. Tomorrow will be busy' : 'The vlogger’s video never came out',
+    rival: yes ? (good ? 'Your free cups won people back' : 'Your free cups won nobody back') : o.nudge ? 'The half-price stall took some regulars' : 'The half-price stall took nobody',
+    qawwal: !yes ? 'You turned the qawwals away' : up ? 'The qawwals drew a crowd' : 'The qawwals ate more than they earned',
+    bikers: yes ? 'Free chai for the bikers' : up ? 'The bikers drew a crowd' : 'A biker fell, and you paid the doctor',
+    dor: yes ? 'You refused the chemical kite string' : up ? 'You hid the chemical kite string' : 'The police found the chemical kite string',
+    salis: good ? 'You settled the goat’s price fairly' : 'You misjudged the goat’s price',
+    gosht: yes ? 'You kept Apa’s gosht in your fridge' : 'You had no room for Apa’s gosht',
+  };
+  const rupees = (o.money ?? 0) + (o.sell ?? 0) * price;
+  return { text: words[v.id], ...(o.nudge && { stars: o.nudge }), ...(rupees && { rupees }) };
 }
 
 /** Puts the outcome on the morning: the shelf, the takings and the name. Money and friendships that outlive the day are the caller's. */

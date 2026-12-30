@@ -402,6 +402,14 @@ body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; 
 .go small{text-wrap:balance}
 .glance [data-live] [data-live] { display: inline; padding: 0; background: none; }
 .today-line:empty { display: none; }
+.found { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--gold); color: #241a26; }
+.found small { display: block; font-size: 13px; line-height: 1.25; }
+.deeds { display: grid; gap: 4px; }
+.deeds p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.deeds p > span { flex: 1; min-width: 0; }
+.deeds b { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--gold); }
+.deeds b.bad { color: #ff9aa8; }
+.deeds .mark { width: 14px; height: 14px; }
 .lesson { margin: 0; color: var(--gold); font-weight: 700; }
 .glance b { white-space: nowrap; }
 .glance span { gap: 6px; }

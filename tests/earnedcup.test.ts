@@ -41,12 +41,12 @@ test('serving the right cup finds it, says so once, and then the figures are sur
   assert.equal(provenToday(g), false);
   assert.ok(stockAndOpen(g));
   finish(g);
-  assert.ok(g.report!.choices!.some((x) => x.startsWith('You found the cup')));
+  assert.ok(g.report!.found);
   g.phase = 'before';
   assert.ok(pageToday(g)?.found && provenToday(g));
   assert.ok(stockAndOpen(g));
   finish(g);
-  assert.ok(!(g.report!.choices ?? []).some((x) => x.startsWith('You found the cup')));
+  assert.ok(!g.report!.found);
 });
 
 test('a near miss is kept as the best try, with what people said was wrong', () => {

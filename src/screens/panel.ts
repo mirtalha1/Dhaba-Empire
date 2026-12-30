@@ -3,6 +3,7 @@ import { atStall } from '../views/daylight.ts';
 import { FREEZER_ICE } from '../content/economy.ts';
 import { coldKept, roomOf, wireOf, type Wired } from '../rules/power.ts';
 import type { Earned } from '../rules/earned.ts';
+import type { Deed } from '../rules/visits.ts';
 import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
 import { sameAsPage, spiceSuits } from '../rules/notebook.ts';
@@ -1047,6 +1048,18 @@ function running(v: View): string {
   return `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}`;
 }
 
+/** A visitor of the day: what you did, and what it brought or cost at the side. */
+const deedRow = (d: Deed): string => {
+  const sign = (n: number) => (n < 0 ? '−' : '+');
+  const fx = [d.stars ? `<b class="${d.stars < 0 ? 'bad' : ''}">${mark('star')}${sign(d.stars)}${Math.abs(d.stars).toFixed(2)}</b>` : '', d.rupees ? `<b class="${d.rupees < 0 ? 'bad' : ''}">${sign(d.rupees)}${rupees(Math.abs(d.rupees))}</b>` : ''].join('');
+  return `<p><span>${d.text}</span>${fx}</p>`;
+};
+/** The kind of day a recipe was found for, such as "Fog" or "Clear, truck convoy". */
+const foundDay = (g: Game, day: number): string => {
+  const event = eventOf(g, day);
+  return `The best cup for: ${TODAY[weatherFor(day, g.seed)][0].toLowerCase()}${event?.likes.some((v) => v) ? `, ${event.name.toLowerCase()}` : ''}`;
+};
+
 /** What the day itself made: the box at night against the morning, leaving out what was bought for the stall or put by. */
 const madeToday = (r: Report): number => r.after - r.before + (r.fitted ?? 0) + (r.potted ?? 0) + (r.kameti?.paid ?? 0) - (r.kameti?.got ?? 0);
 
@@ -1061,11 +1074,13 @@ function result(v: View): string {
   return `${away(g)}<h2>${morningOf(g, r.day)} ${r.day} is over</h2>
     <div class="glance"><span>${mark('cup')}sold <b>${r.sold}</b></span><span${gone > r.sold / 2 ? ' class="tight"' : ''}>${mark('gone')}walked off <b>${gone}</b></span><span${made < 0 ? ' class="tight"' : ''}><img class="mark" src="${typeof document === 'undefined' ? '' : coinIcon()}" alt="">made <b>${signed(made, rupees(Math.abs(made)))}</b></span><span${stars < -0.004 ? ' class="tight"' : ''}>${mark('star')}stars <b>${signed(stars, Math.abs(stars).toFixed(2))}</b></span></div>
     ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
+    ${r.found ? `<div class="found">${mark('cup')}<span><b>Recipe found!</b><small>${foundDay(g, r.day)}. It is in your notebook.</small></span></div>` : ''}
     <p class="lesson">${r.advice}</p>
     ${r.goal ? `<p class="goal today-goal">${mark('flag')}<span class="sr">${r.goal.met ? 'Goal met: ' : 'Goal not met: '}</span><span>${r.goal.text}</span> <span class="reward">${r.goal.met ? `✓ +${rupees(r.reward ?? 0)}` : 'missed'}</span></p>` : ''}
     <p class="goal today-goal"><img class="mark" src="${typeof document === 'undefined' ? '' : skyIcon(sky)}" alt=""><span>Tomorrow: ${TODAY[sky][0].toLowerCase()}${event ? `, ${event.name.toLowerCase()}` : ''}</span></p>
     ${cards(v)}
     ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
+    ${r.deeds?.length ? `<div class="deeds">${r.deeds.map(deedRow).join('')}</div>` : ''}
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${savingRow(g)}
     ${goals(g).every((x) => x.done) ? climb(g) : ''}
