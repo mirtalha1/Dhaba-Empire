@@ -36,8 +36,6 @@ export class Sound {
   private k = 0;
   private mood: Mood = 'day';
   private scene: Mood = 'day';
-  /** Music stops for each azan and comes back by itself. */
-  private hushed = false;
 
   /** When each of the sounds from round about is next due, on the audio clock. */
   private due = new Map<Call, number>();
@@ -69,18 +67,11 @@ export class Sound {
     this.tend();
   }
 
-  /** Keeps the music quiet during the azan. */
-  quiet(on: boolean): void {
-    if (on === this.hushed) return;
-    this.hushed = on;
-    this.tend();
-  }
-
   /** Starts, stops or changes the tune as things now stand. */
   tend(): void {
     const ac = this.ac;
     if (!ac) return;
-    const want = this.wishes.tune ?? this.scene, on = this.wishes.music && ac.state === 'running' && !document.hidden && !this.hushed;
+    const want = this.wishes.tune ?? this.scene, on = this.wishes.music && ac.state === 'running' && !document.hidden;
     if (this.timer && (!on || want !== this.mood)) this.stop(on ? 0.5 : 0.12);
     this.mood = want;
     if (on && !this.timer) this.start(1.2);

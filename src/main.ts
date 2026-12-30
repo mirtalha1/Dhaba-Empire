@@ -33,7 +33,7 @@ import { looks, putUp } from './rules/decor.ts';
 import { openParcel, readLetter, writePage, canMake } from './rules/dada.ts';
 import { LETTER, PAGES } from './content/dada.ts';
 import { paintCopy } from './views/paint/copy.js';
-import { calls, azanAt, trainAt } from './views/daylight.ts';
+import { calls, trainAt } from './views/daylight.ts';
 import type { DecorKind } from './content/decor.ts';
 import { Sound, SOUND_KEY, TUNE_NAMES } from './sound/sound.ts';
 import type { Mood } from './sound/music.ts';
@@ -101,19 +101,13 @@ const sound = new Sound(localStorage.getItem(SOUND_KEY), (text) => localStorage.
 /** How far through the day it is: 0 while setting up, 1 once it is over. */
 const passed = (): number => (g.morning ? Math.min(1, g.morning.time / spanOf(g.morning)) : 0);
 const shuts = (): number => g.morning?.until ?? (g.morning ? 12 : 19);
-let trainHeard = false, azanHeard = '';
+let trainHeard = false;
 /** The tune and the sounds from round about move on with the hours. */
 function hear(): void {
-  if (visiting) { sound.quiet(false); sound.follow(mood()); return; }
-  const k = passed(), az = g.phase === 'open' ? azanAt(k) : null;
-  sound.quiet(!!az);
   sound.follow(mood());
+  if (visiting) return;
+  const k = passed();
   sound.around(calls(k, shownWeather(), eveningOf(g), shuts()));
-  const key = az ? `${g.day}:${az.at}` : '';
-  if (az && azanHeard !== key) {
-    azanHeard = key;
-    toast(g.things.includes('radio') ? 'The azan. The radio stays quiet until it is over.' : 'The azan. The street goes quiet for a moment.');
-  }
   const train = g.phase === 'open' && !g.city && trainAt(k) !== null;
   if (train && !trainHeard) sound.whistle();
   trainHeard = train;

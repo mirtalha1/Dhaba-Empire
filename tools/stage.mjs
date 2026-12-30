@@ -471,7 +471,7 @@ for (const [name, width, height, dpr, touch] of sizes.filter(([s]) => !onlySize 
     await clock(page, 'freeze');
     await page.evaluate(() => {
       const c = window.chaiCheck, m = c.state().game.morning;
-      // later in the morning, past the first azan, so its toast does not stand over the road in the picture
+      // later in the morning
       m.due = []; m.customers = []; delete m.thirsty; delete m.ice; m.visits = []; m.trays = []; m.soldOut = null; m.waterId = null; m.time = 80; m.brewing = 999;
       c.give(0);
     });

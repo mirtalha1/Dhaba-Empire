@@ -174,7 +174,7 @@ export const Tele = (() => {
   const all = (k, o) => k === 'news' ? news(o).map(x => x.slice(1)) : k === 'drama' || k === 'film' ? lines(k, o).map(x => x.slice(1, 3)) : k === 'final' ? FINAL : k === 'match' ? [['Chakka! Gend stadium se bahar!', `${match(o.day).opp[0]} 188 for 8. 188 runs needed from 88 balls.`], ['Waqfa. Ek cup chai ka time hai.', `Pakistan made 188. ${match(o.day).opp[0]} needs 188 to win.`]] : [];
   function title(k, o) {
     if (k === 'news') return ['Khabrain', 'The news']; if (k === 'drama') { const d = drama(o); return [SERIAL, `Drama, episode ${d.n}${d.again ? ', shown again' : ''}`]; } if (k === 'film') return [film(o)[0], 'Old Punjabi film']; if (k === 'final') return ['The 1992 final', 'World Cup, shown again'];
-    if (k === 'match') return [`Pakistan v ${match(o.day).opp[0]}`, 'Live']; if (k === 'iftar') return ['Iftar transmission', 'Until the azan']; return ['No picture', ''];
+    if (k === 'match') return [`Pakistan v ${match(o.day).opp[0]}`, 'Live']; if (k === 'iftar') return ['Iftar transmission', 'Until sunset']; return ['No picture', ''];
   }
 
   // ---- pictures. T holds the drawing tools of art.js.

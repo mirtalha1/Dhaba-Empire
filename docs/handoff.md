@@ -31,6 +31,9 @@ Mir chose: good days earn more stars; reading the day is clearly worth it; days 
 ### The earned recipe
 Mir's rule: the hint gives the direction, trying brews and spices must matter, and the best recipe for each kind of day is earned. `judged` in `game.ts` hides the true score until `provenToday`; an unproven cup is stocked for as a decent one (`DECENT` 0.92). `notebook.ts` keeps the best try with what people said was wrong (`clue`), marks a cup `found`, and files what each spice taught (`knows`). Changing the chai while open restarts the ten-cup count (`newCup`). Loosened: the lowest single day in 21 went from 10 cups to 8 (one rainy day 5 sells 9).
 
+### No azan
+Mir asked for the azan mechanic to go (30 Dec): no toast, no music stopping, no rings or pigeons from the mosque. Do not port it back from the old game. Friday's quiet noon and rush after it (`dayRush`) stay.
+
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.

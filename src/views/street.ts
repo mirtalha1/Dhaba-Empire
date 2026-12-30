@@ -11,7 +11,7 @@ import type { EventId } from '../rules/events.ts';
 import { paintFineHappening, paintFineShamiana, petrolAt } from './paint/fine/happening.ts';
 import { fixtures } from './fixtures.ts';
 import { BULBS, mandiAt, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFinePrep } from './paint/fine/festive.ts';
-import { atStall, azanAt, daylight, roadGap, schoolAt, TRAIN, trainAt, trainHead, type Light } from './daylight.ts';
+import { atStall, daylight, roadGap, schoolAt, TRAIN, trainAt, trainHead, type Light } from './daylight.ts';
 import { LAYER } from './layers.ts';
 import { spanOf } from '../rules/day.ts';
 import { errandRoute, layout, pixelSize, spotFor, type Layout, type Spot } from './layout.ts';
@@ -752,7 +752,6 @@ export class Street extends Phaser.Scene {
     this.distance(k, light);
     this.poultry();
     this.overhead(k);
-    this.prayer(k);
     this.walkToSchool(k);
     const g = this.tint.clear();
     if (light.glare > 0) g.fillStyle(0xfff8dc, light.glare).fillRect(0, 0, l.w, l.h);
@@ -842,23 +841,6 @@ export class Street extends Phaser.Scene {
       g.fillStyle(col, 1).fillRect(x, y - 3, 6, 4).fillRect(x + 5, y - 4 - peck, 2, 3);
       g.fillStyle(0xc4142d, 1).fillRect(x + 6, y - 5 - peck, 2, 1).fillRect(x, y - 2, 2, 1);
       g.fillStyle(0x6a5248, 1).fillRect(x + 1, y + 1, 1, 2).fillRect(x + 4, y + 1, 1, 2);
-    }
-  }
-
-  /** The azan: soft rings from the minaret loudspeaker, and the pigeons going up. */
-  private prayer(k: number): void {
-    const a = azanAt(k);
-    if (!a || this.town !== 'lalamusa' || this.grown < 2) return;
-    const g = this.airs, l = this.place, mx = l.stall.x + 8, bx = mx + 11.3, by = l.horizon - 44, px = 1 / this.fine;
-    for (let j = 0; j < 2; j++) {
-      const q = (this.clock * 0.7 + j * 0.5) % 1, r = 4 + q * 10;
-      g.fillStyle(0xfffaeb, 0.85 * (1 - q));
-      for (let ai = -3; ai <= 3; ai++) for (const s of [-1, 1]) g.fillRect(this.snap(bx + s * r * Math.cos(ai * 0.22)), this.snap(by + r * Math.sin(ai * 0.22)), px * 1.5, px * 1.5);
-    }
-    for (let i = 0; i < 7; i++) {
-      const q = (this.clock * 0.16 + i * 0.13) % 1, x = this.snap(mx + 2 + Math.sin(i * 2.3 + q * 5) * (8 + q * 26)), y = this.snap(l.horizon - 36 - q * 40 - (i % 3) * 4), flap = Math.floor(this.clock * 8 + i) % 2;
-      g.fillStyle(0xf4efe6, 1).fillRect(x - px, y - flap * px, px, px).fillRect(x + px, y - flap * px, px, px);
-      g.fillStyle(0x8d8796, 1).fillRect(x, y, px, px);
     }
   }
 

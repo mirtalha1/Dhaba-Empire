@@ -52,13 +52,6 @@ const EVENING: readonly Key[] = [
   [0.45, 0x171c46, 0x8a527a, 0, 0x8a8ac8, 0, 1, 0, 0.86, 1.2, 0xff5a3c],
   [1, 0x0a0d2a, 0x2c2a58, 0.8, 0x6a70ac, 0, 1, 0, 0.86, 1.2, 0xff5a3c],
 ];
-/** Four azans through a trading day, as shares of the day, each staying for a short while. */
-export const AZANS = [0.05, 0.5, 0.76, 0.97] as const;
-export const AZAN_SPAN = 0.08;
-export function azanAt(k: number): { at: number; p: number } | null {
-  for (const at of AZANS) if (k >= at && k < at + AZAN_SPAN) return { at, p: (k - at) / AZAN_SPAN };
-  return null;
-}
 
 const mix = (a: number, b: number, t: number): number => {
   const part = (shift: number) => Math.round(((a >> shift) & 255) + (((b >> shift) & 255) - ((a >> shift) & 255)) * t) << shift;
