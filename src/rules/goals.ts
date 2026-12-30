@@ -72,10 +72,11 @@ export function goalMet(m: Morning): boolean {
 /** How far along it is, in a few words. */
 export function goalSoFar(m: Morning): string {
   const g = m.goal!;
-  if (g.failed) return 'not met today';
+  if (g.failed) return 'missed';
   if (goalMet(m)) return 'done';
   if (g.kind === 'cups') return `${m.tally.sold} of ${g.target}`;
   if (g.kind === 'rusks') return `${m.tally.rusks ?? 0} of ${g.target}`;
   if (g.kind === 'early') return m.tally.sold >= g.target ? 'done' : `${m.tally.sold} of ${g.target} so far`;
-  return 'so far so good';
+  // what must hold all day: how many of those allowed have gone, or that nothing has run out yet
+  return g.kind === 'line' ? `${m.tally.gaveUp} so far` : 'holding';
 }

@@ -16,9 +16,9 @@ test('a market run leaves the shelf alone until the runner gets back', () => {
   assert.ok(m.soldOut);
   const shelf = { ...m.shelf }, box = g.cash, offer = fetchOffer(g)!;
   assert.ok(offer.cost > 0);
-  const words = fetchWords(g, offer);
-  assert.match(words, /about \d+ cups? more/);
-  assert.match(words, /keeps a tenth/);
+  const words = fetchWords(offer);
+  assert.match(words, /^Send for \d+ more cups? · Rs [\d,]+$/);
+  assert.ok(words.length <= 36, 'it is a button, not a paragraph');
   assert.ok(fetchMore(g));
   assert.equal(g.cash, box - offer.cost, 'the money is paid when he is sent');
   assert.equal(fetchOffer(g), null, 'no second runner while he is away');

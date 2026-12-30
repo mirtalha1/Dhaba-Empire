@@ -760,7 +760,7 @@ const DISH_LEFT: Partial<Record<Extra, string>> = { rusk: 'rusks', packet: 'snac
 /** How many of each other dish there is stock for, in one line. */
 export function dishesLeft(g: Game): string {
   const have = larderNow(g), all = inAisle(g, 'food').map((id) => `${DISH_LEFT[id] ?? EXTRAS[id].name} ${have[id] || 'none'}`);
-  return all.length ? `Other dishes left: ${all.join(', ')}.` : '';
+  return all.length ? `Food left: ${all.join(', ')}.` : '';
 }
 
 const STOCK_TABS: readonly (readonly [StockTab, string])[] = [['pantry', 'Pantry'], ['market', 'Market']];
@@ -989,7 +989,7 @@ function dishStock(g: Game): string {
   if (!left) return '';
   const cost = stockQuote(g).cost, packs = moreToBuy(g, Infinity).packs, short = inAisle(g, 'food').some((id) => packs[id]);
   const up = short && cost > 0 ? `<button class="pack" data-do="topup">Stock up<small>${rupees(cost)}</small></button>` : '';
-  return `<div class="shelf${short ? ' short' : ''}"><span>${left.replace('Other dishes left: ', 'Left: ')}</span><span class="pair">${up}<button class="pack" data-do="market">Market</button></span></div>`;
+  return `<div class="shelf${short ? ' short' : ''}"><span>${left.replace('Food left: ', 'Left: ')}</span><span class="pair">${up}<button class="pack" data-do="market">Market</button></span></div>`;
 }
 
 /** The price, what a cup costs to make, and the stock it makes. */
@@ -1042,7 +1042,7 @@ function running(v: View): string {
   const acts = v.changing ? '' : v.closing
     ? '<p class="soft">Close the stall for today? Those still in line go home, and any wages are paid for the whole day.</p><div class="answers"><button class="quiet" data-do="shut-yes">Close stall</button><button class="quiet" data-do="stay-open">Stay open</button></div>'
     : `<div class="acts"><button class="quiet" data-do="hurry" aria-pressed="${v.hurry}" title="Hurry the quiet hours">${v.hurry ? 'Slow down' : 'Hurry ▸▸'}</button><button class="quiet" data-do="change">Cup and price</button><button class="quiet" data-do="shut">Close stall</button></div>`;
-  const head = `${counter(g)}<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div>${acts}<p class="goal" data-live="goal"></p><p class="soft" data-live="shelf"></p><p class="soft" data-live="dishes"></p>${lackRows.send}${lackRows.line}<p class="soft" data-live="lost"></p>${iceLive(g)}`;
+  const head = `${counter(g)}<div class="row"><span class="num" data-live="clock">${clock(m, eveningOf(g))}</span><span class="num" data-live="sold"></span></div><div class="bar"><i data-live="bar"></i></div>${acts}${v.changing ? '' : `<div class="glance"><span data-live="pour">${mark('cup')}<span data-live="pour-word"></span> <b data-live="pour-n"></b></span><span data-live="gone">${mark('gone')}walked off <b data-live="gone-n"></b></span></div>`}${lackRows.send}${m.goal && !v.changing ? `<p class="goal today-goal">${mark('flag')}<span class="sr">Today’s goal: </span><span>${goalText(m.goal)}</span> <span class="reward" data-live="goal"></span></p>` : ''}${lackRows.line}<p class="today-line" data-live="lost"></p>${v.changing ? '' : '<p class="today-line" data-live="dishes"></p>'}${iceLive(g)}`;
   if (v.changing) return `${head}${controls(g)}<p class="soft">Changes count from the next cup you pour.</p><div class="foot">${short}${send}<button class="quiet" data-do="done-changing">Done</button></div>`;
   return `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}`;
 }
@@ -1215,11 +1215,12 @@ function counter(g: Game): string {
   return `<div class="note choice" role="group" aria-label="A choice"><p>${a.ask}</p><div class="pair"><button class="pack" data-do="say-yes" data-live="say-yes">${a.yes}</button><button class="pack" data-do="say-no">${a.no}</button></div><p class="soft" data-live="cant"></p></div>`;
 }
 
-/** What the runner will bring back, and what he keeps for going. */
-export const fetchWords = (g: Game, offer: { cost: number; cups: number; left: number }): string => {
-  const who = runner(g), Who = who[0].toUpperCase() + who.slice(1), more = Math.max(1, offer.cups - offer.left);
-  return `Send ${who} for more: about ${cups(more)} more. ${Who} keeps a tenth · ${rupees(offer.cost)}`;
+/** What the runner brings and what it costs, the tenth he keeps already in it. The Market says who goes and why it is dearer. */
+export const fetchWords = (offer: { cost: number; cups: number; left: number }): string => {
+  const more = Math.max(1, offer.cups - offer.left);
+  return `Send for ${more} more ${more === 1 ? 'cup' : 'cups'} · ${rupees(offer.cost)}`;
 };
+const PLAIN: Record<Good, string> = { milk: 'doodh', patti: 'patti', sugar: 'cheeni', gur: 'gur' };
 
 /** The numbers that move while the stall is open, changed in place so buttons under a thumb stay put. */
 export function updateLive(root: HTMLElement, g: Game): void {
@@ -1228,25 +1229,27 @@ export function updateLive(root: HTMLElement, g: Game): void {
   set('clock', m.time >= spanOf(m) ? 'Last cups' : clock(m, eveningOf(g)));
   set('sold', `${cups(m.tally.sold)} · ${rupees(m.tally.took + m.tally.tips)}`);
   const left = cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet);
-  const gone = m.soldOut ? `Khatam! The ${GOODS[m.soldOut.good].name.toLowerCase()} has run out.` : '';
-  set('shelf', gone || `Left on the shelf: enough for ${cups(left)}.`);
-  root.querySelector('[data-live="shelf"]')?.classList.toggle('khatam', !!gone);
+  // the tile says the shelf is low by its colour, and names what has run out; no sentence says it again
+  const low = shortages(g);
+  set('pour-word', m.soldOut ? `no ${PLAIN[m.soldOut.good]} left` : 'can pour');
+  set('pour-n', m.soldOut ? '' : `${left}`);
+  root.querySelector('[data-live="pour"]')?.classList.toggle('tight', !!(m.soldOut || low?.goods.length));
   set('dishes', dishesLeft(g));
-  const lack = lacking(g);
+  const lack = root.querySelector('[data-do="done-changing"]') || !low?.goods.length ? lacking(g) : '';
   root.querySelectorAll<HTMLElement>('[data-live="short"]').forEach((el) => { if (el.textContent !== lack) el.textContent = lack; });
   const why = walked(m.tally.tooDear, m.tally.poorCup, m.tally.gaveUp, m.tally.missed), all = why.reduce((a, [, , n]) => a + n, 0);
   // a reason is named only when it is clearly the main one, so one or two people never put the price in front of the player
     const clear = why[0] && why[0][2] >= 3 && why[0][2] > (why[1]?.[2] ?? 0);
-    set('lost', all ? `${all} left without chai.${clear ? ` Mostly: ${why[0][1].toLowerCase()}.` : ''}` : '');
+    set('gone-n', `${all}`);
+    set('lost', clear ? `Why they walked off: ${why[0][1].toLowerCase()}.` : '');
   const offer = fetchOffer(g), fetch = root.querySelector<HTMLElement>('[data-live="fetch"]');
   if (fetch) {
     const away = g.phase === 'open' && !!m.fetch;
     fetch.hidden = !offer && !away;
     (fetch as HTMLButtonElement).disabled = away;
     if (away) {
-      const who = runner(g);
-      set('fetch', `${who[0].toUpperCase()}${who.slice(1)} is fetching more…`);
-    } else if (offer) set('fetch', fetchWords(g, offer));
+      set('fetch', 'More is on its way…');
+    } else if (offer) set('fetch', fetchWords(offer));
   }
   if (m.thirsty !== undefined) {
     set('ice', m.ice ? `Cold water in the matka for ${m.ice} more.` : m.tally.parched ? `No ice left. ${m.tally.parched} walked on in the heat.` : 'No ice in the matka.');
@@ -1256,7 +1259,7 @@ export function updateLive(root: HTMLElement, g: Game): void {
       if (!more.hidden) set('ice-more', `Send for ice · ${rupees(icePrice(g))}`);
     }
   }
-  if (m.goal) set('goal', `Goal: ${goalText(m.goal)} · ${goalSoFar(m)}`);
+  if (m.goal) set('goal', goalSoFar(m));
   const yes = root.querySelector<HTMLButtonElement>('[data-live="say-yes"]');
   if (yes) {
     const cant = asked(g)?.cant ?? '';
