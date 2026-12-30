@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { eveningOf, newGame, type Game } from '../src/rules/game.ts';
+import { panelHtml } from '../src/screens/panel.ts';
+import { LAYER } from '../src/views/layers.ts';
 import { THINGS } from '../src/content/economy.ts';
 import { SEASONS } from '../src/content/calendar.ts';
 import { fixtures } from '../src/views/fixtures.ts';
@@ -196,4 +200,26 @@ test('the town\'s rides are the first game\'s size in their own lanes, and the r
     const lamp = seen - 44;
     assert.ok(lamp < cart.left - 1, `the right street lamp at ${lamp} is inside the cart at ${cart.left}..${cart.right}`);
   }
+});
+
+// Mir: "random objects appear before i buy them like the radio, and other things as well"
+test('what the town puts out on its own days stands clear of the stall, and never looks like something bought', () => {
+  const own = REVIEW.filter((e) => e.checks.includes('not-yours'));
+  assert.deepEqual(own.map((e) => e.id).sort(), ['prop:happening-cricket', 'prop:happening-petrol', 'prop:shamiana']);
+  for (const l of [layout(160, 180, 0, true), layout(195, 180, 0, true), layout(243, 178, 0, true), layout(324, 180, 115, true)]) for (const e of own) {
+    if (e.depth!(l) < LAYER.near + 1) continue; // far behind, with the poles
+    for (const [from, to] of e.span!(l)) assert.ok(to <= l.stall.x - 8 || from >= l.stall.x + l.stall.width + 40, `${e.id} at ${from} to ${to} stands by the stall at ${l.stall.x}`);
+  }
+  // no radio, lantern or stool is painted for a day of the town's: those belong to src/views/paint/fine/stall.ts
+  const street = readFileSync(new URL('../src/views/street.ts', import.meta.url), 'utf8'), town = readFileSync(new URL('../src/views/paint/fine/happening.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(street, /'bijli'/);
+  assert.doesNotMatch(town, /stool\(|event === 'bijli'/);
+});
+
+test('a stall that trades after dark with no light of its own is told whose lantern it is', () => {
+  const g = { ...newGame(2, 0), day: 22 } as Game;
+  assert.ok(eveningOf(g));
+  const plan = (things: Game['things']) => panelHtml({ g: { ...g, things }, tab: 'today', shop: 'stall', aisle: 'chai', trying: null, reading: false, changing: false, closing: false, erasing: false, person: null, said: null, looking: false, moving: null, visiting: false, hurry: false, earned: null });
+  assert.match(plan([]), /a neighbour lends you his laltain/);
+  assert.doesNotMatch(plan(['laltain']), /lends you his laltain/);
 });

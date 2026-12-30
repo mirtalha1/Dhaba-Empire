@@ -1,4 +1,5 @@
 // The cards and buttons under the picture. It only shows what it is given and reports what was tapped.
+import { atStall } from '../views/daylight.ts';
 import { FREEZER_ICE } from '../content/economy.ts';
 import { coldKept, roomOf, wireOf, type Wired } from '../rules/power.ts';
 import type { Earned } from '../rules/earned.ts';
@@ -977,7 +978,7 @@ function forecast(g: Game): string {
   const icon = typeof document === 'undefined' ? '' : skyIcon(sky), f = dayForecast(g);
   return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
     <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p></div></div>
-    <p class="soft">About <b>${f.stop}</b> may stop · you can serve around <b>${f.serve}</b>.</p>
+    <p class="soft">About <b>${f.stop}</b> may stop · you can serve around <b>${f.serve}</b>.</p>${eveningOf(g) && atStall(g.things, true).length > g.things.length ? '\n    <p class="soft">You trade after dark, so a neighbour lends you his laltain until you have your own.</p>' : ''}
     <p class="soft jantri"><b>${weekday(g.day).name}</b> (${weekday(g.day).english}) · ${weekday(g.day).today}</p>${townDay(g)}`;
 }
 

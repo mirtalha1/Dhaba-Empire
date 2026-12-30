@@ -4,6 +4,8 @@
 // of a person's feet. New items belong in this list, and a new standing piece belongs in its own fixture on the
 // line its feet stand on.
 import { THINGS } from '../content/economy.ts';
+import { LAYER } from './layers.ts';
+import { petrolAt, shamianaX } from './paint/fine/happening.ts';
 import { PIECES } from '../content/decor.ts';
 import { WORKS } from '../content/town.ts';
 import { FESTIVALS, SEASONS } from '../content/calendar.ts';
@@ -115,20 +117,18 @@ export const REVIEW: readonly ReviewEntry[] = [
   { id: 'helper:baba', kind: 'helper', what: 'Baba Karam Din', where: 'behind his cart at x0+118, b-4', checks: ['actor', 'helper-overlap'] },
 
   // ---- EVENTS, FESTIVALS: the things that stand or hang for them ----
-  ...EVENTS.map((e): ReviewEntry => ({ id: e.id, kind: 'event', what: e.name, where: e.id === 'convoy' ? 'traffic only; no fixed piece' : e.id === 'shaadi' ? 'shamiana left of the table; stools and props as below' : 'happening piece and/or props as below', checks: ['event', 'props'] })),
+  ...EVENTS.map((e): ReviewEntry => ({ id: e.id, kind: 'event', what: e.name, where: e.id === 'convoy' ? 'traffic only; no fixed piece' : e.id === 'bijli' ? 'nothing put out: a lantern there would look like the one the Shop sells' : e.id === 'shaadi' ? 'shamiana next door, clear of the stall' : 'happening piece as below', checks: ['event', 'props'] })),
   ...FESTIVALS.map((f): ReviewEntry => ({ id: f.id, kind: 'festival', what: f.name, where: 'bunting overhead; prepared goods on a stool beside the right end; props as below', checks: ['festival', 'props'] })),
   { id: 'prop:bunting', kind: 'prop', what: 'Festival bunting', where: 'strings across the road overhead, depth b+6; above head height', checks: ['overhead'],
     depth: (l) => base(l) + 6, top: (l) => base(l) - 62, bottom: (l) => base(l) - 45 },
   { id: 'prop:prep', kind: 'prop', what: 'Prepared festival goods on a stool', where: 'beside the right end of the table, feet base+3 (behind a customer at base+4)', checks: ['place-order'],
     ground: (l) => base(l) + 3, depth: (l) => base(l) + 3, span: (l) => [[x0(l) + 52, x0(l) + 67]], top: (l) => base(l) - 15, bottom: (l) => base(l) + 3 },
-  { id: 'prop:happening-cricket', kind: 'prop', what: 'Cricket on the stool', where: 'beside the right end, feet base+3', checks: ['place-order'],
-    ground: (l) => base(l) + 3, depth: (l) => base(l) + 3, span: (l) => [[x0(l) + 52, x0(l) + 67]], top: (l) => base(l) - 10, bottom: (l) => base(l) + 3 },
-  { id: 'prop:happening-bijli', kind: 'prop', what: 'Load-shedding lamp on the stool', where: 'beside the right end, feet base+3', checks: ['place-order'],
-    ground: (l) => base(l) + 3, depth: (l) => base(l) + 3, span: (l) => [[x0(l) + 52, x0(l) + 67]], top: (l) => base(l) - 9, bottom: (l) => base(l) + 3 },
-  { id: 'prop:happening-petrol', kind: 'prop', what: 'Petrol price sign', where: 'by the road at x0+64..77, feet road-3; behind the standing row and clear of the waiters', checks: ['place-order'],
-    ground: (l) => road(l) - 3, depth: (l) => road(l) - 3, span: (l) => [[x0(l) + 64, x0(l) + 77]], top: (l) => road(l) - 29, bottom: (l) => road(l) - 3 },
-  { id: 'prop:shamiana', kind: 'prop', what: 'Wedding shamiana', where: 'left of the table, feet base-14', checks: ['place-order'],
-    ground: (l) => base(l) - 14, depth: (l) => base(l) - 14, span: (l) => [[x0(l) - 54, x0(l) - 10]], top: (l) => base(l) - 44, bottom: (l) => base(l) - 14 },
+  { id: 'prop:happening-cricket', kind: 'prop', what: 'Match day flags', where: 'strung between the electricity poles, behind the stall', checks: ['far-or-overhead', 'not-yours'],
+    depth: () => LAYER.near + 0.1 },
+  { id: 'prop:happening-petrol', kind: 'prop', what: 'Petrol price board', where: 'at the far left of the yard, feet base-2, well clear of the stall', checks: ['place-order', 'not-yours'],
+    ground: (l) => petrolAt(l).y, depth: (l) => petrolAt(l).y, span: (l) => [[petrolAt(l).x, petrolAt(l).x + 13]], top: (l) => petrolAt(l).y - 26, bottom: (l) => petrolAt(l).y },
+  { id: 'prop:shamiana', kind: 'prop', what: 'Wedding shamiana', where: 'next door on the left, feet base-14, clear of the stall', checks: ['place-order', 'not-yours'],
+    ground: (l) => base(l) - 14, depth: (l) => base(l) - 14, span: (l) => [[shamianaX(l), shamianaX(l) + 45]], top: (l) => base(l) - 44, bottom: (l) => base(l) - 14 },
   { id: 'prop:goat', kind: 'prop', what: 'Bakra goat', where: 'left field, feet base+4 (behind the waiting line)', checks: ['place-order'],
     ground: (l) => base(l) + 4, depth: (l) => base(l) + 4, span: () => [[4, 24]], top: (l) => base(l) - 12, bottom: (l) => base(l) + 4 },
   { id: 'prop:mandi-1', kind: 'prop', what: 'Mandi animal 1', where: 'by the right of the stall, feet base+2', checks: ['place-order'],

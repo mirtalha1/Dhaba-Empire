@@ -8,7 +8,7 @@ import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
 import type { CityId } from '../content/cities.ts';
 import type { EventId } from '../rules/events.ts';
-import { paintFineHappening, paintFineShamiana } from './paint/fine/happening.ts';
+import { paintFineHappening, paintFineShamiana, petrolAt } from './paint/fine/happening.ts';
 import { fixtures } from './fixtures.ts';
 import { BULBS, mandiAt, paintFineBalloons, paintFineBunting, paintFineFlag, paintFineGoat, paintFineMandi, paintFineTable, paintFinePrep } from './paint/fine/festive.ts';
 import { atStall, azanAt, daylight, roadGap, schoolAt, TRAIN, trainAt, trainHead, type Light } from './daylight.ts';
@@ -628,11 +628,8 @@ export class Street extends Phaser.Scene {
     if (fest && this.prepared) list.push(piece('prep', l.stall.base + 3, (c) => paintFinePrep(c, l, d, fest)));
     const event = this.event;
     if (event === 'shaadi') list.push(piece('shamiana', l.stall.base - 14, (c) => paintFineShamiana(c, l, d)));
-    else if (event && event !== 'convoy') {
-      // the petrol sign stands by the road; the cricket and load-shedding stools stand beside the right end
-      const depth = event === 'petrol' ? l.road - 3 : l.stall.base + 3;
-      list.push(piece('happening', depth, (c) => paintFineHappening(c, l, d, event)));
-    }
+    // the match day's flags hang from the town's poles, far behind the stall; the petrol board stands off to the left
+    else if (event === 'cricket' || event === 'petrol') list.push(piece('happening', event === 'petrol' ? petrolAt(l).y : LAYER.near + 0.1, (c) => paintFineHappening(c, l, d, event)));
     // what the town has built, and the bricks for what it is building: "work:nal", "work:shajar:5", "bricks:van"
     for (const prop of this.props) {
       const [kind, id, stage] = prop.split(':') as [string, WorkId, string | undefined];
