@@ -68,13 +68,13 @@ test('the Plan can be read at a glance: what people want, who is coming, the goa
   assert.ok(!page.includes('No best recipe for a day like this yet'));
 });
 
-test('the day-over teaches first: goal, tomorrow and who left before the cash ledger', () => {
+test('the day-over is a score, one lesson and tomorrow, with the money and the reasons behind a tap', () => {
   const g = newGame(3, 0);
   assert.ok(stockAndOpen(g));
   while (g.phase === 'open') run(g, 10);
   g.report!.missed = 5;
   const page = panelHtml({ ...view(g), tab: 'today' });
-  const order = ['Goal met:', 'For tomorrow:', 'Tomorrow’s weather:', 'New for your stall tomorrow:', 'Who bought and who left', 'Cash box at the start', 'Cash box now'];
+  const order = ['sold <b>', 'walked off <b>', 'made <b>', 'stars <b>', 'class="lesson"', 'Goal met:', 'Tomorrow: ', '<details class="more">', 'Who bought and who left', 'Cash box at the start', 'Cash box now'];
   let last = -1;
   for (const text of order) {
     const at = page.indexOf(text);
@@ -99,7 +99,7 @@ test('the day-over and lost list use plain words, and tomorrow’s event is said
   assert.ok(stockAndOpen(g));
   while (g.phase === 'open') run(g, 10);
   const page = panelHtml(view(g));
-  assert.match(page, /A truck convoy is coming tomorrow\./);
+  assert.match(page, /Tomorrow: [a-z ]+, truck convoy/);
   assert.ok(!page.includes('Word on the road'));
   Object.assign(g.report!, { dear: 0, poor: 6, slow: 0, missed: 0, sold: 10 });
   const poor = panelHtml(view(g));

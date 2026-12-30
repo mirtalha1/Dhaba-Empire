@@ -45,6 +45,7 @@ const MARKS = {
   flag: (r) => { r(3, 1, 1, 12, DWOOD); r(2, 0, 3, 1, GOLD); r(4, 2, 8, 5, RED); r(10, 4, 2, 1, '#12494b'); r(4, 6, 8, 1, '#a81f2a'); r(1, 13, 5, 1, DWOOD); },
   box: (r) => { r(1, 4, 12, 9, WOOD); r(1, 4, 12, 2, '#e0a35c'); r(1, 12, 12, 1, DWOOD); r(6, 4, 2, 9, RED); r(4, 1, 2, 3, RED); r(8, 1, 2, 3, RED); r(6, 2, 2, 2, GOLD); },
   gone: (r) => { r(6, 0, 4, 3, '#3a2a30'); r(8, 2, 2, 2, SKIN); r(5, 4, 5, 5, TEAL); r(3, 5, 2, 1, SKIN); r(10, 6, 2, 1, SKIN); r(5, 9, 2, 3, CREAM); r(8, 9, 2, 2, CREAM); r(3, 12, 3, 1, DWOOD); r(9, 11, 3, 1, DWOOD); },
+  star: (r) => { r(6, 0, 2, 4, GOLD); r(0, 4, 14, 2, GOLD); r(2, 6, 10, 2, GOLD); r(3, 8, 8, 2, GOLD); r(2, 10, 4, 2, GOLD); r(8, 10, 4, 2, GOLD); r(1, 12, 3, 1, DGOLD); r(10, 12, 3, 1, DGOLD); r(6, 2, 1, 5, '#fff3b0'); },
 } satisfies Record<string, Paint>;
 export type Mark = keyof typeof MARKS;
 export const markIcon = (mark: Mark): string => paint(`mark-${mark}`, 14, MARKS[mark]);

@@ -402,3 +402,7 @@ body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; 
 .go small{text-wrap:balance}
 .glance [data-live] [data-live] { display: inline; padding: 0; background: none; }
 .today-line:empty { display: none; }
+.lesson { margin: 0; color: var(--gold); font-weight: 700; }
+.glance b { white-space: nowrap; }
+.glance span { gap: 6px; }
+@media (max-width: 359px) { .glance b { font-size: 20px; } .glance span { padding: 4px 6px; gap: 4px; } }

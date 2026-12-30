@@ -40,7 +40,7 @@ import { CHOICE, INTRO, LETTER, PAGES } from '../content/dada.ts';
 import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS, canMake } from '../rules/dada.ts';
 import { COPY } from '../views/paint/copy.js';
 import { DEAR_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES } from '../content/lines.ts';
-import { markIcon, skyIcon, type Mark } from './icons.ts';
+import { coinIcon, markIcon, skyIcon, type Mark } from './icons.ts';
 
 import type { Spice } from '../rules/things.ts';
 import { bigOf, byShopOrder, chainOf, GROUPS, nextArrival, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
@@ -50,7 +50,7 @@ import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
 import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
-import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, type Manager } from '../rules/game.ts';
+import { canAdvance, canMove, chapterOf, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, type Manager } from '../rules/game.ts';
 import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pageToday, provenToday, shortages, pricesOf, stockQuote, weatherOf, dayForecast, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings, type Extra } from '../rules/larder.ts';
@@ -1047,23 +1047,29 @@ function running(v: View): string {
   return `${head}${festivalOn(g.day)?.festival.id === 'basant' ? '<button class="rise" data-do="pecha">A kite from the next roof: take it on</button>' : ''}`;
 }
 
+/** What the day itself made: the box at night against the morning, leaving out what was bought for the stall or put by. */
+const madeToday = (r: Report): number => r.after - r.before + (r.fitted ?? 0) + (r.potted ?? 0) + (r.kameti?.paid ?? 0) - (r.kameti?.got ?? 0);
+
 /** How the day went. */
 function result(v: View): string {
   const g = v.g;
-  const r = g.report!;
-  const soon = comingTomorrow(g), event = eventOf(g, r.day + 1);
-  const eventSay = event ? `<p>${event.id === 'convoy' || event.id === 'cricket' ? `A ${event.name.toLowerCase()}` : event.name} is coming tomorrow.</p>` : '';
+  const r = g.report!, event = eventOf(g, r.day + 1), sky = weatherFor(r.day + 1, g.seed);
   const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
-  const tomorrow = `<div class="note">
-    <p><b>For tomorrow:</b> ${r.advice}</p>
-    <p class="soft">Tomorrow’s weather: ${TODAY[weatherFor(r.day + 1, g.seed)][0].toLowerCase()}.</p>
-    ${eventSay}
-    ${soon ? `<p>New for your stall tomorrow: <b>${soon.name}</b>, ${rupees(priceOfThing(g, soon.id))}.</p>` : ''}
-    ${r.soured && !r.advice.includes('turned overnight') ? `<p class="soft">${amount('milk', r.soured)} of doodh (milk) will have turned by morning.</p>` : ''}
-  </div>`;
-  return `${away(g)}<h2>${morningOf(g, r.day)} ${r.day} is over · ${cups(r.sold)} sold</h2>
-    ${r.goal ? `<p class="goal"><b>${r.goal.met ? 'Goal met' : 'Goal not met'}:</b> ${r.goal.text}.</p>` : ''}
-    ${tomorrow}
+  const gone = (r.dear ?? 0) + (r.poor ?? 0) + (r.slow ?? 0) + (r.missed ?? 0), made = madeToday(r), stars = r.stars - r.starsBefore;
+  const signed = (n: number, text: string) => `${n < 0 ? '−' : '+'}${text}`;
+  // how it went, one lesson, and tomorrow. The money and the reasons are behind one tap, and the chapter is on the Goal tab
+  return `${away(g)}<h2>${morningOf(g, r.day)} ${r.day} is over</h2>
+    <div class="glance"><span>${mark('cup')}sold <b>${r.sold}</b></span><span${gone > r.sold / 2 ? ' class="tight"' : ''}>${mark('gone')}walked off <b>${gone}</b></span><span${made < 0 ? ' class="tight"' : ''}><img class="mark" src="${typeof document === 'undefined' ? '' : coinIcon()}" alt="">made <b>${signed(made, rupees(Math.abs(made)))}</b></span><span${stars < -0.004 ? ' class="tight"' : ''}>${mark('star')}stars <b>${signed(stars, Math.abs(stars).toFixed(2))}</b></span></div>
+    ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
+    <p class="lesson">${r.advice}</p>
+    ${r.goal ? `<p class="goal today-goal">${mark('flag')}<span class="sr">${r.goal.met ? 'Goal met: ' : 'Goal not met: '}</span><span>${r.goal.text}</span> <span class="reward">${r.goal.met ? `✓ +${rupees(r.reward ?? 0)}` : 'missed'}</span></p>` : ''}
+    <p class="goal today-goal"><img class="mark" src="${typeof document === 'undefined' ? '' : skyIcon(sky)}" alt=""><span>Tomorrow: ${TODAY[sky][0].toLowerCase()}${event ? `, ${event.name.toLowerCase()}` : ''}</span></p>
+    ${cards(v)}
+    ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
+    ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
+    ${savingRow(g)}
+    ${goals(g).every((x) => x.done) ? climb(g) : ''}
+    <details class="more"><summary><span>More about today</span><small>Money in and out · who walked off</small></summary><div class="more-body">
     ${lost(r, g.settings.price)}
     <div class="result">
       ${row('Cash box at the start', rupees(r.before))}
@@ -1100,18 +1106,12 @@ function result(v: View): string {
       ${r.potted ? row('Put by in the gullak', `− ${rupees(r.potted)}`) : ''}
       ${row('Cash box now', rupees(r.after), 'total')}
     </div>
-    ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
     ${r.fams ? `<p class="soft">${familyWords(r.fams)}</p>` : ''}
     ${r.trays?.cups ? `<p class="soft">${cups(r.trays.cups)} went to the bazaar, ${rupees(r.trays.worth)} written down.</p>` : ''}
-    ${earnedCard(v)}
-    ${savingRow(g)}
-    ${climb(g)}
-    ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
+    ${r.soured && !r.advice.includes('turned overnight') ? `<p class="soft">${amount('milk', r.soured)} of doodh (milk) will turn by morning.</p>` : ''}
     ${(r.guests ?? []).map((c) => (c.line ? `<p>${PEOPLE[c.who].name} had a cup: <span class="quote">“${c.line}”</span></p>` : '')).join('')}
     ${r.drank || r.parched ? `<p class="soft">${r.drank ? `${r.drank} had a glass of cold water.` : ''}${r.parched ? ` ${r.parched} walked on in the heat.` : ''}</p>` : ''}
-    ${cards(v)}
-    ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
-    <p class="soft">Your name: ${r.starsBefore.toFixed(2)} → ${r.stars.toFixed(2)} stars.</p>`;
+    ${earnedCard(v)}</div></details>`;
 }
 
 export function panelHtml(v: View): string {

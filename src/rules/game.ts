@@ -845,23 +845,23 @@ export function advice(m: Morning, soured: number): string {
   const missedJars = EXTRA_IDS.map((id) => ({ id, n: t.short?.[id] ?? 0 })).filter((x) => x.n >= 3)
     .map((x) => ({ ...x, loss: x.n * lostOf(x.id) })).sort((a, b) => b.loss - a.loss)[0];
   const goodsLoss = out ? t.missed * m.settings.price : 0;
-  if (missedJars && missedJars.loss > goodsLoss) return `The ${EXTRAS[missedJars.id].name.toLowerCase()} ran out and ${missedJars.n} went without. Buy more at the market.`;
+  if (missedJars && missedJars.loss > goodsLoss) return `The ${EXTRAS[missedJars.id].name.toLowerCase()} ran out and ${missedJars.n} went without.`;
   if (out) {
     const hour = Math.floor(hourAt(m, out.time)), when = `${hour % 12 || 12}:00 ${hour >= 12 ? 'pm' : 'am'}`;
     const what = GOODS[out.good].name.toLowerCase();
-    return `The ${what} ran out at ${when} and ${t.missed} more ${t.missed === 1 ? 'person came' : 'people came'} and went without a cup. Stock more next time.`;
+    return `The ${what} ran out at ${when}. ${t.missed} went without.`;
   }
   let most = 0, part = 0, way = 0;
   t.grumbles.forEach((pair, p) => pair.forEach((n, w) => { if (n > most) { most = n; part = p; way = w; } }));
-  if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere for a better cup. Change the cup, one block at a time.`;
-  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on in the heat because there was no cold water. On the next hot day, ${t.drank ? 'buy more ice' : 'buy ice'} for the matka.`;
-  if (most >= 3) return `${most} ${most === 1 ? 'person' : 'people'} wanted ${way === 0 ? 'more' : 'less'} ${names[part]}. ${way === 0 ? 'Tap one more block.' : 'Tap one block down.'}`;
+  if (t.poorCup >= 6 && t.poorCup >= most) return `${t.poorCup} went elsewhere${most >= 3 ? `. People wanted ${way === 0 ? 'more' : 'less'} ${names[part]}.` : ' for a better cup.'}`;
+  if ((t.parched ?? 0) >= 6) return `${t.parched} walked on thirsty. ${t.drank ? 'Buy more ice' : 'Buy ice'} on hot days.`;
+  if (most >= 3) return `People wanted ${way === 0 ? 'more' : 'less'} ${names[part]}.`;
   // some always walk on; it is worth a word only when they are many
-  if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} found your price too expensive. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
-  if (soured * GOODS.milk.step >= 500) return `${amount('milk', soured)} of doodh (milk) turned overnight. Buy less of it.`;
-  if (t.gaveUp >= 8) return `${t.gaveUp} left because the line was slow. ${m.settings.brew === 'quick' ? 'There is only one pair of hands for now.' : 'Quick brewing would shorten it.'}`;
-  if (!t.tooDear && t.sold > 15 && m.settings.price < PRICE.max) return 'Nobody minded the price. You could ask for a little more.';
-  return t.sold ? 'A good day. Nobody had much to complain about.' : 'Nobody bought a cup.';
+  if (t.tooDear >= 14 && t.tooDear > t.sold / 2) return `${t.tooDear} found it too expensive. Try Rs ${Math.max(PRICE.min, m.settings.price - PRICE.step)}.`;
+  if (soured * GOODS.milk.step >= 500) return `${amount('milk', soured)} of doodh (milk) turned overnight. Buy less.`;
+  if (t.gaveUp >= 8) return `${t.gaveUp} left the slow line.${m.settings.brew === 'quick' ? '' : ' Quick brewing is faster.'}`;
+  if (!t.tooDear && t.sold > 15 && m.settings.price < PRICE.max) return 'Nobody minded the price. Ask a little more?';
+  return t.sold ? 'A good day. Nobody complained.' : 'Nobody bought a cup.';
 }
 
 /** Cash in hand, counting what the open stall has taken so far. */
