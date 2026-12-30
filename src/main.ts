@@ -14,7 +14,7 @@ import { PARTS } from './rules/cup.ts';
 import { portrait } from './views/portrait.ts';
 import { saveFor, saving, tryFocus, wares, type Group } from './rules/shop.ts';
 import { coinIcon, skyIcon } from './screens/icons.ts';
-import { townSize, buyingPrices, extraPrice, answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, stockAndOpen, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, leavesTooLittleAt, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
+import { pageToday, townSize, buyingPrices, extraPrice, answerVisit, asked as atCounter, buyLook, borrow, buy, buyThing, cashNow, change, comeBack, likelyCups, newGame, nextDay, stockAndOpen, run, topUp, weatherOf, type Game, answer, setCup, getReady, fetchMore, shutUp, buyIce, fetchIce, iceDay, buyMore, leavesTooLittle, leavesTooLittleAt, shelfNow, larderNow, advanceChapter, eveningOf, eventOf, managers, move, payPart, type Manager } from './rules/game.ts';
 import { TAKE, type Spot } from './content/cities.ts';
 import { festivalOn, seasonOf, mandiOn } from './rules/calendar.ts';
 import { beat, choose, duel, feastsOf, ownGoat, rivalFor } from './rules/feasts.ts';
@@ -777,7 +777,7 @@ function press(e: Event): void {
       const brew = act === 'mine' ? g.dada?.mine : g.dada?.done.includes(weatherOf(g)) ? PAGES[weatherOf(g)] : undefined;
       if (brew && canMake(g.things, brew)) { change(g, { ...g.settings, recipe: [...brew.recipe] as Recipe, masala: [...(brew.masala ?? [])], sweet: brew.sweet ?? null, ...(act === 'mine' && { brew: g.dada?.mine?.brew ?? null }) }); sound.play('tap'); reading = false; }
     } else if (act === 'recall') {
-      const page = g.book?.pages[weatherOf(g)];
+      const page = pageToday(g);
       if (page) { change(g, fromPage(g.settings, page, (x) => (g.things as readonly string[]).includes(x))); sound.play('tap'); }
     } else if (act === 'write') { if (writePage(g, panel.querySelector<HTMLInputElement>('#pagename')?.value ?? '')) sound.play('win'); }
     else if (act === 'topup') topUp(g, likelyCups(g));

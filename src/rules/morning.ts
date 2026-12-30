@@ -143,6 +143,8 @@ export interface Tally {
 }
 
 export interface Morning {
+  /** Where the count stood when the chai was last changed with the stall open. */
+  newCup?: { sold: number; grumbles: Tally['grumbles'] };
   /** Trays still to go to the bazaar, those that have gone, and how long the stove is still on one. */
   trays?: Tray[];
   sent?: Sent[];
@@ -492,6 +494,8 @@ function todays(m: Morning) {
 }
 
 /** How near the chai on the stall comes to what people like this morning, spice and brew counted. */
+/** The cup people want on this morning. */
+export const likesToday = (m: Morning): readonly number[] => todays(m).likes;
 export const tasteToday = (m: Morning): number =>
   tasteOf(m.settings.recipe, todays(m).likes) + cupLift({ masala: potOf(m), sweet: m.settings.sweet, brew: m.settings.brew }, m.weather);
 

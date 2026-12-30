@@ -28,6 +28,9 @@ Mir chose: good days earn more stars; reading the day is clearly worth it; days 
 - **Prices**: radio 1,700, board 1,000, kettle 1,400, burner 1,000. The "keep some for stock" warning counts the extra people a thing brings.
 - **Expectations changed**: lowest daily sales 5 to 10 cups (tighter); empty shopping mornings in 21 from 5 to 6 (looser: 1 of 24 pretend stalls reaches 6). Tests that held old prices or the old forecast were updated.
 
+### The earned recipe
+Mir's rule: the hint gives the direction, trying brews and spices must matter, and the best recipe for each kind of day is earned. `judged` in `game.ts` hides the true score until `provenToday`; an unproven cup is stocked for as a decent one (`DECENT` 0.92). `notebook.ts` keeps the best try with what people said was wrong (`clue`), marks a cup `found`, and files what each spice taught (`knows`). Changing the chai while open restarts the ten-cup count (`newCup`). Loosened: the lowest single day in 21 went from 10 cups to 8 (one rainy day 5 sells 9).
+
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.

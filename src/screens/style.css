@@ -399,3 +399,4 @@ body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; 
 .row.khata .num { flex: none; white-space: nowrap; }
 /* the usual price goes under the word, as the words of a recipe do */
 .step .ask small { display: block; font-weight: 400; }
+.go small{text-wrap:balance}

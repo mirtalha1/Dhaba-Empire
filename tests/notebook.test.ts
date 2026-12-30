@@ -16,8 +16,8 @@ test('the notebook keeps the better cup for each kind of weather, once enough ha
 
 test('a pair with a name is told of once, and a page brings back only what the stall can still make', () => {
   const book: Notebook = { pages: {}, famous: [] };
-  assert.equal(note(book, day({ masala: ['adrak', 'elaichi'] })), 'Masala chai');
-  assert.equal(note(book, day({ masala: ['adrak', 'elaichi'] })), null);
+  assert.equal(note(book, day({ masala: ['adrak', 'elaichi'] })).famous, 'Masala chai');
+  assert.equal(note(book, day({ masala: ['adrak', 'elaichi'] })).famous, null);
   const now = { recipe: [2, 2, 2] as [number, number, number], price: 40 };
   const back = fromPage(now, book.pages.fog!, (x) => x === 'adrak');
   assert.deepEqual([back.recipe, back.masala, back.price], [[3, 3, 3], ['adrak'], 40]);

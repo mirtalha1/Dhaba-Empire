@@ -5,7 +5,7 @@ import { coldKept, roomOf, wireOf, type Wired } from '../rules/power.ts';
 import type { Earned } from '../rules/earned.ts';
 import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
-import { sameAsPage } from '../rules/notebook.ts';
+import { sameAsPage, spiceSuits } from '../rules/notebook.ts';
 import { DISHES, KINDS } from '../content/dishes.ts';
 import { kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
 import { LIFT, starsOf, toNext } from '../rules/dishstars.ts';
@@ -34,7 +34,7 @@ import { dayWords, khata, type Entry } from '../rules/khata.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonStarts } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
-import { eventHelp, leansToday, type EventId } from '../rules/events.ts';
+import { eventById, eventHelp, leansToday, type EventId } from '../rules/events.ts';
 import { cards as feastCards } from '../rules/feasts.ts';
 import { CHOICE, INTRO, LETTER, PAGES } from '../content/dada.ts';
 import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS, canMake } from '../rules/dada.ts';
@@ -51,7 +51,7 @@ import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
 import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, type Manager } from '../rules/game.ts';
-import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, shortages, pricesOf, stockQuote, weatherOf, dayForecast, type Game, type Report } from '../rules/game.ts';
+import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pageToday, provenToday, shortages, pricesOf, stockQuote, weatherOf, dayForecast, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings, type Extra } from '../rules/larder.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -560,7 +560,9 @@ function potRow(g: Game): string {
   const chip = (id: string, name: string, on: boolean) => `<button data-masala="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}">${name}</button>`;
   const blend = blendOf(pot, g.settings.sweet);
   const note = blend ? `<b>${blend}.</b> These go well together.` : have.filter((id) => id !== ON_TOP).length > 1 ? `Up to two${have.includes(ON_TOP) ? ', and malai on top' : ''}. Some pairs go well together.` : '';
-  return `<div class="pot many"><span>In the pot</span><div>${chip('', 'Nothing', !pot.length)}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`, pot.includes(id))).join('')}</div></div>${note ? `<p class="soft">${note}</p>` : ''}`;
+  // what serving them has taught, and nothing before that
+  const sky = weatherOf(g), known = have.filter((id) => g.book?.knows?.includes(`${id}.${sky}`)).map((id) => `${SPICES[id].name} ${spiceSuits(id, sky) ? 'suits' : 'does not suit'} this weather.`).join(' ');
+  return `<div class="pot many"><span>In the pot</span><div>${chip('', 'Nothing', !pot.length)}${have.map((id) => chip(id, jar[id] ? SPICES[id].name : `${SPICES[id].name}, none left`, pot.includes(id))).join('')}</div></div>${note || known ? `<p class="soft">${[note, known].filter(Boolean).join(' ')}</p>` : ''}`;
 }
 
 /** Before the meter the neighbour's wire carries two things, and with three the player says which is left dark. */
@@ -933,27 +935,32 @@ function daybook(g: Game, leaf: number): string {
 
 /** What the notebook holds: the best recipe served in each kind of weather, and the blends with a name. */
 function notebookRow(g: Game): string {
-  const pages = WEATHERS.flatMap((sky) => { const p = g.book?.pages[sky]; return p ? [[sky, p] as const] : []; });
+  const pages = Object.entries(g.book?.pages ?? {}).flatMap(([key, p]) => {
+    const [sky, event] = key.split('+') as [Weather, EventId?];
+    return p ? [[`${TODAY[sky][0]}${event ? `, ${eventById(event).name.toLowerCase()}` : ''}`, p] as const] : [];
+  });
   if (!pages.length) return '<div class="note"><h3>Recipe notebook</h3><p class="soft">Serve ten cups and what you made goes in here, a page for each kind of weather.</p></div>';
-  const rows = pages.map(([sky, p]) => `<p><b>${TODAY[sky][0]}.</b> ${cupWords(p)}</p>`).join('');
+  const rows = pages.map(([day, p]) => `<p><b>${day}${p.found ? ' ★' : ''}.</b> ${cupWords(p)}${p.found ? '' : ' Not right yet.'}</p>`).join('');
   const famous = g.book!.famous.length ? `<p><b>Asked for by name:</b> ${g.book!.famous.join(', ')}.</p>` : '<p class="soft">Some pairs of spices have a name. Serve one and see who asks for it.</p>';
   return `<div class="note"><h3>Recipe notebook</h3>${rows}${famous}</div>`;
 }
 
 /** The way back to the best recipe for a day like this one, where the plan is not already it. */
 function recallRow(g: Game): string {
-  const page = g.book?.pages[weatherOf(g)];
+  const page = pageToday(g);
   if (!page || sameAsPage(g.settings, page, (x) => (g.things as readonly string[]).includes(x))) return '';
   return '<button class="ripe-row" data-do="recall">Your notebook has a recipe for a day like this. <b>Use it</b></button>';
 }
 
-/** The recipe notebook's page for today: how well it was liked, and the way back to it. */
+const CUP_PARTS = ['doodh (milk)', 'patti (tea)', 'sweetness'] as const;
+
+/** The recipe notebook's page for today: whether it is right yet, and the way back to it. */
 function bestRecipeRow(g: Game): string {
-  const page = g.book?.pages[weatherOf(g)];
+  const page = pageToday(g);
   if (!page) return '';
-  const liked = Math.max(0, Math.min(100, Math.round(page.taste * 100)));
   const same = sameAsPage(g.settings, page, (x) => (g.things as readonly string[]).includes(x));
-  return `<p class="soft">Your best so far on a day like this: ${liked}% liked</p><button class="ripe-row" data-do="recall"${same ? ' disabled' : ''}>Use my best recipe for a day like this</button>`;
+  const how = page.found ? '<b>You know this one.</b> It is the cup people want on a day like this.' : `Your best try on a day like this is not right yet.${page.clue ? ` People wanted ${page.clue[1] ? 'less' : 'more'} ${CUP_PARTS[page.clue[0]]}.` : ''}`;
+  return `<p class="soft">${how}</p><button class="ripe-row" data-do="recall"${same ? ' disabled' : ''}>${page.found ? 'Use the recipe you found' : 'Start from your best try'}</button>`;
 }
 
 const PLAN_TABS: readonly (readonly [PlanTab, string])[] = [['recipe', 'Recipe'], ['menu', 'Menu'], ['price', 'Price and amount']];
@@ -1135,12 +1142,12 @@ export function actHtml(v: View): string {
     if (action) return action;
   }
   if (v.tab !== 'today' || v.person || v.reading || v.khata) return '';
-  const f = dayForecast(g), { cost, udhaar } = stockQuote(g), stocking = cost > 0 || udhaar > 0;
+  const f = dayForecast(g), { cost, udhaar, cups: made } = stockQuote(g), brings = Math.min(f.takings, Math.round((made * g.settings.price) / 10) * 10), stocking = cost > 0 || udhaar > 0, sure = provenToday(g);
   const bits = [
     ...(udhaar > 0 ? [`${cups(UDHAAR_CUPS)} on udhaar`] : []),
     ...(cost > 0 ? [`${rupees(cost)} to stock`] : []),
-    `About ${rupees(f.takings)} taken`,
-    Math.abs(f.stars) < 0.005 ? 'Stars hold' : `Stars ${f.stars > 0 ? '+' : '−'}${Math.abs(f.stars).toFixed(2)}`,
+    `${sure ? 'About' : 'Up to'} ${rupees(brings)} taken`,
+    Math.abs(f.stars) < 0.005 ? 'Stars hold' : `Stars ${f.stars > 0 ? (sure ? '+' : 'up to +') : '−'}${Math.abs(f.stars).toFixed(2)}`,
     `${f.minutes} min`,
   ];
   const under = v.looking ? '' : `<small>${bits.join(' · ')}</small>`;
@@ -1183,24 +1190,21 @@ function lost(r: Report, price: number): string {
   return `<div class="lost"><h3>Who bought and who left</h3>${[['Had a cup', r.sold] as const, ...why.map(([, label, n]) => [label, n] as const)].map(([label, n], i) => `<span>${label}</span><i class="${i ? 'bad' : ''}" style="--w:${Math.round((n / most) * 100)}%"></i><b>${n}</b>`).join('')}<p class="quote">“${line}”</p></div>`;
 }
 
-const listed = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]);
-/** What will run out, in words; nothing when there is enough. */
+/** What will run out first while the stall is open; nothing when there is enough. */
 function lacking(g: Game): string {
-  const s = shortages(g);
+  const s = g.phase === 'open' ? shortages(g) : null;
   if (!s) return '';
-  const open = g.phase === 'open';
-  const items = [
-    ...s.goods.map((x) => `${GOODS[x.good].name.toLowerCase()} ${cups(x.for)}`),
-    ...s.extras.map((x) => `${EXTRAS[x.id].name.toLowerCase()} ${x.have} of about ${x.of}`),
-  ];
-  const have = listed(items);
-  if (open) return `Running short: ${have}. About ${s.need} more may want one.`;
-  const short = s.goods.length ? Math.max(0, s.need - Math.min(...s.goods.map((x) => x.for))) : 0;
-  return `Shelf: ${have}. About ${s.need} may want one${short ? ` — ${cups(short)} short` : ''}.`;
+  const [least] = [...s.goods].sort((x, y) => x.for - y.for);
+  if (least) return least.for ? `${GOODS[least.good].name} will run out after ${cups(least.for)}.` : `Out of ${GOODS[least.good].name.toLowerCase()}.`;
+  const jar = s.extras[0], name = EXTRAS[jar.id].name;
+  return jar.have ? `${name}: only ${jar.have} left.` : `Out of ${name.toLowerCase()}.`;
 }
-/** What is short before opening, in words. */
+/** What will still be short once the big button has stocked up: said only when the money does not stretch to it. */
 function shortNote(g: Game): string {
-  const text = lacking(g);
+  if (g.phase !== 'before') return '';
+  const need = likelyCups(g), can = stockQuote(g).cups, pot = g.settings.masala ?? [];
+  const none = jarsLeft(g).filter((id) => pot.includes(id as Spice) && !larderNow(g)[id]).map((id) => EXTRAS[id].name.toLowerCase());
+  const text = can < need ? `You can only afford ${cups(can)} today. About ${need} may want one.` : none.length ? `You can’t afford any ${none.join(' or ')} for the pot.` : '';
   return text ? `<div class="note short-note" role="status"><p>${text}</p></div>` : '';
 }
 

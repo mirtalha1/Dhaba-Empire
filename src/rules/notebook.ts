@@ -3,8 +3,11 @@
 import { KINDS } from '../content/dishes.ts';
 import { DISH_IDS, dishTaste, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
 import { soldOf } from './sides.ts';
-import { tasteToday, type Morning, type Settings } from './morning.ts';
-import { blendOf, type BrewId, type Spice } from './things.ts';
+import { likesToday, tasteToday, type Morning, type Settings } from './morning.ts';
+import { tasteOf, worstPart } from './cup.ts';
+import { SPICES } from '../content/economy.ts';
+import { blendOf, cupLift, type BrewId, type Spice } from './things.ts';
+import { eventById, type EventId } from './events.ts';
 import type { Weather } from './weather.ts';
 
 export interface Entry {
@@ -13,33 +16,76 @@ export interface Entry {
   sweet: 'gur' | null;
   brew: BrewId | null;
   taste: number;
+  /** Every bar is as people on such a day want it. */
+  found?: boolean;
+  /** What most people said was wrong with it: which bar, and 0 for too little or 1 for too much. */
+  clue?: [part: number, way: number];
   dishes?: Partial<Record<DishId, { levels: number[]; kind?: string; taste: number }>>;
 }
-export interface Notebook { pages: Partial<Record<Weather, Entry>>; famous: string[] }
+export interface Notebook {
+  /** By weather, and by weather and event for the events that change what people want of the cup. */
+  pages: Partial<Record<string, Entry>>;
+  famous: string[];
+  /** What has been learnt of spices by serving them, each as spice.weather. */
+  knows?: string[];
+}
+
+/** Which page a day belongs on. A convoy's cup is no guide to an ordinary clear day, so it has a page of its own. */
+export const pageKey = (sky: Weather, event: EventId | null | undefined): string => (event && eventById(event).likes.some((v) => v) ? `${sky}+${event}` : sky);
+
+/** From here up a spice is said to suit the weather, and below nothing it is said not to. */
+const SUITS = 0.09;
+export const spiceSuits = (id: Spice, sky: Weather): boolean | null => (SPICES[id].love[sky] >= SUITS ? true : SPICES[id].love[sky] < 0 ? false : null);
+
+/** Whether the chai set now is the very one on the page. */
+export const sameChai = (s: Settings, page: Settings | Entry): boolean => {
+  const read = (x: Settings | Entry) => JSON.stringify([x.recipe, [...(x.masala ?? [])].sort(), x.sweet ?? null, x.brew ?? 'normal']);
+  return read(s) === read(page);
+};
 
 /** So many have to have had it before it is written down. */
 export const PROOF = 10;
 /** What a pair of spices that has made its name adds to the stars, the once. */
 export const FAME = 0.08;
 
-/** Writes down the day, where it was good enough to. Returns the name of a blend that has just become famous. */
-export function note(book: Notebook, m: Morning): string | null {
-  const s = m.settings, sky = m.weather, old = book.pages[sky];
-  if (m.tally.sold < PROOF) return null;
+/** What a day added to the notebook: a blend that has just become famous, a cup just got right, and spices just understood. */
+export interface Learnt { famous: string | null; found: boolean; spices: { id: Spice; suits: boolean }[] }
+
+/** Writes down the day, once enough have had the cup. */
+export function note(book: Notebook, m: Morning): Learnt {
+  const s = m.settings, sky = m.weather, day = likesToday(m), key = pageKey(sky, m.event), old = book.pages[key];
+  if (m.tally.sold - (m.newCup?.sold ?? 0) < PROOF) return { famous: null, found: false, spices: [] };
   const taste = tasteToday(m);
-  const page: Entry = !old || taste >= old.taste
-    ? { recipe: [...s.recipe] as Entry['recipe'], masala: [...(s.masala ?? [])], sweet: s.sweet ?? null, brew: s.brew ?? null, taste, dishes: old?.dishes }
+  // the old page is judged by today, since what it was marked with may have come from another kind of day
+  const was = old ? tasteOf(old.recipe, day) + cupLift(old, sky) : 0;
+  const right = !worstPart(s.recipe, day), clue = right ? undefined : loudest(m);
+  const page: Entry = !old || taste >= was
+    ? { recipe: [...s.recipe] as Entry['recipe'], masala: [...(s.masala ?? [])], sweet: s.sweet ?? null, brew: s.brew ?? null, taste, ...(right && { found: true }), ...(clue && { clue }), dishes: old?.dishes }
     : old;
   for (const id of DISH_IDS) {
     if (!soldOf(m.tally, id)) continue;
     const good = dishTaste(id, s, sky, m.event ?? null), had = page.dishes?.[id];
     if (!had || good >= had.taste) page.dishes = { ...page.dishes, [id]: { levels: levelsOf(id, s), ...(kinded(id) && { kind: kindOf(s, id) }), taste: good } };
   }
-  book.pages[sky] = page;
+  book.pages[key] = page;
+  const spices = (s.masala ?? []).flatMap((id) => {
+    const suits = spiceSuits(id, sky);
+    if (suits === null || book.knows?.includes(`${id}.${sky}`)) return [];
+    (book.knows ??= []).push(`${id}.${sky}`);
+    return [{ id, suits }];
+  });
+  const found = right && !old?.found;
   const name = blendOf(s.masala ?? [], s.sweet ?? null);
-  if (!name || book.famous.includes(name)) return null;
-  book.famous.push(name);
-  return name;
+  const famous = name && !book.famous.includes(name) ? name : null;
+  if (famous) book.famous.push(famous);
+  return { famous, found, spices };
+}
+
+/** The grumble heard most, where enough said it to be sure. */
+function loudest(m: Morning): [number, number] | undefined {
+  let most = 2, out: [number, number] | undefined;
+  (m.tally.grumbles ?? []).forEach((pair, part) => pair.forEach((all, way) => { const n = all - (m.newCup?.grumbles?.[part]?.[way] ?? 0); if (n > most) { most = n; out = [part, way]; } }));
+  return out;
 }
 
 /** The settings with what the page says in place of what they say. What the stall can no longer make is left out. */

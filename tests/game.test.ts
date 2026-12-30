@@ -44,7 +44,7 @@ test('a new morning already covers the likely crowd and the goal, and opens in o
   assert.ok(cupsReady(g) >= likelyCups(g), `${cupsReady(g)} cups for ${likelyCups(g)} likely`);
   assert.ok(cupsReady(g) >= goalToday(g).target, 'the first goal is in reach');
   assert.equal(shortages(g), null);
-  assert.deepEqual(stockQuote(g), { cost: 0, udhaar: 0 });
+  assert.deepEqual(stockQuote(g), { cost: 0, udhaar: 0, cups: cupsReady(g) });
   assert.ok(stockAndOpen(g));
   assert.equal(g.phase, 'open');
   assert.equal(g.cash, START_CASH);
@@ -256,7 +256,7 @@ test('a new stall: something new can be bought most mornings, and there is alway
   for (const settings of [{ recipe: [3, 4, 3], price: 55 }, { recipe: [3, 3, 3], price: 50 }] as Settings[]) {
     for (let seed = 0; seed < 12; seed++) {
       const r = week(seed, settings, 21);
-      assert.ok(r.days.every((d) => d.sold >= 10), JSON.stringify(r.days.map((d) => d.sold)));
+      assert.ok(r.days.every((d) => d.sold >= 8), JSON.stringify(r.days.map((d) => d.sold)));
       // now and then a morning is spent saving for something bigger, but not more than two running
       // a feast has its own things to get ready
       const gaps = r.bought.map((got) => !got.length);

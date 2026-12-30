@@ -8,7 +8,7 @@ import { bookShadi, cardTomorrow, degTray, type Deg, type Shadi } from './shadi.
 import { TOWN_LINES, type WorkId } from '../content/town.ts';
 import { babaDish, babaOpens, babaShare, babaStage, type BabaState } from './baba.ts';
 import { BABA } from '../content/baba.ts';
-import { FAME, note, type Notebook } from './notebook.ts';
+import { FAME, note, pageKey, sameChai, type Entry, type Notebook } from './notebook.ts';
 import type { DishId } from './dishes.ts';
 import { DISHES } from '../content/dishes.ts';
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
@@ -436,17 +436,37 @@ function passers(g: Game): number {
 }
 
 /** The share of them who will buy this cup at this price, by what people want this very morning. */
-function buyers(g: Game): number {
-  const { recipe, price } = g.settings, town = townOf(g), event = eventOf(g), sky = weatherOf(g);
-  const fair = fairPrice(recipe, g.stars, weatherLikes(town.likes, sky, event)) * (1 + LIFT[g.settings.stars?.chai ?? 0]);
-  return willing(price, fair * town.fair * (event?.fair ?? 1) * (1 + cupLift(g.settings, sky)));
+function buyers(g: Game, stocking = false): number {
+  const { price } = g.settings, town = townOf(g), event = eventOf(g), { recipe, likes, lift } = judged(g);
+  const fair = (stocking && !provenToday(g) ? DECENT : 1) * fairPrice(recipe, g.stars, likes) * (1 + LIFT[g.settings.stars?.chai ?? 0]);
+  return willing(price, fair * town.fair * (event?.fair ?? 1) * (1 + lift));
+}
+
+/** The notebook's page for a day like today, if there is one. */
+export const pageToday = (g: Game): Entry | undefined => g.book?.pages[pageKey(weatherOf(g), eventOf(g)?.id)];
+/** Whether this very chai has been served on a day like today, so that how it goes down is known. */
+export const provenToday = (g: Game): boolean => { const page = pageToday(g); return !!page && sameChai(g.settings, page); };
+
+/** What a decent cup is worth beside the very best one. An unproven chai is stocked for as this, so that a miss does not end
+    in a can of sour milk. */
+const DECENT = 0.92;
+const SKIES: readonly Weather[] = ['clear', 'fog', 'rain', 'heat', 'dust'];
+/** What the pot and the brewing add to a cup, taken over every kind of weather. */
+const usualLift = (s: Settings): number => SKIES.reduce((a, w) => a + cupLift(s, w), 0) / SKIES.length;
+
+/** The cup as the morning's figures count it. One that is not proven yet is counted as if people like it, and its spices as
+    they are liked over the year: figures that moved with each bar would give the recipe away before a cup was sold. */
+function judged(g: Game): { recipe: Recipe; likes: Recipe; lift: number } {
+  const sky = weatherOf(g), likes = weatherLikes(townOf(g).likes, sky, eventOf(g)), s = g.settings;
+  return provenToday(g) ? { recipe: s.recipe, likes, lift: cupLift(s, sky) }
+    : { recipe: likes, likes, lift: usualLift(s) };
 }
 
 /** The share who buy a cup like this on an ordinary day, for the cousin who minds the stall while you are away. */
 const keenness = (s: Settings, stars: number): number => willing(s.price, fairPrice(s.recipe, stars) * (1 + LIFT[s.stars?.chai ?? 0]));
 
 /** The cups that will be asked for at the stall today, as near as can be told. */
-const wantedCups = (g: Game): number => passers(g) * buyers(g);
+const wantedCups = (g: Game, stocking = false): number => passers(g) * buyers(g, stocking);
 
 /** How many are likely to come by, to the nearest five. */
 export const footfall = (g: Game): number => Math.max(5, Math.round(passers(g) / 5) * 5);
@@ -464,7 +484,7 @@ const SPARE_CUPS = 1.12;
 /** The cups worth stocking for: those expected and a few to spare, capped by what the kettle and standing places can serve. */
 export function likelyCups(g: Game): number {
   // and what the bazaar has ordered goes out of the same shelf
-  return Math.min(canServe(g), Math.max(10, Math.ceil((wantedCups(g) * SPARE_CUPS) / 5) * 5) + awayCups(g));
+  return Math.min(canServe(g), Math.max(10, Math.ceil((wantedCups(g, true) * SPARE_CUPS) / 5) * 5) + awayCups(g));
 }
 
 export interface DayForecast {
@@ -483,13 +503,12 @@ export interface DayForecast {
 
 /** What a morning like this is likely to bring, from the same numbers the day itself uses. */
 export function dayForecast(g: Game): DayForecast {
-  const town = TOWNS[g.city ?? 'lalamusa'], event = eventOf(g), sky = weatherOf(g), likes = weatherLikes(town.likes, sky, event);
+  const town = TOWNS[g.city ?? 'lalamusa'], event = eventOf(g), { recipe, likes, lift } = judged(g);
   const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
   const serve = canServe(g), stop = footfall(g), cups = Math.round(Math.min(wantedCups(g), serve) * (1 - lineLeaves(g)));
   const takings = Math.round((cups * g.settings.price) / 10) * 10;
-  const lift = cupLift({ masala: g.settings.masala, sweet: g.settings.sweet, brew: g.settings.brew }, weatherOf(g));
-  const taste = Math.min(1, tasteOf(g.settings.recipe, likes) + lift);
-  const fair = fairPrice(g.settings.recipe, g.stars, likes) * (1 + LIFT[starsOf(g.made, 'chai')]) * town.fair * (event?.fair ?? 1);
+  const taste = Math.min(1, tasteOf(recipe, likes) + lift);
+  const fair = fairPrice(recipe, g.stars, likes) * (1 + LIFT[starsOf(g.made, 'chai')]) * town.fair * (event?.fair ?? 1);
   const happy = MOOD.cup * taste + MOOD.price * value(g.settings.price, fair) + MOOD.wait * 0.6 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * SEAT.glad;
   const perk = todaysPerks(g), next = starsAfter(g.stars, happy, perk.name, g.served ?? 0, perk.seats?.length ?? 0);
   return { stop, serve, cups, takings, stars: Math.round((next - g.stars) * 100) / 100, minutes: Math.round(shape.seconds / 60) };
@@ -585,8 +604,8 @@ export function stockAndOpen(g: Game): boolean {
 }
 
 /** What that one tap would spend, and what it would borrow, worked out without doing it. */
-export function stockQuote(g: Game): { cost: number; udhaar: number } {
-  if (g.phase !== 'before') return { cost: 0, udhaar: 0 };
+export function stockQuote(g: Game): { cost: number; udhaar: number; cups: number } {
+  if (g.phase !== 'before') return { cost: 0, udhaar: 0, cups: cupsReady(g) };
   const prices = pricesOf(g), r = g.settings.recipe, sweet = g.settings.sweet, shelf = { ...g.shelf };
   let udhaar = 0;
   if (needsUdhaar(g)) {
@@ -601,7 +620,7 @@ export function stockQuote(g: Game): { cost: number; udhaar: number } {
   const goodsMoney = Math.max(0, g.cash - jars.cost);
   let cups = target;
   while (cups > 0 && costAt(cups) > goodsMoney) cups--;
-  return { cost: jars.cost + costAt(cups), udhaar };
+  return { cost: jars.cost + costAt(cups), udhaar, cups: Math.max(cups, cupsFrom(shelf, r, sweet)) };
 }
 
 /** Whether spending this much would leave too little for the next shopping, so that it is worth asking twice. */
@@ -806,8 +825,11 @@ export function open(g: Game): boolean {
 
 /** A new cup or price during the morning counts from the next cup. */
 export function change(g: Game, settings: Settings): void {
+  // a new chai has to prove itself from here: what was sold before it says nothing of it
+  const m = g.phase === 'open' ? g.morning : null;
+  if (m && !sameChai(settings, m.settings)) m.newCup = { sold: m.tally.sold, grumbles: structuredClone(m.tally.grumbles) };
   g.settings = settings;
-  if (g.morning && g.phase === 'open') g.morning.settings = structuredClone(settings);
+  if (m) m.settings = structuredClone(settings);
 }
 
 /** The one thing most worth doing differently tomorrow. */
@@ -923,7 +945,9 @@ function close(g: Game): void {
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
-  const famous = note((g.book ??= { pages: {}, famous: [] }), m);
+  const { famous, found, spices } = note((g.book ??= { pages: {}, famous: [] }), m);
+  if (found) (g.report.choices ??= []).push('You found the cup people want on a day like this. It is in your notebook.');
+  for (const { id, suits } of spices) (g.report.choices ??= []).push(suits ? `${SPICES[id].name} went down well in this weather.` : `${SPICES[id].name} was wrong for this weather. People left some of it.`);
   if (famous) (g.report.choices ??= []).push(`People are asking for your ${famous} by name. It is in your notebook.`);
   const skill = practise(g.made ?? {}, t.made ?? {});
   g.made = skill.made;

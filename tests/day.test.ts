@@ -78,10 +78,10 @@ test('in the first week reading the day pays, good days make the name, and the p
   const sold = (d: number) => sum(reads.map((x) => x[d].sold)) / reads.length;
   assert.ok(sold(2) > sold(0) * 1.6, 'the first convoy is a big day');
   assert.ok(sold(4) > sold(1), 'the longer days are busier too');
-  for (const all of [reads, fixed]) {
-    const kept = sum(all.flat().map((d) => d.took)) / sum(all.flat().map((d) => d.promised));
-    assert.ok(kept > 0.93 && kept < 1.07, `took ${kept.toFixed(2)} of what was promised`);
-  }
+  const kept = (all: typeof reads) => sum(all.flat().map((d) => d.took)) / sum(all.flat().map((d) => d.promised));
+  assert.ok(kept(reads) > 0.93 && kept(reads) < 1.07, `the right cup took ${kept(reads).toFixed(2)} of what was promised`);
+  // what is promised of an unproven cup is the most it could take, so a cup that never changes falls short of it
+  assert.ok(kept(fixed) < kept(reads), `one fixed cup took ${kept(fixed).toFixed(2)}`);
 });
 
 test('the first convoy is never rained off', () => {
@@ -132,7 +132,7 @@ test('an answer moves money, cups or the name, and says which', () => {
   answerVisit(g, true);
   assert.ok(cashNow(g) < had && g.morning!.shelf.milk > milk);
   finish(g);
-  assert.equal(g.report!.choices!.length, 2);
+  assert.equal(g.report!.choices!.filter((x) => !/notebook/.test(x)).length, 2);
   assert.ok(g.report!.other! < 0);
   sums(g);
 });
@@ -186,7 +186,7 @@ test('a choice left alone costs nothing', () => {
   finish(other);
   assert.equal(g.stars, other.stars);
   assert.equal(g.cash, other.cash);
-  assert.equal(g.report!.choices, undefined);
+  assert.deepEqual(g.report!.choices, other.report!.choices);
 });
 
 test('cups given on trust are paid for double the next day, or never are', () => {
