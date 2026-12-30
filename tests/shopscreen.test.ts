@@ -91,17 +91,19 @@ test('what is not on sale yet never says saving once the money is there', () => 
   assert.ok(html.includes('Money ready') && !html.includes('Saving 100%') && html.includes('Stop saving'));
 });
 
-test('Plan and Shop show who brings each new thing and why', () => {
+test('the Plan names each new thing in a few words, and the Shop tells who brings it and why', () => {
   const matka = THINGS.find((t) => t.id === 'matka')!;
   const second = { ...newGame(1, 0), day: 2, cash: 2000 } as Game;
   const plan = panelHtml({ ...view(second, 'stall'), tab: 'today' });
   assert.ok(plan.includes(`New: ${matka.name}`));
-  assert.ok(plan.includes(`<small class="bringer">${matka.bringer}</small>`));
+  // the Plan says what it does in a few words; who brings it is told in the Shop
+  assert.ok(plan.includes('A free drink of water, so people wait longer in the line.') && !plan.includes(matka.bringer));
+  assert.ok(panelHtml(view(second, 'comfort')).includes(matka.bringer));
 
   const slate = THINGS.find((t) => t.id === 'slate')!;
   const first = panelHtml({ ...view(newGame(1, 0), 'stall'), tab: 'today' });
   assert.ok(first.includes(`For your stall: ${slate.name}`));
-  assert.ok(first.includes(`<small class="bringer">${slate.bringer}</small>`));
+  assert.ok(panelHtml(view(newGame(1, 0), 'stall')).includes(slate.bringer));
 
   const radio = THINGS.find((t) => t.id === 'radio')!;
   const shop = { ...newGame(5, 0), day: 20, steps: [4, 7], cash: 5000 } as Game;

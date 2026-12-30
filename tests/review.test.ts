@@ -220,6 +220,6 @@ test('a stall that trades after dark with no light of its own is told whose lant
   const g = { ...newGame(2, 0), day: 22 } as Game;
   assert.ok(eveningOf(g));
   const plan = (things: Game['things']) => panelHtml({ g: { ...g, things }, tab: 'today', shop: 'stall', aisle: 'chai', trying: null, reading: false, changing: false, closing: false, erasing: false, person: null, said: null, looking: false, moving: null, visiting: false, hurry: false, earned: null });
-  assert.match(plan([]), /a neighbour lends you his laltain/);
+  assert.match(plan([]), /neighbour lends you his laltain/);
   assert.doesNotMatch(plan(['laltain']), /lends you his laltain/);
 });

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { EVENTS } from '../src/content/events.ts';
+import { eventById, leansToday, weatherLikes } from '../src/rules/events.ts';
 import { readFileSync } from 'node:fs';
 import { newGame, run, stockAndOpen, type Game } from '../src/rules/game.ts';
 import { POOR_CUP_LINES, SOLD_OUT_LINES } from '../src/content/lines.ts';
-import { actHtml, panelHtml, tabName, type View } from '../src/screens/panel.ts';
+import { wantWords, actHtml, panelHtml, tabName, type View } from '../src/screens/panel.ts';
 
 const view = (g: Game, plan?: View['plan']): View => ({
   g, tab: 'today', plan, shop: 'stall', aisle: 'chai', trying: null, reading: false, changing: false, closing: false,
@@ -52,9 +54,9 @@ test('the settings menu keeps the standard list layout: left rows, switches, hea
   assert.match(css, /\[aria-checked="true"\] \.sw::before \{[^}]*background: var\(--gold\)/);
 });
 
-test('the Plan leads with the forecast, weekday and goal before the recipe, with strength words and brew trade-offs', () => {
+test('the Plan can be read at a glance: what people want, who is coming, the goal and one new thing before the recipe', () => {
   const page = panelHtml(view(newGame(1, 0)));
-  const order = ['class="fore"', 'may stop · you can serve around <b>40</b>.', 'class="soft jantri"', 'Today’s goal:', 'Reward Rs 50', 'For your stall: Price slate', 'plan-tabs', 'Doodh (milk)', '<small>Medium</small>', 'Faster, weaker', 'Slower, better'];
+  const order = ['class="fore"', 'People want their usual cup', '</b> coming', 'can serve <b>40</b>', 'Today’s goal:', '+Rs 50', 'For your stall: Price slate', 'plan-tabs', 'Doodh (milk)', 'Faster, weaker', 'Slower, better'];
   let last = -1;
   for (const text of order) {
     const at = page.indexOf(text);
@@ -126,4 +128,28 @@ test('Jantri, Raunaq and the sweetener labels carry their plain-word glosses', (
   const plan = panelHtml(view(withGur));
   assert.match(plan, /data-sweet=""[^>]*>Cheeni \(sugar\)<\/button>/);
   assert.match(plan, /data-sweet="gur"[^>]*>Gur \(jaggery\)<\/button>/);
+});
+
+// Mir, 30 December: "do you tihnk text presented this way might be too much exposition for a game"
+test('the top of the Plan stays short on any day of the first two weeks, and says what people want', () => {
+  for (let seed = 0; seed < 12; seed++) for (let day = 1; day <= 14; day++) {
+    const g = { ...newGame(seed, 0), day, cash: 3000 } as Game, page = panelHtml(view(g));
+    const top = page.slice(0, page.indexOf('shelf thing')).replace(/<[^>]+>/g, ' ').trim().split(/\s+/);
+    assert.ok(top.length <= 48, `seed ${seed} day ${day}: ${top.length} words: ${top.join(' ')}`);
+    assert.match(page, /class="want">People want /);
+    assert.ok(!page.includes('class="bringer"'), 'who brings a thing is told in the Shop');
+  }
+});
+
+test('the hint leans the way the day does, and never gives the amount', () => {
+  assert.equal(wantWords(leansToday('clear')), 'People want their usual cup');
+  assert.equal(wantWords(leansToday('fog')), 'People want it strong');
+  assert.equal(wantWords(leansToday('heat')), 'People want it light');
+  assert.equal(wantWords(leansToday('rain')), 'People want it milky and sweet');
+  assert.equal(wantWords(leansToday('clear', eventById('convoy'))), 'People want it strong and sweet');
+  for (const sky of ['clear', 'fog', 'heat', 'rain', 'dust'] as const) for (const e of [null, ...EVENTS]) {
+    const words = wantWords(leansToday(sky, e));
+    assert.doesNotMatch(words, /undefined|\d/, words);
+    assert.deepEqual(weatherLikes([3, 4, 3], sky, e), leansToday(sky, e).map((v, i) => Math.min(5, [3, 4, 3][i] + v)), 'the hint and the rules agree');
+  }
 });

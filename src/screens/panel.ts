@@ -32,15 +32,15 @@ import { asked as degAsked, boysFee, canCarry, degToday } from '../rules/shadi.t
 import { handOf, hiredCrew, isOff, partOf } from '../rules/crew.ts';
 import { dayWords, khata, type Entry } from '../rules/khata.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
-import { comingFestival, festivalById, festivalOn, seasonOf, seasonStarts } from '../rules/calendar.ts';
+import { comingFestival, festivalById, festivalOn, seasonStarts } from '../rules/calendar.ts';
 import { CHAPTERS } from '../content/chapters.ts';
-import { eventHelp } from '../rules/events.ts';
+import { eventHelp, leansToday, type EventId } from '../rules/events.ts';
 import { cards as feastCards } from '../rules/feasts.ts';
 import { CHOICE, INTRO, LETTER, PAGES } from '../content/dada.ts';
 import { canWrite, letterWaits, loose, nearText, parcelWaits, WEATHERS, canMake } from '../rules/dada.ts';
 import { COPY } from '../views/paint/copy.js';
 import { DEAR_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES } from '../content/lines.ts';
-import { skyIcon } from './icons.ts';
+import { markIcon, skyIcon, type Mark } from './icons.ts';
 
 import type { Spice } from '../rules/things.ts';
 import { bigOf, byShopOrder, chainOf, GROUPS, nextArrival, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
@@ -50,7 +50,7 @@ import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
 import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
-import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, townOf, type Manager } from '../rules/game.ts';
+import { canAdvance, canMove, chapterOf, comingTomorrow, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, type Manager } from '../rules/game.ts';
 import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, shortages, pricesOf, stockQuote, weatherOf, dayForecast, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings, type Extra } from '../rules/larder.ts';
@@ -115,14 +115,7 @@ export type StockTab = 'pantry' | 'market';
 export type PlanTab = 'recipe' | 'menu' | 'price';
 export interface Moving { spot: Spot; manager: Manager; take: number }
 
-export const TODAY: Record<Weather, readonly [string, string]> = {
-  heat: ['Hot', 'The sun is fierce already. Fewer people want something hot.'],
-  dust: ['Dust storm', 'Dust everywhere. People keep their heads down and hurry past.'],
-  // the season says what a clear morning is like
-  clear: ['Clear', ''],
-  fog: ['Fog', 'Thick fog and a sharp cold. More people than usual want something hot.'],
-  rain: ['Rain', 'Rain, and no roof yet. Most people stay home on a day like this.'],
-};
+export const TODAY: Record<Weather, readonly [string]> = { heat: ['Hot'], dust: ['Dust storm'], clear: ['Clear'], fog: ['Fog'], rain: ['Rain'] };
 
 const rupees = (n: number): string => `Rs ${n.toLocaleString('en-PK')}`;
 const cups = (n: number): string => `${n} ${n === 1 ? 'cup' : 'cups'}`;
@@ -280,12 +273,16 @@ function saveButton(g: Game, w: { id: string; name: string }, price: number): st
   return `<button class="pack" data-save="${w.id}" aria-pressed="false" aria-label="Save up for ${w.name}, Rs ${price}">Save up<small>${rupees(price)}</small></button>`;
 }
 
+/** One of the plan's small pictures. The words beside it say the same, so it is not read out. */
+const mark = (id: Mark): string => `<img class="mark" src="${typeof document === 'undefined' ? '' : markIcon(id)}" alt="">`;
+
 function thingRow(g: Game, t: Thing, label = `New: ${t.name}`): string {
   const cost = priceOfThing(g, t.id);
   // what is beyond the box today can be saved for
   const button = g.cash >= cost ? `<button class="pack" data-thing="${t.id}" aria-label="Buy ${t.name} for Rs ${cost}">Buy<small>${rupees(cost)}</small></button>`
     : saveButton(g, t, cost);
-  return `<div class="shelf thing"><span>${label}<small class="bringer">${t.bringer}</small><small>${t.does}</small></span>${button}</div>`;
+  // what it does, in its first few words; who brings it and the rest are in the Shop
+  return `<div class="shelf thing">${mark('box')}<span>${label}<small>${t.does.split('. ')[0].replace(/\.$/, '')}.</small></span>${button}</div>`;
 }
 
 /** How long saving will take, in words. */
@@ -634,7 +631,7 @@ function controls(g: Game): string {
 }
 
 /** The chai cup itself: the bars, sweetener, pot and brew, without the price. */
-const chaiRecipe = (g: Game): string => `${cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i], 'cup', GOODS[id].words[g.settings.recipe[i] - 1])).join('')}${sweetRow(g)}${potRow(g)}${brewRow(g)}`;
+const chaiRecipe = (g: Game): string => `${cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, g.settings.recipe[i])).join('')}${sweetRow(g)}${potRow(g)}${brewRow(g)}`;
 
 const clock = (m: Morning, night: boolean): string => {
   const mins = Math.floor(hourAt(m, m.time, night) * 6 + 1e-6) * 10;
@@ -649,7 +646,29 @@ function townDay(g: Game): string {
   const event = eventOf(g);
   if (!event) return '';
   const help = eventHelp(event, g.things);
-  return `<div class="note town"><h3>${event.name}</h3><p>${event.hint}</p>${help ? `<p class="soft">${help}</p>` : ''}</div>`;
+  return `<p class="today-line"><b>${event.name}.</b> ${EVENT_BRIEF[event.id]}${help ? ` ${help}` : ''}</p>`;
+}
+const EVENT_BRIEF: Record<EventId, string> = {
+  cricket: 'It fills up as the match goes on.',
+  convoy: 'Truckers all day long.',
+  shaadi: 'Guests pay more.',
+  bijli: 'Every pour takes longer.',
+  petrol: 'Fewer people, and dearer stock.',
+};
+
+/** What is worth knowing of this day of the week, and nothing on the days when it changes nothing for this stall. */
+function dayLine(g: Game): string {
+  const w = weekday(g.day), eats = sides(g).length > 0;
+  return w.prayer ? 'Juma. The road empties for prayers, then fills at once.' : w.cheap ? 'Sunday bazaar. Patti, cheeni and gur are cheaper.'
+    : w.tips > 1 ? 'Jumerat. People tip more.' : w.nagha && eats ? 'Meat holiday. More people eat with their chai.' : '';
+}
+
+/** What people want of the cup today, as a nudge: which way to lean, never how far. */
+export function wantWords([milk, patti, sugar]: readonly number[]): string {
+  if (!milk && !patti && !sugar) return 'People want their usual cup';
+  if (milk < 0 && patti < 0 && sugar < 0) return 'People want it light';
+  const words = [patti > 0 && 'strong', patti < 0 && 'mild', milk > 0 && 'milky', sugar > 0 && 'sweet', sugar < 0 && 'less sweet', milk < 0 && 'less milky'].filter((x): x is string => !!x);
+  return `People want it ${words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]}`;
 }
 
 /** What there is to decide this morning because of the time of year. */
@@ -969,17 +988,13 @@ function dishStock(g: Game): string {
 /** The price, what a cup costs to make, and the stock it makes. */
 const priceTab = (g: Game, ready: number): string => `${priceRow(g.settings.price)}<p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>${stockRow(g, ready)}`;
 
-/** Today's forecast: the sky, the season, any town event, and what people want of the cup. */
+/** Today at a glance: the sky, what people want of the cup, who is coming and what can be served. Read in five seconds. */
 function forecast(g: Game): string {
-  const [name, plain] = TODAY[weatherOf(g)], sky = weatherOf(g), season = seasonOf(g.day);
-  const about = sky === 'rain' && perksOf(g.things).roof ? 'Rain on the roof. A few will still stay at home.'
-    : sky === 'heat' && g.things.includes('lassi') ? 'Very hot. With lassi on the stall they still stop.'
-    : sky !== 'clear' ? plain : g.day === 1 ? `${season.clear} Make the cup, name your price, and listen to what people say.` : season.clear;
-  const icon = typeof document === 'undefined' ? '' : skyIcon(sky), f = dayForecast(g);
-  return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${name}</h2>
-    <p class="soft intro">${g.city ? `${townOf(g).name}, Lahore. ${season.name}, ${season.english}.${sky === 'clear' ? '' : ` ${about}`}` : `${g.day > 1 ? `${season.name}, ${season.english}. ` : ''}${about}`}</p></div></div>
-    <p class="soft">About <b>${f.stop}</b> may stop · you can serve around <b>${f.serve}</b>.</p>${eveningOf(g) && atStall(g.things, true).length > g.things.length ? '\n    <p class="soft">You trade after dark, so a neighbour lends you his laltain until you have your own.</p>' : ''}
-    <p class="soft jantri"><b>${weekday(g.day).name}</b> (${weekday(g.day).english}) · ${weekday(g.day).today}</p>${townDay(g)}`;
+  const sky = weatherOf(g), f = dayForecast(g), lent = eveningOf(g) && atStall(g.things, true).length > g.things.length;
+  const icon = typeof document === 'undefined' ? '' : skyIcon(sky), about = dayLine(g);
+  return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${TODAY[sky][0]}</h2>
+    <p class="want">${wantWords(leansToday(sky, eventOf(g)))}</p></div></div>
+    <div class="glance"><span>${mark('people')}<b>${f.stop}</b> coming</span><span${f.cups + 5 > f.serve ? ' class="tight"' : ''}>${mark('cup')}can serve <b>${f.serve}</b></span></div>${townDay(g)}${about ? `<p class="today-line">${about}</p>` : ''}${lent ? '<p class="today-line">A neighbour lends you his laltain for the dark hours.</p>' : ''}`;
 }
 
 /** The morning's plan: the forecast, what needs an answer, and the cup to be made. */
@@ -996,7 +1011,7 @@ function plan(v: View): string {
   const which = v.plan ?? 'recipe';
   const open = which === 'recipe' ? recipeTab(g) : which === 'menu' ? menuTab(g) : priceTab(g, ready);
   return `${forecast(g)}
-    <p class="goal"><b>Today’s goal:</b> ${goalText(goal)} <span class="reward">Reward ${rupees(goal.reward)}</span></p>
+    <p class="goal today-goal">${mark('flag')}<span class="sr">Today’s goal: </span><span>${goalText(goal)}</span> <span class="reward">+${rupees(goal.reward)}</span></p>
     ${first && first.id !== g.saving ? thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) : ''}
     ${away(g)}${cards(v)}${fromCopy(g)}${festive(g)}${choices(g)}${wireRow(g)}${wedding(g)}${planTabs(v)}${open}${news}${risen}${townNews}
     ${savingRow(g)}

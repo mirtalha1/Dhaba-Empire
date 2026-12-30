@@ -45,9 +45,10 @@ export const eventHelp = (e: TownEvent, things: readonly string[]): string => he
 export const likesOn = (usual: readonly number[], e: TownEvent | null): Recipe =>
   usual.map((v, i) => Math.max(1, Math.min(5, v + (e ? e.likes[i] : 0)))) as Recipe;
 
+/** Which way each bar of the cup leans today: 1 for more than usual, -1 for less, 0 for the usual. */
+export const leansToday = (weather: Weather, e: TownEvent | null = null): Recipe =>
+  WEATHER_WANTS[weather].map((v, i) => Math.max(-1, Math.min(1, v - WEATHER_WANTS.clear[i] + (e ? e.likes[i] : 0)))) as Recipe;
+
 /** The town's usual cup, moved by this weather and any town event, each bar by at most one step. */
 export const weatherLikes = (usual: readonly number[], weather: Weather, e: TownEvent | null = null): Recipe =>
-  usual.map((v, i) => {
-    const shift = WEATHER_WANTS[weather][i] - WEATHER_WANTS.clear[i] + (e ? e.likes[i] : 0);
-    return Math.max(1, Math.min(5, v + Math.max(-1, Math.min(1, shift))));
-  }) as Recipe;
+  usual.map((v, i) => Math.max(1, Math.min(5, v + leansToday(weather, e)[i]))) as Recipe;

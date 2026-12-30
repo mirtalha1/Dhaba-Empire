@@ -355,7 +355,18 @@ canvas.copy[data-copy^="market"] { width: auto; max-width: 100%; max-height: 170
 /* the sky at the head of the morning's plan */
 .fore { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: start; }
 .fore img { width: 40px; height: 40px; image-rendering: pixelated; }
-.fore .intro { font-size: 14px; line-height: 1.25; }
+.fore .want { margin: 0; color: var(--gold); font-weight: 700; line-height: 1.25; }
+/* who is coming and what can be served, side by side */
+.mark { flex: none; width: 21px; height: 21px; image-rendering: pixelated; }
+.glance { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.glance span { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 8px; background: var(--card); }
+.glance b { font: 400 23px/1 "Jersey 15", system-ui, sans-serif; }
+.glance .tight b { color: #ff9aa8; }
+.today-line { margin: 0; color: var(--soft); }
+.today-line b { color: var(--ink); }
+.today-goal { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.shelf.thing > .mark { align-self: center; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* the cup's rows sit close, so that milk, tea, sugar and brewing are all in reach on a phone */
 #panel .steps.cup { gap: 3px; }
 #panel .steps.cup .pips button { height: 34px; }

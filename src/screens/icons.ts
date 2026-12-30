@@ -36,3 +36,14 @@ const SKY: Record<Weather, Paint> = {
 
 export const skyIcon = (weather: Weather): string => paint(weather, 20, SKY[weather]);
 export const coinIcon = (): string => paint('coin', 12, (r) => { disc(r, 6, 6, 6, DGOLD); disc(r, 6, 6, 5, GOLD); r(4, 3, 1, 6, '#fff3b0'); });
+
+const CREAM = '#eef3f5', SKIN = '#c98b5e', TEAL = '#7fc9bd', RED = '#e2352f', WOOD = '#c9853f', DWOOD = '#8a5226';
+/** The four small pictures of the morning's plan: who is coming, what can be served, the day's goal and something new. */
+const MARKS = {
+  people: (r) => { r(5, 1, 4, 1, '#3a2a30'); r(4, 2, 6, 2, '#3a2a30'); r(4, 4, 6, 3, SKIN); r(5, 7, 4, 1, SKIN); r(3, 8, 8, 1, TEAL); r(2, 9, 10, 4, TEAL); r(6, 9, 2, 4, CREAM); },
+  cup: (r) => { r(4, 0, 1, 2, '#b9c6cd'); r(7, 1, 1, 2, '#b9c6cd'); r(2, 4, 8, 7, CREAM); r(3, 5, 6, 2, WOOD); r(10, 5, 2, 1, CREAM); r(11, 6, 1, 2, CREAM); r(10, 8, 2, 1, CREAM); r(3, 11, 6, 1, CREAM); r(1, 12, 10, 1, '#a9bccb'); },
+  flag: (r) => { r(3, 1, 1, 12, DWOOD); r(2, 0, 3, 1, GOLD); r(4, 2, 8, 5, RED); r(10, 4, 2, 1, '#12494b'); r(4, 6, 8, 1, '#a81f2a'); r(1, 13, 5, 1, DWOOD); },
+  box: (r) => { r(1, 4, 12, 9, WOOD); r(1, 4, 12, 2, '#e0a35c'); r(1, 12, 12, 1, DWOOD); r(6, 4, 2, 9, RED); r(4, 1, 2, 3, RED); r(8, 1, 2, 3, RED); r(6, 2, 2, 2, GOLD); },
+} satisfies Record<string, Paint>;
+export type Mark = keyof typeof MARKS;
+export const markIcon = (mark: Mark): string => paint(`mark-${mark}`, 14, MARKS[mark]);
