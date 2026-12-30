@@ -24,6 +24,7 @@ Mir chose: good days earn more stars; reading the day is clearly worth it; days 
 - **Forecast** (`passers`, `buyers`, `wantedCups` in `rules/game.ts`): reckoned from the same sums as the street, not from yesterday's sales. It now knows the day's cup, things just bought, and people who leave the line. Stock-up keeps a 12% margin; the promise does not include it.
 - **Crowd**: days 4 to 7 from 0.85 to 1.15, and 1.2 on days 8 to 14 so that day 8 is not a step down. Week 2 is not reviewed yet.
 - **First convoy**: 1.75 times the usual (`FIRST_BIG_DAY`), and day 3 is never rainy.
+- **Seating** (Mir: benches should be high priority): a wooden bench, Rs 600, from step 1 (day 4 at the soonest), on standing places 0 and 2. It is covered in rain and makes way for the third charpai. Sitting now matters on every seat (`SEAT` in `content/economy.ts`): people enjoy the cup more, buy more snacks, stay longer, and each seat lets a good day add 8% more stars. When there is a line, people keep to their own side, so one person on the bench does not block those who may not stand beside them.
 - **Prices**: radio 1,700, board 1,000, kettle 1,400, burner 1,000. The "keep some for stock" warning counts the extra people a thing brings.
 - **Expectations changed**: lowest daily sales 5 to 10 cups (tighter); empty shopping mornings in 21 from 5 to 6 (looser: 1 of 24 pretend stalls reaches 6). Tests that held old prices or the old forecast were updated.
 

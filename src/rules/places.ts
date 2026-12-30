@@ -14,14 +14,18 @@ export const WAIT: readonly Spot[] = [{ x: -35, y: 9 }, { x: -51, y: 5 }, { x: 8
 /** Where someone stands to drink, in front of those waiting and between them. There is nowhere to sit yet. */
 export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -10, y: 22 }, { x: 25, y: 23 }, { x: -27, y: 22 }, { x: 58, y: 22 }, { x: 75, y: 22 }];
 /**
- * Once there is a charpai, the people at these standing spots sit on it. `gate` is the way round its end: nobody
+ * Once there is a bench or a charpai, the people at these standing spots sit on it. `gate` is the way round its end: nobody
  * walks through a cot, they come to it past one end and along its front.
  */
 export const COTS = [
   { thing: 'charpai', spots: [3, 1], from: -38, to: -6, gate: { x: -2, y: 26 } },
   { thing: 'charpai2', spots: [4, 5], from: 51, to: 81, gate: { x: 47, y: 26 } },
   { thing: 'charpai3', spots: [0, 2], from: 1, to: 31, gate: { x: -2, y: 26 } },
+  { thing: 'bench', spots: [0, 2], from: 1, to: 31, gate: { x: -2, y: 26 } },
 ] as const;
+/** The seats that are out: in rain only those under the tarpaulin, and the bench makes way for the third charpai. */
+export const seatsOut = (things: readonly string[], wet: boolean): (typeof COTS)[number][] =>
+  COTS.filter((cot) => things.includes(cot.thing) && !(cot.thing === 'bench' && things.includes('charpai3')) && (!wet || (COVERED.includes(cot.thing) && things.includes('tarp'))));
 /** The tarpaulin reaches over the two at the sides. The third is stood up whenever it rains. */
 export const COVERED: readonly string[] = ['charpai', 'charpai2'];
 

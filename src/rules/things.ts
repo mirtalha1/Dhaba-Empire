@@ -1,4 +1,5 @@
 // What the small things on the stall add up to.
+import { seatsOut } from './places.ts';
 import { BLENDS, BLEND_LIFT, BREWS, CROWD, GAS, GUR, IN_POT, MOOD, NIMBU_HEAT, ON_TOP, FAMILY, MORNING, SOURS, SPICES, STEPS, TARP, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
 import type { DishId } from './dishes.ts';
 import { serves } from './sides.ts';
@@ -43,6 +44,8 @@ export interface Perks {
   tarp: boolean;
   /** There is a hall upstairs, and families come to sit in it. */
   families?: boolean;
+  /** The drinking places that have a seat. */
+  seats?: readonly number[];
   /** Stars the name stands above what the cup earns, for what has been done for the town. */
   name?: number;
 }
@@ -51,7 +54,7 @@ export interface Perks {
  * What is of use in this weather: in the rain the charpais are stood up out of the wet, so they bring nobody in,
  * unless the tarpaulin is over them.
  */
-export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai3' && (owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'))));
+export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai3' && id !== 'bench' && (owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'))));
 
 /** How many of the usual come out in this weather. */
 export function peopleIn(weather: Weather, perks: Perks): number {
@@ -91,6 +94,8 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     out.wage += t.wage ?? 0;
     out.cheaper += t.cheaper ?? 0;
   }
+  const seats = seatsOut(owned, false).flatMap((cot) => cot.spots as readonly number[]);
+  if (seats.length) out.seats = seats;
   out.pour = staffed / kettle;
   if (out.more > CROWD.full) out.more = CROWD.full * (out.more / CROWD.full) ** CROWD.past;
   if (out.sides.includes('nimbu')) out.heat = Math.max(out.heat, NIMBU_HEAT);

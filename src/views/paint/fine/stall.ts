@@ -646,6 +646,25 @@ export function paintFineCharpai(c: Ctx, x: number, width: number, front: number
   });
 }
 
+/** A plain bench: one thick plank on two pairs of legs, its seat as high as a charpai's. `front` is the line its front legs stand on. */
+export function paintFineBench(c: Ctx, x: number, width: number, front: number, d: number): void {
+  new Pen(c, d).oval(x + width / 2, front - 0.4, width / 2 + 1, 1.8, 'rgba(42,20,48,.28)');
+  edged(c, d, (p) => {
+    // the back legs, and the rail that ties the two ends together
+    for (const at of [x + 4, x + width - 5.6]) p.rect(at, front - 7, 1.6, 5, C.dwood);
+    p.rect(x + 4, front - 3.4, width - 8, 1, C.dwood);
+    // the plank, seen a little from above: planed wood with its grain, two nails at each end and a knot
+    p.poly([[x + 1.4, front - 9.4], [x + width - 1.4, front - 9.4], [x + width, front - 5.6], [x, front - 5.6]], C.lwood);
+    for (const [y, a, z] of [[8.4, 3, 18], [7.4, 8, 27], [6.6, 2, 13]] as const) p.line([[x + a, front - y], [x + Math.min(width - 2, z), front - y]], 0.35, C.wood);
+    p.oval(x + width * 0.68, front - 7.9, 1, 0.5, C.dwood);
+    for (const at of [x + 4.6, x + width - 5]) for (const y of [8.5, 6.7]) p.rect(at, front - y, 0.6, 0.6, '#3b2a24');
+    // its front edge, and the front legs set a little apart at the foot
+    p.rect(x, front - 5.7, width, 1.7, C.wood);
+    p.rect(x, front - 4.5, width, 0.5, C.dwood);
+    for (const [at, foot] of [[x + 3.4, x + 2.6], [x + width - 5.4, x + width - 4.6]]) p.poly([[at, front - 4], [at + 2, front - 4], [foot + 2, front], [foot, front]], C.wood);
+  });
+}
+
 /** A tarpaulin over a charpai, on two bamboos that stand at its front corners, high enough to clear a sitter's head. */
 export function paintFineTarp(c: Ctx, x: number, width: number, front: number, d: number): void {
   const top = front - 40;

@@ -1,4 +1,4 @@
-import { NAME, PRICE, ROAD_LIKES, SWELL } from '../content/economy.ts';
+import { NAME, PRICE, ROAD_LIKES, SEAT, SWELL } from '../content/economy.ts';
 
 export type Recipe = [milk: number, patti: number, sugar: number];
 export const PARTS = ['milk', 'patti', 'sugar'] as const;
@@ -32,8 +32,8 @@ export const starCap = (served = 0): number => (SWELL.find(([at]) => served < at
 /** How much of the most a morning can add this one earned: none for a poor day, all of it for a very good one. */
 export const dayWorth = (happiness: number): number => Math.min(1, Math.max(0, (happiness - NAME.poorDay) / (NAME.fineDay - NAME.poorDay)));
 
-export const starsAfter = (stars: number, happiness: number, name = 0, served = 0): number => {
+export const starsAfter = (stars: number, happiness: number, name = 0, served = 0, seats = 0): number => {
   const target = Math.min(5, Math.max(0, happiness * 5.6 - 0.3 + name));
-  const move = Math.min(starCap(served) * dayWorth(happiness), Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
+  const move = Math.min(starCap(served) * dayWorth(happiness) * (1 + seats * SEAT.known), Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
   return Math.min(5, Math.max(0, stars + move));
 };

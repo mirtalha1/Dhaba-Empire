@@ -3,7 +3,7 @@ import { thelaAt } from './paint/fine/thela.ts';
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import { sipsTaken, spotOf, type Customer, type Morning } from '../rules/morning.ts';
-import { BODY, besideSpot, COTS, COVERED, endFor, FRONT, TABLE, wayRound } from '../rules/places.ts';
+import { BODY, besideSpot, COTS, seatsOut, endFor, FRONT, TABLE, wayRound } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
 import type { CityId } from '../content/cities.ts';
@@ -1084,7 +1084,7 @@ export class Street extends Phaser.Scene {
 
   /** Whether a cot is there and out on its legs. */
   private isOut(cot: (typeof COTS)[number]): boolean {
-    return this.things.includes(cot.thing) && (this.weather !== 'rain' || (COVERED.includes(cot.thing) && this.things.includes('tarp')));
+    return seatsOut(this.things, this.weather === 'rain').includes(cot);
   }
 
   /** Which cot the person in this place sits on, if there is one there. */

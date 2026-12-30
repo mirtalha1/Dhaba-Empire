@@ -381,6 +381,28 @@ for (const [name, width, height, dpr, touch] of sizes.filter(([s]) => !onlySize 
   }
 
   // ---- 3. A customer at the right counter end under every roof: thatch, tin and the brick room's tin roof ----
+  // two people sit on the wooden bench, on it and not in it, and it is put away in rain
+  if (!only || only === 'bench') {
+    const page = await open(width, height, dpr, touch);
+    await start(page, { seed: 4, day: 10, weather: 'clear', things: ['slate', 'garland', 'matka', 'bench'], extra: { served: 160, stars: 1 } });
+    let seen = 0, inside = 0, crowded = 0, shot = false;
+    for (let i = 0; i < 140; i++) {
+      await page.waitForTimeout(250);
+      const now = await page.evaluate(() => ({ sit: window.chaiCheck.sitting(), inside: window.chaiCheck.inACot() + window.chaiCheck.inTheTable(), over: window.__dhabaStreet.overlaps().length, phase: window.chaiCheck.state().phase }));
+      if (now.phase !== 'open') break;
+      seen = Math.max(seen, now.sit); inside += now.inside; crowded += now.over;
+      if (now.sit === 2 && !shot) { shot = true; await page.screenshot({ path: `shots/stage-${name}-bench.png` }); }
+    }
+    if (seen !== 2) problems.push(`${name} bench: ${seen} people sat on it at once, not two`);
+    if (inside) problems.push(`${name} bench: someone walked through a seat or the table`);
+    if (crowded) problems.push(`${name} bench: people stood on one another`);
+    await page.evaluate(() => { window.chaiCheck.state().game.phase = 'before'; window.chaiCheck.state().game.morning = null; window.chaiCheck.day(11, 'rain'); });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `shots/stage-${name}-bench-rain.png` });
+    console.log(`${name} bench: ${seen} sat at once, ${inside} walked through it, ${crowded} overlaps`);
+    await page.close();
+  }
+
   if (!only || only === 'roof') {
     for (const [roof, suffix] of [['chhappar', ''], ['tin', '-tin'], ['pakka', '-pakka']]) {
       const page = await open(width, height, dpr, touch);

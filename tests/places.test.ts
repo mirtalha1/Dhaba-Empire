@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BODY, COTS, ENDS, FRONT, RETURN, STAND, WAIT, tooClose } from '../src/rules/places.ts';
+import { BODY, COTS, ENDS, FRONT, RETURN, seatsOut, STAND, WAIT, tooClose } from '../src/rules/places.ts';
 import { ROOM } from '../src/views/layout.ts';
+import { newGame, nextDay, offeredNow, run, stockAndOpen, type Game } from '../src/rules/game.ts';
+import { inUse, perksOf, type ThingId } from '../src/rules/things.ts';
 
 // Mir: "some wait behind the stall on the wfield? or wall i cant tell what it is".
 test('every place to wait, stand, take a cup or put one down is in front of the table', () => {
@@ -34,4 +36,33 @@ test('the queue and the stall fit the room the picture leaves them', () => {
   assert.ok(WAIT.every((s) => s.y < 26), 'no waiting place is out in the road');
   assert.ok(WAIT.length >= 6, 'there is still an overflow place on each side for a full queue');
   assert.ok(BODY.x > 11.5 && BODY.y > 4, 'the body metric covers the drawn kameez and a step');
+});
+
+// Mir: "shoudnt having some benches for seating high proiroty for a chaidhaba?"
+test('the bench comes in the first week, seats two, is put away in rain and makes way for the third charpai', () => {
+  const g = { ...newGame(1, 0), day: 3, served: 70, phase: 'done' } as Game;
+  assert.ok(!offeredNow(g).some((t) => t.id === 'bench'), 'a bare start');
+  nextDay(g);
+  assert.ok(offeredNow(g).some((t) => t.id === 'bench'), 'on sale from day 4');
+  assert.deepEqual(perksOf(['bench']).seats, [0, 2]);
+  assert.equal(perksOf(inUse(['bench', 'tarp'], 'rain')).seats, undefined);
+  assert.deepEqual(seatsOut(['bench', 'charpai', 'charpai2', 'charpai3'], false).map((s) => s.thing), ['charpai', 'charpai2', 'charpai3']);
+});
+
+test('whoever sits enjoys the cup more, and a stall with seats makes its name faster', () => {
+  const played = (things: ThingId[]) => {
+    let glad = 0, sold = 0, stars = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const g: Game = { ...newGame(seed, 0), day: 5, cash: 9000, served: 160, things: ['slate', ...things] };
+      g.settings = { ...g.settings, recipe: [3, 4, 3], price: 55 };
+      assert.ok(stockAndOpen(g));
+      const m = g.morning!;
+      while (g.phase === 'open') run(g, 1);
+      glad += m.tally.happiness; sold += m.tally.sold; stars += g.stars;
+    }
+    return { glad: glad / sold, stars: stars / 30 };
+  };
+  const stood = played([]), sat = played(['bench']);
+  assert.ok(sat.glad > stood.glad + 0.02, `${sat.glad} against ${stood.glad}`);
+  assert.ok(sat.stars > stood.stars * 1.1, `${sat.stars} against ${stood.stars}`);
 });

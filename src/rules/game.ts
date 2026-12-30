@@ -12,7 +12,7 @@ import { FAME, note, type Notebook } from './notebook.ts';
 import type { DishId } from './dishes.ts';
 import { DISHES } from '../content/dishes.ts';
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
-import { AWAY, BREWS, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, MOOD, MORNING, NAME, PAKORA, PRICE, RUNNER, SNACK, SPICES, START_CASH, UDHAAR_CUPS, THINGS, DAY } from '../content/economy.ts';
+import { AWAY, BREWS, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, MOOD, SEAT, MORNING, NAME, PAKORA, PRICE, RUNNER, SNACK, SPICES, START_CASH, UDHAAR_CUPS, THINGS, DAY } from '../content/economy.ts';
 import { STAND } from './places.ts';
 import { comingNext, cupLift, inUse, newThing, offered, peopleIn, perksOf, spiceCost, stepsBy, type Came, type Spice, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
@@ -349,7 +349,7 @@ function wanted(g: Game): Larder {
   const cups = likelyCups(g), sky = weatherOf(g), pot = g.settings.masala ?? [], hunger = weekday(g.day).food ?? 1;
   const perks = perksOf(g.things), odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null, hunger);
   // what is sent out in a tray or a deg takes its spices, but buys nothing on the side
-  const here = cups - awayCups(g);
+  const here = (cups - awayCups(g)) * (1 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * (SEAT.hungry - 1));
   const sides = Object.fromEntries(perks.sides.map((id) => [SIDES[id].good, here * odds[id]!]));
   return { ...sides, packet: perks.snacks ? here * Math.min(1, SNACK.odds[sky] * hunger) : 0, ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
@@ -413,11 +413,14 @@ export function fetchIce(g: Game): boolean {
  * How many may want a cup today: as many as came the last time, with those who found the pot empty, allowing for
  * what sort of day that was and what sort this is.
  */
+/** The share of the drinking places with a seat. */
+const seatedShare = (perks: { seats?: readonly number[] }): number => (perks.seats?.length ?? 0) / STAND.length;
+
 /** How many cups the hands, the kettle and the standing places can get through in a day like this. */
 export function canServe(g: Game): number {
   const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
   const perk = todaysPerks(g), pour = perk.pour / BREWS[g.settings.brew ?? 'normal'].speed;
-  const seat = (MORNING.drink * (1 - MORNING.takeaway)) / STAND.length;
+  const seat = (MORNING.drink * (1 - MORNING.takeaway) * (1 + seatedShare(perk) * (SEAT.stays - 1))) / STAND.length;
   return Math.max(0, Math.floor(shape.seconds / Math.max(pour, seat)));
 }
 
@@ -454,7 +457,7 @@ export function expectedGiveUps(g: Game): number {
   return Math.max(0, Math.round(wanted - serve)) + Math.round(Math.min(wanted, serve) * lineLeaves(g));
 }
 /** The share of a day's buyers likely to leave the line: few when the kettle keeps up with ease, more as it nears its limit. */
-const lineLeaves = (g: Game): number => 0.2 * Math.min(1, wantedCups(g) / Math.max(1, canServe(g))) ** 2;
+const lineLeaves = (g: Game): number => 0.27 * Math.min(1, wantedCups(g) / Math.max(1, canServe(g))) ** 2;
 /** What is stocked over the cups expected, since no two days on the road are quite alike. */
 const SPARE_CUPS = 1.12;
 
@@ -487,8 +490,8 @@ export function dayForecast(g: Game): DayForecast {
   const lift = cupLift({ masala: g.settings.masala, sweet: g.settings.sweet, brew: g.settings.brew }, weatherOf(g));
   const taste = Math.min(1, tasteOf(g.settings.recipe, likes) + lift);
   const fair = fairPrice(g.settings.recipe, g.stars, likes) * (1 + LIFT[starsOf(g.made, 'chai')]) * town.fair * (event?.fair ?? 1);
-  const happy = MOOD.cup * taste + MOOD.price * value(g.settings.price, fair) + MOOD.wait * 0.6;
-  const perk = todaysPerks(g), next = starsAfter(g.stars, happy, perk.name, g.served ?? 0);
+  const happy = MOOD.cup * taste + MOOD.price * value(g.settings.price, fair) + MOOD.wait * 0.6 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * SEAT.glad;
+  const perk = todaysPerks(g), next = starsAfter(g.stars, happy, perk.name, g.served ?? 0, perk.seats?.length ?? 0);
   return { stop, serve, cups, takings, stars: Math.round((next - g.stars) * 100) / 100, minutes: Math.round(shape.seconds / 60) };
 }
 

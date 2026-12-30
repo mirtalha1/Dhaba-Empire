@@ -5,7 +5,7 @@ import { watchGoal, type DayGoal } from './goals.ts';
 import type { Visit } from './visits.ts';
 import { PEOPLE, type Who } from '../content/characters.ts';
 import { IFTAR_RUSH } from '../content/calendar.ts';
-import { GOODS, ICE, MOOD, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
+import { GOODS, ICE, MOOD, SEAT, FAMILY, MORNING, BREWS, SNACK } from '../content/economy.ts';
 import { festivalById, type FestivalId } from './calendar.ts';
 import { DAY_RUSH, NIGHT_RUSH, dayRush, hourAt, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
@@ -411,8 +411,11 @@ function freePlace(m: Morning, c: Customer, kind: Place['kind']): Place | null {
   const open = list.map((spot, index) => ({ spot, index })).filter(({ spot, index }) =>
     !held.some((o) => o.place!.kind === kind && o.place!.index === index) && proper(m, c, spot) && (kind === 'wait' || proper(m, c, ENDS[endFor(spot)])));
   if (!open.length) return null;
+  const quiet = kind === 'stand' && m.customers.filter((o) => o !== c && (o.stage === 'waiting' || o.stage === 'thinking' || o.stage === 'coming')).length < 1;
   const rank = ({ spot, index }: { spot: Spot; index: number }) =>
-    friends.length ? Math.min(...friends.map((f) => apartBy(f, spot))) : (endFor(spot) === (c.woman ? 'right' : 'left') ? 0 : 100) + index;
+    // friends keep together; when it is quiet anyone takes a seat before standing, and when there is a line people
+    // keep to their own side, so that one person in the middle does not hold up everyone who may not stand beside them
+    friends.length ? Math.min(...friends.map((f) => apartBy(f, spot))) : (quiet && m.perks.seats?.includes(index) ? -200 : 0) + (endFor(spot) === (c.woman ? 'right' : 'left') ? 0 : 100) + index;
   const best = open.reduce((a, b) => (rank(b) < rank(a) ? b : a));
   return { kind, index: best.index };
 }
@@ -533,6 +536,9 @@ const wellMade = (m: Morning, id: string, taste: number): void => {
   if (taste >= GOOD_CUP) (m.tally.made ??= {})[id] = (m.tally.made[id] ?? 0) + 1;
 };
 
+/** Whether they drink on a bench or a charpai. */
+export const isSeated = (m: Morning, c: Customer): boolean => !c.takeaway && !c.family && c.place?.kind === 'stand' && !!m.perks.seats?.includes(c.place.index);
+
 /** The price and the cup are read here, when the chai is poured, so a change counts from the next cup. */
 function serve(m: Morning, c: Customer, out: Happening[]): void {
   const { price, sweet, brew } = m.settings, pot = potOf(m), lift = cupLift({ masala: pot, sweet, brew }, m.weather);
@@ -558,14 +564,15 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   const taste = theirs ? (away === 0 ? 1 : away === 1 ? 0.7 : 0.3) : Math.min(1, tasteOf(recipe, day.likes) + lift);
   wellMade(m, 'chai', taste);
   const waited = Math.max(0, 1 - c.queued / (m.perks.patience * 1.5));
-  m.tally.happiness += MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited;
+  const seated = isSeated(m, c);
+  m.tally.happiness += Math.min(1, MOOD.cup * taste + MOOD.price * value(price, fair) + MOOD.wait * waited + (seated ? SEAT.glad : 0));
   c.served = true;
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
   // the dice are only thrown for a rusk when there is a jar to sell from. A side made the way the day wants is taken
   // by more, and one made badly is grumbled about
   const eats = (id: DishId, odds: number, good: Extra): boolean => {
     const what = 10 + SIDE_IDS.indexOf(id) * 2;
-    if (!(theirDie(m, c, what) < odds * (c.family ? FAMILY.hungry : 1) && take(m, good))) return false;
+    if (!(theirDie(m, c, what) < odds * (c.family ? FAMILY.hungry : seated ? SEAT.hungry : 1) && take(m, good))) return false;
     const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
     if (grumble && theirDie(m, c, what + 1) < DISH_PULL.grumble) aside = [grumble];
     return true;
@@ -573,7 +580,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   let aside: readonly string[] | null = null;
   const hunger = weekday(m.weekday ?? 1).food ?? 1;
   if (m.perks.rusk && eats('rusk', m.perks.rusk * hunger * dishPull('rusk', m.settings, m.weather, m.event ?? null) * askPull('rusk', m.settings), 'rusk')) countSide(m.tally, 'rusk', askOver('rusk', m.settings));
-  if (m.perks.snacks && theirDie(m, c, 2) < Math.min(1, SNACK.odds[m.weather] * hunger) && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
+  if (m.perks.snacks && theirDie(m, c, 2) < Math.min(1, SNACK.odds[m.weather] * hunger * (seated ? SEAT.hungry : 1)) && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
   // one plate and one second drink at the most, and a kulfi on top
   const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null, hunger), had = new Set<Course>();
   for (const id of SIDE_IDS) {
@@ -625,7 +632,7 @@ function shut(m: Morning, out: Happening[]): void {
 /** What the morning so far has made of the stall's name. */
 function verdictOf(m: Morning): number {
   const t = m.tally, judged = t.sold + t.tooDear + t.poorCup + t.gaveUp;
-  return judged ? starsAfter(m.stars, (t.happiness + t.gaveUp * MOOD.longLine) / (t.sold + t.gaveUp + (t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name, m.served ?? 0) : m.stars;
+  return judged ? starsAfter(m.stars, (t.happiness + t.gaveUp * MOOD.longLine) / (t.sold + t.gaveUp + (t.tooDear + t.poorCup) * MOOD.turnedAway), m.perks.name, m.served ?? 0, m.perks.seats?.length ?? 0) : m.stars;
 }
 
 /** The name at closing, with what the day's choices added. */
@@ -766,7 +773,7 @@ function stepOne(m: Morning, out: Happening[]): void {
         const cup = m.tally.guests?.find((g) => g.who === c.who);
         if (cup && c.says) cup.line = c.says.text;
       }
-      if (c.t >= MORNING.drink * (c.family ? FAMILY.sits : 1)) leave(c);
+      if (c.t >= MORNING.drink * (c.family ? FAMILY.sits : isSeated(m, c) ? SEAT.stays : 1)) leave(c);
     }
     // someone taking an empty glass back may have to wait for a busy end of the table to clear
     else if (c.stage === 'leaving' && c.t >= MORNING.walkOut + (c.served && !c.takeaway ? MORNING.returnGrace : 0)) move(c, 'gone');

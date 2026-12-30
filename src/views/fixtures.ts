@@ -8,7 +8,7 @@ import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
+import { paintFineBench, paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -60,8 +60,14 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it. In the
   // rain they are stood on end against the table: the first at its right end, the second at its left. The third, which
   // the tarpaulin does not reach, leans beside the first
-  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 15 };
-  COTS.filter((cot) => has(cot.thing)).forEach((cot) => {
+  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { bench: 0, charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 15 };
+  COTS.filter((cot) => has(cot.thing) && !(cot.thing === 'bench' && has('charpai3'))).forEach((cot) => {
+    // the plain bench is set out on dry days, and goes under a sheet against the table on wet ones
+    if (cot.thing === 'bench') {
+      if (rain) add('bench-covered', b + 2.7, (c, d) => paintFineCover(c, l.stall.x + 9, b + 2.7, 30, 8, d));
+      else add('bench', b + 21, (c, d) => paintFineBench(c, l.stall.x + cot.from, cot.to - cot.from, b + 21, d));
+      return;
+    }
     const front = b + 21, dry = tarp && COVERED.includes(cot.thing);
     if (dry) add(`${cot.thing}-tarp`, front, (c, d) => paintFineTarp(c, l.stall.x + cot.from, cot.to - cot.from, front, d));
     if (rain && !dry) add(`${cot.thing}-stood${tarp ? '-in' : ''}`, b + 2.5, (c, d) => paintFineStoodCot(c, stand[cot.thing], b + 2.5, d, dress.seat));
