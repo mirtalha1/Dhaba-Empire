@@ -665,6 +665,25 @@ export function paintFineBench(c: Ctx, x: number, width: number, front: number, 
   });
 }
 
+/** The low table by the bench: an old school desk with its legs cut down, a steel jug and two glasses on it. */
+export function paintFineMez(c: Ctx, x: number, width: number, front: number, d: number): void {
+  new Pen(c, d).oval(x + width / 2, front - 0.4, width / 2 + 1, 1.6, 'rgba(42,20,48,.28)');
+  edged(c, d, (p) => {
+    for (const at of [x + 1.6, x + width - 3]) p.rect(at, front - 6, 1.3, 4.6, C.dwood);
+    p.poly([[x + 1, front - 10], [x + width - 1, front - 10], [x + width, front - 6.4], [x, front - 6.4]], C.lwood);
+    p.line([[x + 2, front - 8.8], [x + width - 3, front - 8.8]], 0.35, C.wood);
+    p.line([[x + 3, front - 7.5], [x + width - 2, front - 7.5]], 0.35, C.wood);
+    p.rect(x, front - 6.5, width, 1.6, C.wood);
+    for (const at of [x + 0.8, x + width - 2.6]) p.rect(at, front - 5, 1.8, 5, C.wood);
+  });
+  edged(c, d, (p) => {
+    p.poly([[x + 2.6, front - 13.8], [x + 5.4, front - 13.8], [x + 6, front - 8.8], [x + 2, front - 8.8]], '#c3d0d6');
+    p.rect(x + 2.6, front - 13.8, 0.7, 4.6, '#eef4f6');
+    p.line([[x + 5.6, front - 13], [x + 7, front - 12], [x + 6, front - 10]], 0.5, '#8fa0a8');
+    for (const at of [x + 7.8, x + 9.8]) p.rect(at, front - 10.6, 1.4, 2.2, '#dff4f0');
+  });
+}
+
 /** A tarpaulin over a charpai, on two bamboos that stand at its front corners, high enough to clear a sitter's head. */
 export function paintFineTarp(c: Ctx, x: number, width: number, front: number, d: number): void {
   const top = front - 40;

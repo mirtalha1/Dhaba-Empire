@@ -19,7 +19,7 @@ export type Group = (typeof GROUPS)[number]['id'];
 
 const GROUP_OF: Record<string, Group> = {
   rusks: 'kitchen', packets: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen', freezer: 'kitchen', tawa: 'kitchen', nimbu: 'kitchen', qehwa: 'kitchen', samosa: 'kitchen', kabab: 'kitchen', kulfi: 'kitchen',
-  matka: 'comfort', radio: 'comfort', bench: 'comfort', bench2: 'comfort', charpai: 'comfort', charpai2: 'comfort', charpai3: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
+  matka: 'comfort', radio: 'comfort', bench: 'comfort', bench2: 'comfort', mez: 'comfort', charpai: 'comfort', charpai2: 'comfort', charpai3: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
   nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers', nasreen2: 'helpers', bashir2: 'helpers', guddu2: 'helpers', nasreen3: 'helpers', bashir3: 'helpers', guddu3: 'helpers',
   tarpal: 'building', chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
 };
@@ -192,7 +192,7 @@ export const tryFocus = (id: string | null): 'road' | 'stall' => (id && !TRY_ROA
  * Nasreen Apa 700 for 3,000, electricity 1,500 for 6,000 and a roof. The benches bring stars. Hands come once people are
  * leaving the line: on a quiet stall their wage is more than they bring.
  */
-const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'packets', 'bench', 'charpai', 'nasreen', 'chhappar', 'meter', 'burner', 'bench2', 'tin'];
+const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'packets', 'bench', 'charpai', 'nasreen', 'chhappar', 'meter', 'burner', 'mez', 'bench2', 'tin'];
 const HANDS: readonly string[] = ['guddu', 'bashir', 'kettle'];
 /** This many leaving the line in a day are worth a pair of hands. */
 export const BUSY = 14;

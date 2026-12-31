@@ -6,11 +6,11 @@ import type { Earned } from '../rules/earned.ts';
 import type { Deed } from '../rules/visits.ts';
 import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
-import { sameAsPage, spiceSuits } from '../rules/notebook.ts';
+import { pageKey, sameAsPage, spiceSuits, type Entry as Page } from '../rules/notebook.ts';
 import { DISHES, KINDS } from '../content/dishes.ts';
-import { isBought, kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
+import { dishLeans, isBought, kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
 import { LIFT, starsOf, toNext } from '../rules/dishstars.ts';
-import { askRange, fairSide, serves, sidePrice } from '../rules/sides.ts';
+import { anyWant, askRange, fairSide, serves, sidePrice } from '../rules/sides.ts';
 import { goalSoFar, goalText } from '../rules/goals.ts';
 import { drawOf, lifeOf, pieceById } from '../rules/decor.ts';
 import { LIFE_FULL } from '../content/decor.ts';
@@ -50,7 +50,7 @@ import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visiting
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
-import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
+import { asked, stillWanted, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, eveningOf, eventOf, goals, managers, newToday, nextPart, priceOfThing, type Manager } from '../rules/game.ts';
 import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pageToday, provenToday, shortages, pricesOf, stockQuote, weatherOf, dayForecast, whyComing, whyServe, type Why, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
@@ -621,13 +621,23 @@ const boughtRows = (g: Game): string => serves(g.things).filter(isBought).map((i
 
 function whose(have: readonly DishId[]): string {
   const chip = (id: DishId | 'chai', name: string) => `<button data-cook="${id}" class="${cooking === id ? 'on' : ''}" aria-pressed="${cooking === id}">${name}</button>`;
-  return `<div class="pot many"><span>Recipe for</span><div>${chip('chai', 'Chai')}${have.map((id) => chip(id, DISHES[id].name)).join('')}</div></div>`;
+  return `<div class="pot many${have.length > 2 ? ' full' : ''}"><span>Recipe for</span><div>${chip('chai', 'Chai')}${have.map((id) => chip(id, DISHES[id].name)).join('')}</div></div>`;
 }
 
 /** The stars a dish has earned, and how far the next one is. */
 function starRow(g: Game, id: string): string {
   const stars = starsOf(g.made, id), next = toNext(g.made, id);
   return `<p class="soft stars-of"><span aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span> ${next ? `${next.have.toLocaleString('en-US')} of ${next.need.toLocaleString('en-US')} good ${id === 'chai' ? 'cups of chai' : 'plates'} to the next star. It sells for ${Math.round(LIFT[stars + 1] * 100)}% more.` : `The best on this road. It sells for ${Math.round(LIFT[3] * 100)}% more.`}</p>`;
+}
+
+/** What people want of a dish today, as the sky and the day lean it, and what was learnt the last time: a direction, never how far. */
+function dishHint(g: Game, id: DishId): string {
+  const parts = partsOf(id, g.settings), lean = dishLeans(id, g.settings, weatherOf(g), eventOf(g)?.id ?? null), page = pageToday(g)?.dishes?.[id];
+  const more = (way: number) => parts.filter((_, i) => lean[i] === way).map((x) => x.name.toLowerCase());
+  const bits = [more(1).length ? `more ${more(1).join(' and ')}` : '', more(-1).length ? `less ${more(-1).join(' and ')}` : ''].filter(Boolean);
+  if (!anyWant(id, weatherOf(g))) return `<p class="soft">Nobody asks for ${DISHES[id].name.toLowerCase()} in this weather.</p>`;
+  const last = page?.found ? 'You know this recipe' : page?.clue ? `Last time: ${page.clue[1] ? 'less' : 'more'} ${parts[page.clue[0]]?.name.toLowerCase()}` : '';
+  return `<p class="want dish">People want ${bits.length ? bits.join(', ') : `${DISHES[id].name.toLowerCase()} as usual`}${last ? `<span class="last">${last}</span>` : ''}</p>`;
 }
 
 function dishControls(g: Game, id: DishId): string {
@@ -638,7 +648,7 @@ function dishControls(g: Game, id: DishId): string {
     return `<button data-kind="${id}.${k}" class="${kindOf(s, id) === k ? 'on' : ''}" aria-pressed="${kindOf(s, id) === k}"${ok ? '' : ' disabled'}>${kind.name}${ok ? '' : ` (${kind.lacking})`}</button>`;
   }).join('')}</div></div>${kindSuits(id, s, weatherOf(g), eventOf(g)?.id ?? null) ? '<p class="soft">This kind suits today.</p>' : ''}` : '';
   const ask = askRow(g, id, 'Price');
-  return `<div class="steps">${kinds}${rows}${ask}</div><p class="soft">${DISHES[id].tip} The closer to what today wants, the more people take it.</p>${starRow(g, id)}`;
+  return `${dishHint(g, id)}<div class="steps">${kinds}${rows}${ask}</div>${starRow(g, id)}`;
 }
 
 /** How long it is left to brew. */
@@ -803,14 +813,14 @@ const spoilsWord = (id: Extra): string => (id === 'lemon' ? 'go soft' : id === '
 function pantry(g: Game): string {
   const shelf = shelfNow(g), jars = larderNow(g), way = cupGoods(g.settings.sweet);
   const m = g.phase === 'open' ? g.morning : null;
-  const ready = cupsReady(g), likely = likelyCups(g), lack = shortages(g);
+  const ready = m ? cupsFrom(shelf, g.settings.recipe, g.settings.sweet) : cupsReady(g), likely = stillWanted(g), lack = shortages(g);
   // the same share of what is left over that the day's end takes from the milk and the jars
   const room = roomOf(g.things) - (m?.lent ?? 0), kept = coldKept((shelf.milk * GOODS.milk.step) / 1000, jars);
   const sours = roomOf(g.things) > 0 && kept > room ? SOURS * (1 - Math.max(0, room) / kept) : perksOf(g.things).sours;
   const turned = m ? Math.min(shelf.milk, m.turns ?? 0) : 0;
   const milkGone = Math.floor((shelf.milk - turned) * sours) + turned;
   const summaryTag = ready < likely ? `<span class="tag warn">Short by ${cups(likely - ready)}</span>` : lack?.extras.length ? '<span class="tag warn">Sides short</span>' : '<span class="tag">Enough</span>';
-  const summary = `<p class="soft">Shelf covers <b>${cups(ready)}</b> · about <b>${likely}</b> may want one. ${summaryTag}</p>`;
+  const summary = `<p class="soft">Shelf covers <b>${cups(ready)}</b> · about <b>${likely}</b> ${m ? 'more ' : ''}may want one. ${summaryTag}</p>`;
   const goods = stocked(g).map((id) => {
     const i = way.indexOf(id), makes = i < 0 ? null : Math.floor(shelf[id] / g.settings.recipe[i]);
     // once the day is over, the night's share has already been taken
@@ -959,6 +969,13 @@ function daybook(g: Game, leaf: number): string {
     <p class="soft">This week: ${rupees(w.now)}.${w.before === null ? '' : ` Last week: ${rupees(w.before)}.`} Best day: day ${best.d}, ${rupees(best.made)}.</p></div>`;
 }
 
+/** The dishes on a page: which are known, and which are not right yet. */
+function dishWords(p: Page): string {
+  const all = Object.entries(p.dishes ?? {}) as [DishId, { found?: boolean }][], name = (x: [DishId, unknown]) => DISHES[x[0]].name.toLowerCase();
+  const got = all.filter(([, d]) => d.found).map(name), not = all.filter(([, d]) => !d.found).map(name);
+  return `${got.length ? ` <b>★ ${got.join(', ')}.</b>` : ''}${not.length ? ` Not right yet: ${not.join(', ')}.` : ''}`;
+}
+
 /** What the notebook holds: the best recipe served in each kind of weather, and the blends with a name. */
 function notebookRow(g: Game): string {
   const pages = Object.entries(g.book?.pages ?? {}).flatMap(([key, p]) => {
@@ -966,7 +983,7 @@ function notebookRow(g: Game): string {
     return p ? [[`${TODAY[sky][0]}${event ? `, ${eventById(event).name.toLowerCase()}` : ''}`, p] as const] : [];
   });
   if (!pages.length) return '<div class="note"><h3>Recipe notebook</h3><p class="soft">Serve ten cups and what you made goes in here, a page for each kind of weather.</p></div>';
-  const rows = pages.map(([day, p]) => `<p><b>${day}${p.found ? ' ★' : ''}.</b> ${cupWords(p)}${p.found ? '' : ' Not right yet.'}</p>`).join('');
+  const rows = pages.map(([day, p]) => `<p><b>${day}${p.found ? ' ★' : ''}.</b> ${cupWords(p)}${p.found ? '' : ' Not right yet.'}${dishWords(p)}</p>`).join('');
   const famous = g.book!.famous.length ? `<p><b>Asked for by name:</b> ${g.book!.famous.join(', ')}.</p>` : '<p class="soft">Some pairs of spices have a name. Serve one and see who asks for it.</p>';
   return `<div class="note"><h3>Recipe notebook</h3>${rows}${famous}</div>`;
 }
@@ -1118,13 +1135,32 @@ const deedRow = (d: Deed): string => {
   return `<p><span>${d.text}</span>${fx}</p>`;
 };
 /** The kind of day a recipe was found for, such as "Fog" or "Clear, truck convoy". */
-const foundDay = (g: Game, day: number): string => {
+const foundDay = (g: Game, day: number, what = 'cup'): string => {
   const event = eventOf(g, day);
-  return `The best cup for: ${TODAY[weatherFor(day, g.seed)][0].toLowerCase()}${event?.likes.some((v) => v) ? `, ${event.name.toLowerCase()}` : ''}`;
+  return `The best ${what} for: ${TODAY[weatherFor(day, g.seed)][0].toLowerCase()}${event?.likes.some((v) => v) ? `, ${event.name.toLowerCase()}` : ''}`;
 };
 
 /** What the day itself made: the box at night against the morning, leaving out what was bought for the stall or put by. */
 const madeToday = (r: Report): number => r.after - r.before + (r.fitted ?? 0) + (r.potted ?? 0) + (r.kameti?.paid ?? 0) - (r.kameti?.got ?? 0);
+
+/** What was wrong with the food today, in a line under what was wrong with the cup. */
+function dishLesson(g: Game, day: number): string {
+  const page = g.book?.pages[pageKey(weatherFor(day, g.seed), eventOf(g, day)?.id)];
+  const bits = sides(g).flatMap((id) => {
+    const d = page?.dishes?.[id], sold = id === 'pakora' ? g.report!.pakora : id === 'lassi' ? g.report!.lassi : id === 'pink' ? g.report!.pink : id === 'naan' ? g.report!.naan : g.report!.sides?.[id];
+    return sold && d?.clue ? [`${DISHES[id].name}: ${d.clue[1] ? 'less' : 'more'} ${partsOf(id, g.settings)[d.clue[0]]?.name.toLowerCase()}`] : [];
+  });
+  return bits.length ? `<p class="lesson food">${bits.join(' · ')}</p>` : '';
+}
+
+/** Those with a name who wanted another cup than the one they got, with the way to make them their own. */
+function ownCups(g: Game): string {
+  const off = (g.report!.guests ?? []).filter((c) => c.off > 0 && c.line);
+  return off.slice(0, 2).map((c) => {
+    const p = PEOPLE[c.who];
+    return `<button class="person" data-do="page.${c.who}">${face(c.who)}<span><b>${p.name} wants ${p.woman ? 'her' : 'his'} own cup</b><small>“${c.line}”</small></span></button>`;
+  }).join('');
+}
 
 /** How the day went. */
 function result(v: View): string {
@@ -1138,9 +1174,12 @@ function result(v: View): string {
     <div class="glance"><span>${mark('cup')}sold <b>${r.sold}</b></span><span${gone > r.sold / 2 ? ' class="tight"' : ''}>${mark('gone')}walked off <b>${gone}</b></span><span${made < 0 ? ' class="tight"' : ''}><img class="mark" src="${typeof document === 'undefined' ? '' : coinIcon()}" alt="">made <b>${signed(made, rupees(Math.abs(made)))}</b></span><span${stars < -0.004 ? ' class="tight"' : ''}>${mark('star')}stars <b>${signed(stars, Math.abs(stars).toFixed(2))}</b></span></div>
     ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
     ${r.found ? `<div class="found">${mark('cup')}<span><b>Recipe found!</b><small>${foundDay(g, r.day)}. It is in your notebook.</small></span></div>` : ''}
+    ${(r.dishes ?? []).map((id) => `<div class="found">${mark('cup')}<span><b>Recipe found!</b><small>${foundDay(g, r.day, DISHES[id].name.toLowerCase())}. It is in your notebook.</small></span></div>`).join('')}
     <p class="lesson">${r.advice}</p>
+    ${dishLesson(g, r.day)}
     ${r.goal ? `<p class="goal today-goal">${mark('flag')}<span class="sr">${r.goal.met ? 'Goal met: ' : 'Goal not met: '}</span><span>${r.goal.text}</span> <span class="reward">${r.goal.met ? `✓ +${rupees(r.reward ?? 0)}` : 'missed'}</span></p>` : ''}
     <p class="goal today-goal"><img class="mark" src="${typeof document === 'undefined' ? '' : skyIcon(sky)}" alt=""><span>Tomorrow: ${TODAY[sky][0].toLowerCase()}${event ? `, ${event.name.toLowerCase()}` : ''}</span></p>
+    ${ownCups(g)}
     ${cards(v)}
     ${r.copy ? `<p class="note story">${r.copy}</p>` : ''}
     ${r.deeds?.length ? `<div class="deeds">${r.deeds.map(deedRow).join('')}</div>` : ''}
@@ -1166,7 +1205,7 @@ function result(v: View): string {
       ${r.pink ? row('Pink chai', `+ ${rupees(r.pink)}`) : ''}
       ${r.naan ? row('Naan', `+ ${rupees(r.naan)}`) : ''}
       ${r.baba ? row('Baba Karam Din’s share', `+ ${rupees(r.baba)}`) : ''}
-      ${Object.entries(r.sides ?? {}).map(([id, v]) => row(`${DISHES[id as DishId].name} sold`, `+ ${rupees(v)}`)).join('')}
+      ${Object.entries(r.sides ?? {}).map(([id, v]) => row(`${id === 'paratha' ? 'Parathas' : DISHES[id as DishId].name} sold`, `+ ${rupees(v)}`)).join('')}
       ${r.ice ? row('Ice for the matka', `− ${rupees(r.ice)}`) : ''}
       ${r.reward ? row('Goal met', `+ ${rupees(r.reward)}`) : ''}
       ${r.repaid ? row('Paid back by the driver', `+ ${rupees(r.repaid)}`) : ''}
@@ -1220,7 +1259,7 @@ export function actHtml(v: View): string {
     if (action) return action;
   }
   if (v.tab !== 'today' || v.person || v.reading || v.khata) return '';
-  const f = dayForecast(g), { cost, udhaar, cups: made } = stockQuote(g), brings = Math.min(f.takings, Math.round((made * g.settings.price) / 10) * 10) + f.food, stocking = cost > 0 || udhaar > 0, sure = provenToday(g);
+  const f = dayForecast(g), { cost, udhaar, cups: made } = stockQuote(g), brings = Math.min(f.takings, Math.round((made * g.settings.price) / 10) * 10) + Math.round((f.food * Math.min(1, made / Math.max(1, f.cups))) / 10) * 10, stocking = cost > 0 || udhaar > 0, sure = provenToday(g);
   const bits = [
     ...(udhaar > 0 ? [`${cups(UDHAAR_CUPS)} on udhaar`] : []),
     ...(cost > 0 ? [`${rupees(cost)} to stock`] : []),

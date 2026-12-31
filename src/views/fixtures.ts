@@ -1,14 +1,14 @@
 // What stands at the stall and on it, for a given set of things and decorations, with how far forward each is. The
 // street draws these, and the shop takes its pictures from the same list, so a picture shows what you will get.
 import { paintFineThela } from './paint/fine/thela.ts';
-import { benchGone, COTS, COVERED } from '../rules/places.ts';
+import { benchGone, MEZ, COTS, COVERED } from '../rules/places.ts';
 import type { DecorKind } from '../content/decor.ts';
 import type { Ctx } from './paint/draw.ts';
 import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineBench, paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineTarpal, paintFineTarpalPoles, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
+import { paintFineBench, paintFineMez, paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineTarpal, paintFineTarpalPoles, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -66,6 +66,7 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   // rain they are stood on end against the table: the first at its right end, the second at its left. The third, which
   // the tarpaulin does not reach, leans beside the first
   const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { bench: 0, bench2: 0, charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 15 };
+  if (has('mez')) add(rain ? 'mez-covered' : 'mez', b + MEZ.front!, (c, d) => (rain ? paintFineCover(c, l.stall.x + MEZ.from + 1, b + MEZ.front!, MEZ.to - MEZ.from - 2, 10, d) : paintFineMez(c, l.stall.x + MEZ.from, MEZ.to - MEZ.from, b + MEZ.front!, d)));
   const benches = ['bench', 'bench2'].filter((id) => has(id) && !benchGone(id, things));
   COTS.filter((cot) => has(cot.thing) && !benchGone(cot.thing, things)).forEach((cot) => {
     // the plain bench is set out on dry days, and goes under a sheet against the table on wet ones

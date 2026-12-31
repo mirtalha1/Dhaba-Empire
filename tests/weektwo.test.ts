@@ -2,11 +2,17 @@
 // save for; the same kind of day two in a row at most.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answerVisit, asked, buyThing, dayForecast, eventOf, expectedGiveUps, newGame, nextDay, offeredNow, run, stockAndOpen, stockQuote, weatherOf, type Game } from '../src/rules/game.ts';
+import { stillWanted, change, answerVisit, asked, buyThing, dayForecast, eventOf, expectedGiveUps, newGame, nextDay, offeredNow, run, stockAndOpen, stockQuote, weatherOf, type Game } from '../src/rules/game.ts';
 import { ASIDE } from '../src/rules/morning.ts';
 import { weatherLikes } from '../src/rules/events.ts';
 import { ROAD_LIKES } from '../src/content/economy.ts';
 import { BUSY, bigNext, nextBuy, saveFor } from '../src/rules/shop.ts';
+import { WAIT_LINES } from '../src/content/lines.ts';
+import { linesAt, weatherLines } from '../src/rules/morning.ts';
+import { pageKey } from '../src/rules/notebook.ts';
+import { wantOf } from '../src/rules/dishes.ts';
+import { inUse, perksOf } from '../src/rules/things.ts';
+import { ENDS, MEZ, STAND, WAIT } from '../src/rules/places.ts';
 import { SAME_RUN, weatherFor } from '../src/rules/weather.ts';
 import { festivalOn } from '../src/rules/calendar.ts';
 import { STORIES } from '../src/content/crew.ts';
@@ -136,4 +142,94 @@ test('the button that changes the cup is named for the whole menu once more than
   // and what it opens has every one of them
   const open = words(['rusks', 'nasreen', 'nimbu'], true);
   for (const has of ['data-cup=', 'data-ask="rusk.1"', 'data-cook="pakora"', 'data-cook="nimbu"', 'from the next order']) assert.ok(open.includes(has), has);
+});
+
+// Mir: "recipe for pakoras doesnt have the best mechanism that chai does"
+test('a dish has a hint, a clue and a best recipe to earn, and the plan never gives it away', () => {
+  const g = stall(4, [...MANY], { day: 12 });
+  const sky = weatherOf(g), event = eventOf(g)?.id ?? null, want = wantOf('pakora', g.settings, sky, event);
+  g.settings = { ...g.settings, dishes: { pakora: want.map((v) => (v > 3 ? 1 : 5)) } };
+  const before = JSON.stringify([dayForecast(g), stockQuote(g)]);
+  g.settings = { ...g.settings, dishes: { pakora: [...want] } };
+  assert.equal(JSON.stringify([dayForecast(g), stockQuote(g)]), before, 'the bars of an untried dish move nothing');
+  // served wrong, it says which way; served right, it is found
+  const wrong = want.map((v, i) => (i ? v : v > 3 ? v - 2 : v + 2));
+  g.settings = { ...g.settings, dishes: { pakora: wrong } };
+  best(g); g.settings.dishes = { pakora: wrong }; play(g);
+  const page = g.book!.pages[pageKey(sky, event)]!;
+  assert.deepEqual(page.dishes!.pakora!.clue, [0, want[0] > 3 ? 0 : 1]);
+  assert.match(panelHtml(view(g)), /Pakoray: (more|less) mirch/);
+  const again = { ...stall(4, [...MANY], { day: 12 }), book: g.book } as Game;
+  best(again); again.settings.dishes = { pakora: wrong };
+  assert.match(panelHtml({ ...view(again), plan: 'menu' }), /./);
+  again.settings.dishes = { pakora: [...want] }; play(again);
+  assert.ok(again.book!.pages[pageKey(sky, event)]!.dishes!.pakora!.found);
+  assert.ok(again.report!.dishes!.includes('pakora'));
+  assert.match(panelHtml(view(again)), /The best pakoray for:/);
+});
+
+test('a dish set right at the last minute is not counted as proven', () => {
+  const g = stall(4, [...MANY], { day: 12 }), want = wantOf('pakora', g.settings, weatherOf(g), eventOf(g)?.id ?? null);
+  best(g); g.settings.dishes = { pakora: want.map((v) => (v > 3 ? 1 : 5)) };
+  assert.ok(stockAndOpen(g));
+  while ((g.phase as string) === 'open') { if (g.morning!.due.length < 2 && g.settings.dishes!.pakora![0] !== want[0]) change(g, { ...g.settings, dishes: { pakora: [...want] } }); run(g, 0.5); if (asked(g)) answerVisit(g, false); }
+  assert.ok(!g.report!.dishes?.includes('pakora'));
+});
+
+// Mir: "nobody is shown buying from karam din or pakoray"
+test('whoever buys something to eat is known to have it, and those with a plate from the cart have time to fetch it', () => {
+  const g = stall(2, MANY, { day: 12, baba: { told: 8, in: true, asked: 0 } } as Partial<Game>);
+  best(g);
+  const ate: Record<string, number> = {}, seen = new Set<number>();
+  let took = 0;
+  assert.ok(stockAndOpen(g));
+  while ((g.phase as string) === 'open') {
+    for (const h of run(g, 0.5)) if (h.type === 'ate') { ate[h.what] = (ate[h.what] ?? 0) + 1; took += h.rupees; seen.add(h.id); assert.ok(g.morning!.customers.find((c) => c.id === h.id)?.ate ?? true); }
+    if (asked(g)) answerVisit(g, false);
+  }
+  assert.ok(ate.pakora > 3 && ate.baba > 1 && ate.packet > 3, JSON.stringify(ate));
+  const r = g.report!;
+  assert.equal(took, (r.pakora ?? 0) + (r.rusks ?? 0) + (r.snacks ?? 0) + Object.values(r.sides ?? {}).reduce((a, v) => a + v, 0));
+});
+
+// Mir: "a table along with bench and charpai should be available to buy"
+test('a table by the bench makes those who sit order more, and is of no use in the rain', () => {
+  assert.ok(offeredNow(stall(1, FEW)).some((t) => t.id === 'mez') && !offeredNow(stall(1, ['slate'])).some((t) => t.id === 'mez'));
+  assert.ok(perksOf(['bench', 'mez']).table);
+  assert.ok(!perksOf(inUse(['bench', 'mez'], 'rain')).table);
+  const food = (things: string[]) => { let all = 0; for (let seed = 1; seed <= 25; seed++) { const g = stall(seed, things, { day: 10 }); best(g); play(g); const r = g.report!; all += (r.pakora ?? 0) + (r.rusks ?? 0) + (r.snacks ?? 0); } return all / 25; };
+  assert.ok(food([...MANY, 'mez']) > food(MANY) * 1.05);
+  // nobody's place or way to the counter is under it
+  for (const s of [...WAIT, ...STAND, ENDS.left, ENDS.right]) assert.ok(s.x + 6 < MEZ.from || s.x - 6 > MEZ.to || s.y < MEZ.back! || s.y > MEZ.front!, JSON.stringify(s));
+});
+
+test('a regular who got the wrong cup is named at the end of the day, with the way to make their own', () => {
+  const g = stall(1, FEW, { day: 6 });
+  g.settings = { ...g.settings, recipe: [3, 3, 3] };
+  play(g);
+  assert.ok(g.report!.guests!.some((c) => c.who === 'master' && c.off > 0));
+  assert.match(panelHtml(view(g)), /data-do="page\.master"[^]*Master Akram wants his own cup/);
+});
+
+test('what the stories say of Nasreen Apa is so: her sister gets through about half the plates', () => {
+  const plates = (away: boolean) => { let n = 0; for (let seed = 1; seed <= 12; seed++) { const g = stall(seed, MANY, { crew: { hands: { nasreen: { n: 9, beat: 2, at: 9, gone: away ? 5 : 0, owes: 0, glad: 0, sulk: 0, log: '', asked: 0 } }, told: 0, next: 999, turn: 0 } } as unknown as Partial<Game>); best(g); play(g); n += g.report!.pakora ?? 0; } return n; };
+  const share = plates(true) / plates(false);
+  assert.ok(share > 0.35 && share < 0.6, `${share}`);
+});
+
+test('nobody wishes for what is there, or complains of what is not so', () => {
+  const said = (things: string[]) => weatherLines('rain', perksOf(things as never)).join('|');
+  assert.match(said([]), /Chhat daal lo/);
+  for (const cover of ['tarpal', 'chhappar']) assert.doesNotMatch(said([cover]), /Chhat daal lo|Paani chai mein/);
+  assert.doesNotMatch(weatherLines('dust', perksOf([])).join('|'), /chhat ur/);
+  assert.ok(linesAt(WAIT_LINES, 10).some((l) => l.includes('shaam')) && !linesAt(WAIT_LINES, 20).some((l) => l.includes('shaam')));
+});
+
+test('while open, the pantry counts only those still to come', () => {
+  const g = stall(3, MANY);
+  best(g);
+  assert.ok(stockAndOpen(g));
+  const all = stillWanted(g);
+  while (g.morning!.due.length > 15) { run(g, 1); if (asked(g)) answerVisit(g, false); }
+  assert.ok(stillWanted(g) < all * 0.4, `${stillWanted(g)} of ${all}`);
 });

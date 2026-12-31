@@ -66,6 +66,7 @@ export const THINGS = [
   { id: 'bench', step: 1, rupees: 600, name: 'A wooden bench', bringer: 'A carpenter from the adda knocks together a plain bench for tired drivers.', does: 'Two can sit, and your name grows faster. They enjoy the cup more and eat more with it. Put away in rain.', more: 1.03, patience: 6 },
   { id: 'bench2', step: 1, rupees: 800, name: 'A second bench', bringer: 'The carpenter is back with the first one’s twin, made from the same plank.', does: 'Two more can sit, beside the table. Put away in rain.', more: 1.02, patience: 3, needs: 'bench' },
   { id: 'charpai', step: 2, rupees: 1200, name: 'A charpai', bringer: 'A village carpenter carries in a charpai, for people to sit and drink.', does: 'Many more people stop, and two more can sit. Some tip. In rain it’s put away unless you have a tarpaulin.', more: 1.25, tip: 0.04, patience: 4 },
+  { id: 'mez', step: 2, rupees: 900, name: 'A table for the benches', bringer: 'The carpenter saws the legs off an old school desk, so plates have somewhere to stand.', does: 'People who sit order more food, and tip more. A low wooden table with a jug of water, beside the bench. Covered with a sheet in rain.', tip: 0.03, needs: 'bench' },
   { id: 'chhappar', step: 2, rupees: 2500, name: 'Thatch roof on four posts', bringer: 'The village thatcher puts a thatch roof on four posts for rainy days.', does: 'Shade and a dry place, so more people stop on any day. Few stay away in rain, and lamps can hang from it.', rain: 0.9, more: 1.05 },
   { id: 'nasreen', step: 2, rupees: 3000, name: 'Nasreen Apa and her karahi', bringer: 'Nasreen Apa from the next gali asks to fry pakoray beside your stove.', does: 'She fries pakoray beside you for Rs 350 a day. They sell best in rain and fog, and she brings her own cover for the rain.', pakora: 1 },
   { id: 'laltain', step: 2, rupees: 900, name: 'A laltain on a stick', bringer: 'A lantern seller hangs a laltain on a stick, lit before sunrise.', does: 'A few more people stop. Lit before sunrise, so the early ones see you.', more: 1.01 },
@@ -264,6 +265,8 @@ export const MORNING = {
   walkOut: 5,
   /** Seconds more for someone taking an empty glass back before they may leave: they wait for a busy end to clear. */
   returnGrace: 2,
+  /** Seconds more for someone who stops at Baba Karam Din's cart on the way. */
+  cart: 4,
   /** How long someone waits in line before giving up. */
   patience: 24,
   /** Seconds for the runner to go to the market and bring more back. */
@@ -297,7 +300,7 @@ export const FAMILY = {
  * with it, and how much longer they stay in the place.
  * `known`: a stall where people can sit is talked of more, so a good day may add this much more to its name for each seat.
  */
-export const SEAT = { glad: 0.25, hungry: 1.3, stays: 1.3, known: 0.08 } as const;
+export const SEAT = { glad: 0.25, hungry: 1.3, table: 1.65, stays: 1.3, known: 0.08 } as const;
 
 /** How many of the usual passers-by come in each weather. Cold brings people to the kettle; rain keeps most at home. */
 export const WEATHER_PEOPLE = { clear: 1, fog: 1.15, rain: 0.45, heat: 0.7, dust: 0.7 } as const;

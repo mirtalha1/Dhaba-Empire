@@ -58,6 +58,7 @@ import { giveDay, handOf, hear as hearOut, hiredCrew, isOff } from './rules/crew
 import type { Weather } from './rules/weather.ts';
 import { KEY, cloudDoc, parse, pasteStall, readLocal, stallText, syncCloud, writeLocal } from './save.ts';
 import { TODAY, actHtml, panelHtml, setCooking, tabName, tabsHtml, updateLive, type PlanTab, type StockTab, type Tab, type View, inAisle, type Aisle } from './screens/panel.ts';
+import { DISHES } from './content/dishes.ts';
 import { dishWith, plainKind, type DishId, type Kinded } from './rules/dishes.ts';
 import { CART_ROOM, ROOM, SMALLEST } from './views/layout.ts';
 import { Street, type Focus } from './views/street.ts';
@@ -1053,12 +1054,15 @@ const place = (el: HTMLElement, x: number, y: number) => {
 const inSight = (x: number, y: number) => x * zoom > -8 && x * zoom < scene.clientWidth - covered + 8 && y * zoom > 0 && y * zoom < scene.clientHeight;
 
 const hit = (a: DOMRect, b: DOMRect): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-function coin(h: Extract<Happening, { type: 'paid' }>): void {
+function coin(h: Extract<Happening, { type: 'paid' }>, ate: readonly Extract<Happening, { type: 'ate' }>[] = []): void {
   const at = street.headOf(h.id);
   if (!at || !inSight(at.x, at.y)) return;
   const el = document.createElement('div');
   el.className = 'coin';
-  el.textContent = !h.rupees ? `+Rs ${h.tip} tip` : h.tip ? `+Rs ${h.rupees} and Rs ${h.tip} tip` : `+Rs ${h.rupees}`;
+  const own = ate.filter((x) => x.rupees), all = h.rupees + own.reduce((a, x) => a + x.rupees, 0);
+  el.textContent = !h.rupees ? `+Rs ${h.tip} tip` : h.tip ? `+Rs ${all} and Rs ${h.tip} tip` : `+Rs ${all}`;
+  // what they had with it
+  if (own.length) el.append(Object.assign(document.createElement('small'), { textContent: own.map((x) => (x.what === 'packet' ? 'packet' : DISHES[x.what as DishId].name.toLowerCase())).join(', ') }));
   over.append(el);
   place(el, at.x, at.y + 6 * street.unit);
   // keep the coin off the words or coins already there
@@ -1212,7 +1216,8 @@ function tick(seconds: number): void {
   const family = new Set((g.morning?.customers ?? []).filter((c) => c.family).map((c) => c.id)), tray = paid.filter((h) => family.has(h.id));
   const heard = paid.filter((h) => !family.has(h.id));
   if (tray.length) heard.push({ ...tray[0], rupees: tray.reduce((n, h) => n + h.rupees, 0), tip: tray.reduce((n, h) => n + h.tip, 0) });
-  if (heard.length <= 3) heard.forEach(coin);
+  const ate = happened.filter((h) => h.type === 'ate');
+  if (heard.length <= 3) heard.forEach((h) => coin(h, ate.filter((x) => x.id === h.id)));
   if (heard.length && heard.length <= 3) sound.play('coin');
   if ((g.phase as string) === 'done') {
     sound.play('close');

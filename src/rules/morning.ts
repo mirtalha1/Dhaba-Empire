@@ -13,7 +13,7 @@ import { dishComplaint, dishPull, dishTaste, type DishId } from './dishes.ts';
 import { GOOD_CUP, LIFT, type Made } from './dishstars.ts';
 import { askOver, askPull, countSide, SIDE_IDS, SIDES, sideOdds, sidePrice, type Course } from './sides.ts';
 import { DISH_PULL } from '../content/dishes.ts';
-import { cupLift, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
+import { cupLift, seatHungry, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
 import { eventById, weatherLikes, type EventId, type TownEvent } from './events.ts';
 import { weekday } from './week.ts';
 import { MATCH_RUSH } from '../content/events.ts';
@@ -31,6 +31,9 @@ import type { Weather } from './weather.ts';
 export type Stage = 'coming' | 'water' | 'thinking' | 'waiting' | 'pouring' | 'drinking' | 'leaving' | 'gone';
 /** A spot in one of the two lists in places.ts. */
 export type Place = { kind: 'wait' | 'stand'; index: number };
+
+/** Something eaten beside the chai: one of your dishes, a snack packet, or a plate from Baba Karam Din's cart. */
+export type Ate = DishId | 'packet' | 'baba';
 
 export interface Customer {
   id: number;
@@ -59,6 +62,8 @@ export interface Customer {
   cold?: boolean;
   /** Has stepped aside: there is a place, but beside a stranger, so they wait for a better one. */
   aside?: boolean;
+  /** What they are eating with it. */
+  ate?: Ate;
   /** Has already left something when you had a word. */
   tipped?: boolean;
   /** One of a family that sits upstairs. They take no place at the stall. */
@@ -149,6 +154,8 @@ export interface Morning {
   low?: boolean;
   /** Where the count stood when the chai was last changed with the stall open. */
   newCup?: { sold: number; grumbles: Tally['grumbles'] };
+  /** How many of each dish had been sold when its recipe was last changed today. */
+  newDish?: Partial<Record<DishId, number>>;
   /** Trays still to go to the bazaar, those that have gone, and how long the stove is still on one. */
   trays?: Tray[];
   sent?: Sent[];
@@ -241,6 +248,7 @@ export interface Arrival {
 
 export type Happening =
   | { type: 'paid'; id: number; rupees: number; tip: number }
+  | { type: 'ate'; id: number; what: Ate; rupees: number }
   | { type: 'said'; id: number }
   | { type: 'finished' };
 
@@ -440,7 +448,7 @@ const guestOf = (m: Morning, c: Customer): Guest | undefined => m.guests?.find((
 
 /** The lines a customer may say at this hour: the morning's own words only before noon. */
 export function linesAt(lines: readonly string[], hour: number): readonly string[] {
-  return hour >= 12 ? lines.filter((line) => !line.startsWith('Subah ')) : lines;
+  return lines.filter((line) => !(hour >= 12 && line.startsWith('Subah ')) && !(hour >= 18 && line.includes('shaam ho jaaye')));
 }
 
 /** Says one of these lines: one not said yet if there is one, else the one said longest ago. */
@@ -487,10 +495,15 @@ export function weatherLines(weather: Exclude<Weather, 'clear'>, perks: Perks, c
   return WEATHER_LINES[weather].filter((line) =>
     !(perks.pakora > 0 && line.startsWith('Pakoray '))
     && !(perks.lassi > 0 && line.startsWith('Lassi '))
-    && !(perks.roof && line.startsWith('Chhat '))
+    // a tarpal keeps the cup dry as well as a roof does
+    && !((perks.roof || perks.covered) && (line.startsWith('Chhat daal') || line.startsWith('Paani chai mein')))
+    && !(!perks.roof && line.includes('chhat ur'))
     // with iced water standing in the matka, nobody asks whether there is cold water
     && !(cold && line === 'Thanda paani hai?'));
 }
+
+/** What is said on leaving the line. Nobody calls it long with hardly anyone in it. */
+const waitLines = (m: Morning): readonly string[] => (m.customers.filter((o) => o.stage === 'waiting').length >= 4 ? WAIT_LINES : WAIT_LINES.filter((l) => l !== 'Itni lambi line!'));
 
 /** Small talk, which half the time is about the weather when there is some. */
 const coldWater = (m: Morning): boolean => m.ice !== undefined && ((m.ice ?? 0) > 0 || (m.tally.drank ?? 0) > 0);
@@ -585,15 +598,21 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   // by more, and one made badly is grumbled about
   const eats = (id: DishId, odds: number, good: Extra): boolean => {
     const what = 10 + SIDE_IDS.indexOf(id) * 2;
-    if (!(theirDie(m, c, what) < odds * (c.family ? FAMILY.hungry : seated ? SEAT.hungry : 1) && take(m, good))) return false;
+    if (!(theirDie(m, c, what) < odds * (c.family ? FAMILY.hungry : seated ? seatHungry(m.perks) : 1) && take(m, good))) return false;
     const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
     if (grumble && theirDie(m, c, what + 1) < DISH_PULL.grumble) aside = [grumble];
+    has(id, sidePrice(id, m.settings));
     return true;
   };
   let aside: readonly string[] | null = null;
+  // a plate shows more than a rusk, and a rusk more than a packet
+  const has = (what: Ate, rupees: number): void => {
+    if (!c.ate || c.ate === 'packet' || c.ate === 'rusk') c.ate = what;
+    out.push({ type: 'ate', id: c.id, what, rupees });
+  };
   const hunger = weekday(m.weekday ?? 1).food ?? 1;
   if (m.perks.rusk && eats('rusk', m.perks.rusk * hunger * dishPull('rusk', m.settings, m.weather, m.event ?? null) * askPull('rusk', m.settings), 'rusk')) countSide(m.tally, 'rusk', askOver('rusk', m.settings));
-  if (m.perks.snacks && theirDie(m, c, 2) < Math.min(1, SNACK.odds[m.weather] * hunger * (seated ? SEAT.hungry : 1)) && take(m, 'packet')) m.tally.snacks = (m.tally.snacks ?? 0) + 1;
+  if (m.perks.snacks && theirDie(m, c, 2) < Math.min(1, SNACK.odds[m.weather] * hunger * (seated ? seatHungry(m.perks) : 1)) && take(m, 'packet')) { m.tally.snacks = (m.tally.snacks ?? 0) + 1; has('packet', SNACK.price); }
   // one plate and one second drink at the most, and a kulfi on top
   const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null, hunger), had = new Set<Course>();
   for (const id of SIDE_IDS) {
@@ -604,7 +623,7 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
     wellMade(m, id, dishTaste(id, m.settings, m.weather, m.event ?? null));
   }
   // Baba Karam Din's plate is taken in place of one of yours
-  if (m.baba && !had.has('plate') && theirDie(m, c, 3) < m.baba.odds) m.tally.baba = (m.tally.baba ?? 0) + 1;
+  if (m.baba && !had.has('plate') && theirDie(m, c, 3) < m.baba.odds) { m.tally.baba = (m.tally.baba ?? 0) + 1; has('baba', 0); }
   const food = m.festival && hasRecipe(m.festival) ? m.festival : null, sky = m.weather, event = m.event ?? null;
   if (m.festival && m.ready && theirDie(m, c, 4) < (festivalById(m.festival).prep?.odds ?? 0) * (food ? feastPull(food, m.settings, sky, event) : 1)) {
     m.tally.extras = (m.tally.extras ?? 0) + 1;
@@ -742,7 +761,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       if (c.family) {
         const theirs = m.customers.some((o) => o !== c && o.party === c.party && o.stage === 'waiting');
         if (m.turned?.includes(c.party) || (!theirs && m.customers.filter((o) => o.stage === 'waiting' && !o.family).length >= FAMILY.line)) {
-          if (!m.turned?.includes(c.party) && throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
+          if (!m.turned?.includes(c.party) && throwDie(m) < MOOD.sayAway) say(m, c, waitLines(m), out);
           if (!m.turned?.includes(c.party)) {
             (m.turned ??= []).push(c.party);
             const f = (m.tally.fams ??= { came: 1, up: 0 });
@@ -764,7 +783,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       }
       if (!spot) {
         m.tally.gaveUp++;
-        if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
+        if (throwDie(m) < MOOD.sayAway) say(m, c, waitLines(m), out);
         delete c.aside;
         leave(c);
         continue;
@@ -779,7 +798,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       c.queued += STEP;
       if (c.queued > m.perks.patience * (c.family ? FAMILY.waits : 1) && !c.who) {
         m.tally.gaveUp++;
-        if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
+        if (throwDie(m) < MOOD.sayAway) say(m, c, waitLines(m), out);
         leave(c);
       }
     } else if (c.stage === 'pouring' && c.t >= pourOf(m)) {
@@ -797,7 +816,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       if (c.t >= MORNING.drink * (c.family ? FAMILY.sits : isSeated(m, c) ? SEAT.stays : 1)) leave(c);
     }
     // someone taking an empty glass back may have to wait for a busy end of the table to clear
-    else if (c.stage === 'leaving' && c.t >= MORNING.walkOut + (c.served && !c.takeaway ? MORNING.returnGrace : 0)) move(c, 'gone');
+    else if (c.stage === 'leaving' && c.t >= MORNING.walkOut + (c.served && !c.takeaway ? MORNING.returnGrace : 0) + (c.ate === 'baba' ? MORNING.cart : 0)) move(c, 'gone');
   }
   // a tray for a shop is made on the same stove, so while it brews the line waits
   if (m.brewing) m.brewing = Math.max(0, m.brewing - STEP);

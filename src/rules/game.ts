@@ -2,19 +2,19 @@
 // saved as it stands. No drawing and no page code.
 import { coldKept, roomOf, runningOf, wireOf, type Wired } from './power.ts';
 import { FREEZER_ICE, SOURS } from '../content/economy.ts';
-import { sideOdds, SIDES, sidePrice, SIDE_IDS, takenFor } from './sides.ts';
+import { sideOdds, SIDES, sidePrice, SIDE_IDS, soldOf, takenFor } from './sides.ts';
 import { brought, workNight, type Town } from './town.ts';
 import { bookShadi, cardTomorrow, degTray, type Deg, type Shadi } from './shadi.ts';
 import { TOWN_LINES, type WorkId } from '../content/town.ts';
 import { babaDish, babaOpens, babaShare, babaStage, type BabaState } from './baba.ts';
 import { BABA } from '../content/baba.ts';
-import { FAME, note, pageKey, sameChai, type Entry, type Notebook } from './notebook.ts';
-import type { DishId } from './dishes.ts';
+import { FAME, note, pageKey, sameChai, sameDish, type Entry, type Notebook } from './notebook.ts';
+import { DISH_IDS, kinded, kindOf, levelsOf, type DishId } from './dishes.ts';
 import { DISHES } from '../content/dishes.ts';
 import { costOfMore, keeps, larderOf, EXTRA_IDS, type Extra, type Larder } from './larder.ts';
 import { AWAY, BREWS, EXTRAS, FIRST_SHELF, GOODS, GUR, ICE, MOOD, SEAT, MORNING, NAME, PAKORA, PRICE, RUNNER, SNACK, SPICES, START_CASH, UDHAAR_CUPS, THINGS, DAY } from '../content/economy.ts';
 import { STAND } from './places.ts';
-import { comingNext, cupLift, inUse, newThing, offered, peopleIn, perksOf, spiceCost, stepsBy, type Came, type Spice, type ThingId } from './things.ts';
+import { comingNext, cupLift, seatHungry, inUse, newThing, offered, peopleIn, perksOf, spiceCost, stepsBy, type Came, type Spice, type ThingId } from './things.ts';
 import { keepsake, buyPiece, drawOf, onSale, type Decor } from './decor.ts';
 import { bookCopy, copyCheaper, copyPeople, type Copy } from './dada.ts';
 import { PAGES } from '../content/dada.ts';
@@ -115,6 +115,8 @@ export interface Report {
   deeds?: Deed[];
   /** The best cup for this kind of day was found today. */
   found?: boolean;
+  /** Dishes whose best recipe for this kind of day was found today. */
+  dishes?: DishId[];
   /** Paid back today by someone trusted earlier, or not. */
   repaid?: number;
   /** The day's goal and what it paid. */
@@ -348,22 +350,25 @@ function jarWorth(g: Game, id: Extra): number {
 }
 const jarOrder = (g: Game): Extra[] => keeps(g.things).sort((a, b) => jarWorth(g, b) - jarWorth(g, a) || EXTRA_IDS.indexOf(a) - EXTRA_IDS.indexOf(b));
 
+/** Whether a dish, set as it is now, has been served on a day like today. */
+export const triedDish = (g: Game) => (id: DishId): boolean => sameDish(g.settings, pageToday(g), id);
+
 /** How many of each the day may ask for. */
 function wanted(g: Game): Larder {
   const cups = likelyCups(g), sky = weatherOf(g), pot = g.settings.masala ?? [], hunger = weekday(g.day).food ?? 1;
-  const perks = perksOf(g.things), odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null, hunger);
+  const perks = withCrew(perksOf(g.things), g), odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null, hunger, triedDish(g));
   // what is sent out in a tray or a deg takes its spices, but buys nothing on the side
-  const here = (cups - awayCups(g)) * (1 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * (SEAT.hungry - 1));
+  const here = (cups - awayCups(g)) * (1 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * (seatHungry(todaysPerks(g)) - 1));
   const sides = Object.fromEntries(perks.sides.map((id) => [SIDES[id].good, here * odds[id]!]));
   return { ...sides, packet: perks.snacks ? here * Math.min(1, SNACK.odds[sky] * hunger) : 0, ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
 
 /** What is likely to be taken for food by this many buyers of chai, to the nearest ten. */
 function foodTakings(g: Game, cups: number): number {
-  const sky = weatherOf(g), hunger = weekday(g.day).food ?? 1, perks = perksOf(g.things);
-  const odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null, hunger);
+  const sky = weatherOf(g), hunger = weekday(g.day).food ?? 1, perks = withCrew(perksOf(g.things), g);
+  const odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null, hunger, triedDish(g));
   const each = perks.sides.reduce((a, id) => a + odds[id]! * sidePrice(id, g.settings), 0) + (perks.snacks ? Math.min(1, SNACK.odds[sky] * hunger) * SNACK.price : 0);
-  return Math.round((cups * (1 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * (SEAT.hungry - 1)) * each) / 10) * 10;
+  return Math.round((cups * (1 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * (seatHungry(todaysPerks(g)) - 1)) * each) / 10) * 10;
 }
 
 /** The packs that would see the jars through today, as far as this much money goes. */
@@ -536,6 +541,16 @@ export function dayForecast(g: Game): DayForecast {
 /** How far the shelf must fall behind before it is called low. The count of who is still to come is a guess that moves with
     every customer, so a cup or two either way is nothing: the runner is back in seconds. */
 const cupsAdrift = (left: number): number => (left <= 5 ? 1 : Math.max(3, Math.ceil(left * 0.1)));
+
+/** Cups still to be asked for: the whole day's before opening, and only what is left of it while open. */
+export function stillWanted(g: Game): number {
+  const m = g.phase === 'open' ? g.morning : null;
+  if (!m) return likelyCups(g);
+  const t = m.tally, unserved = m.customers.filter((c) => c.stage === 'coming' || c.stage === 'water' || c.stage === 'thinking' || c.stage === 'waiting').length;
+  const been = t.sold + t.tooDear + t.poorCup + t.gaveUp + t.missed;
+  const share = m.due.length / Math.max(1, m.due.length + unserved + been);
+  return Math.max(0, Math.round((likelyCups(g) - awayCups(g)) * share + unserved * 0.8) + (m.trays ?? []).reduce((a, x) => a + x.n, 0));
+}
 
 /** What will not stretch to the people still expected: each thing and how many it will do for. */
 export function shortages(g: Game): { need: number; goods: { good: Good; for: number }[]; extras: { id: Extra; have: number; of: number }[] } | null {
@@ -900,6 +915,7 @@ export function open(g: Game): boolean {
 export function change(g: Game, settings: Settings): void {
   // a new chai has to prove itself from here: what was sold before it says nothing of it
   const m = g.phase === 'open' ? g.morning : null;
+  if (m) for (const id of DISH_IDS) if (JSON.stringify([levelsOf(id, settings), kinded(id) && kindOf(settings, id)]) !== JSON.stringify([levelsOf(id, m.settings), kinded(id) && kindOf(m.settings, id)])) (m.newDish ??= {})[id] = soldOf(m.tally, id);
   if (m && !sameChai(settings, m.settings)) m.newCup = { sold: m.tally.sold, grumbles: structuredClone(m.tally.grumbles) };
   g.settings = settings;
   if (m) m.settings = structuredClone(settings);
@@ -1020,8 +1036,9 @@ function close(g: Game): void {
   delete g.ice;
   const page = bookCopy(g, m.weather, t.sold);
   if (page) g.report.copy = page;
-  const { famous, found, spices } = note((g.book ??= { pages: {}, famous: [] }), m);
+  const { famous, found, dishes, spices } = note((g.book ??= { pages: {}, famous: [] }), m);
   if (found) g.report.found = true;
+  if (dishes.length) g.report.dishes = dishes;
   for (const { id, suits } of spices) (g.report.choices ??= []).push(suits ? `${SPICES[id].name} went down well in this weather.` : `${SPICES[id].name} was wrong for this weather. People left some of it.`);
   if (famous) (g.report.choices ??= []).push(`People are asking for your ${famous} by name. It is in your notebook.`);
   const skill = practise(g.made ?? {}, t.made ?? {});

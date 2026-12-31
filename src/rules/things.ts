@@ -1,6 +1,6 @@
 // What the small things on the stall add up to.
 import { seatsOut } from './places.ts';
-import { BLENDS, BLEND_LIFT, BREWS, CROWD, GAS, GUR, IN_POT, MOOD, NIMBU_HEAT, ON_TOP, FAMILY, MORNING, SOURS, SPICES, STEPS, TARP, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
+import { BLENDS, BLEND_LIFT, BREWS, CROWD, GAS, GUR, IN_POT, MOOD, NIMBU_HEAT, ON_TOP, SEAT, FAMILY, MORNING, SOURS, SPICES, STEPS, TARP, THINGS, WEATHER_PEOPLE } from '../content/economy.ts';
 import type { DishId } from './dishes.ts';
 import { serves } from './sides.ts';
 import type { Weather } from './weather.ts';
@@ -40,12 +40,18 @@ export interface Perks {
   cheaper: number;
   /** There is a roof over the stall. */
   roof: boolean;
+  /** There is a tarpal over it instead. */
+  covered?: boolean;
   /** A tarpaulin is stretched over the charpais. */
   tarp: boolean;
   /** There is a hall upstairs, and families come to sit in it. */
   families?: boolean;
   /** The drinking places that have a seat. */
   seats?: readonly number[];
+  /** How many plates the cook gets through, beside her usual. */
+  plates?: number;
+  /** There is a table where people sit, so they order more to eat. */
+  table?: boolean;
   /** Somebody carries the cups to people where they stand, so nobody comes to the end of the table for one. */
   carried?: boolean;
   /** Stars the name stands above what the cup earns, for what has been done for the town. */
@@ -56,7 +62,10 @@ export interface Perks {
  * What is of use in this weather: in the rain the charpais are stood up out of the wet, so they bring nobody in,
  * unless the tarpaulin is over them.
  */
-export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai3' && id !== 'bench' && id !== 'bench2' && (owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'))));
+export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai3' && id !== 'mez' && id !== 'bench' && id !== 'bench2' && (owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'))));
+
+/** How much more somebody who sits orders than somebody on their feet. */
+export const seatHungry = (p: Pick<Perks, 'table'>): number => (p.table ? SEAT.table : SEAT.hungry);
 
 /** How many of the usual come out in this weather. */
 export function peopleIn(weather: Weather, perks: Perks): number {
@@ -68,7 +77,7 @@ export function peopleIn(weather: Weather, perks: Perks): number {
 }
 
 export function perksOf(owned: readonly ThingId[]): Perks {
-  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, sides: serves(owned), pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, roof: roofed(owned), tarp: owned.includes('tarp'), wire: 0 };
+  const out: Perks = { more: 1, patience: MORNING.patience, tip: MOOD.tipChance, pour: MORNING.pour, sours: SOURS, gas: GAS, rusk: 0, snacks: 0, rain: WEATHER_PEOPLE.rain, sides: serves(owned), pakora: 0, lassi: 0, heat: WEATHER_PEOPLE.heat, kashmiri: 0, naan: 0, wage: 0, cheaper: 0, roof: roofed(owned), covered: owned.includes('tarpal') && !roofed(owned), tarp: owned.includes('tarp'), wire: 0 };
   let quick = 1, staffed: number = MORNING.pour, kettle = 1;
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
@@ -84,6 +93,7 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     }
     quick *= t.quick ?? 1;
     if (thing.id === 'guddu') out.carried = true;
+    if (thing.id === 'mez') out.table = true;
     out.sours = t.sours ?? out.sours;
     out.gas -= t.gas ?? 0;
     out.rusk += t.rusk ?? 0;

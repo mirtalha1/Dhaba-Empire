@@ -98,13 +98,13 @@ export const milkFactor = (p: Memories): number => (!told('amma', p.amma, 'calf'
 export const marketPage = (p: Memories): readonly ('milk' | 'patti' | 'sugar')[] => (!told('master', p.master, 'school') ? [] : p.master.answers.slates === 'yes' ? ['milk', 'patti', 'sugar'] : ['patti', 'sugar']);
 /** What Ustaad Yaqub's friendship takes off the price of things for the dhaba. */
 export const thingFactor = (p: Memories): number => (!told('painter', p.painter, 'chainak') ? 1 : p.painter.answers.glasses === 'yes' ? 0.8 : 0.9);
-/** How many more stop because Baji Shabana and Bilal send them. */
-export const wordFactor = (p: Memories): number => (!told('shabana', p.shabana, 'drops') ? 1 : p.shabana.answers.team === 'yes' ? 1.06 : 1.03) * (!told('bilal', p.bilal, 'junction') ? 1 : p.bilal.answers.fee === 'yes' ? 1.06 : 1.03);
+/** How many more stop because Baji Shabana and Bilal send them, and for the lesson under the tree. */
+export const wordFactor = (p: Memories): number => (lessonOn(p) ? 1.02 : 1) * (!told('shabana', p.shabana, 'drops') ? 1 : p.shabana.answers.team === 'yes' ? 1.06 : 1.03) * (!told('bilal', p.bilal, 'junction') ? 1 : p.bilal.answers.fee === 'yes' ? 1.06 : 1.03);
 /** What Gul Khan's sack from Peshawar takes off the price of patti. */
 export const pattiFactor = (p: Memories): number => (told('gul', p.gul, 'wedding') && p.gul.answers.bag === 'yes' ? 0.9 : 1);
 /** What Jeera's and Hina's friendship does for a stall in Lahore. */
 export const lahoreFactor = (p: Memories): number => (!told('jeera', p.jeera, 'fleet') ? 1 : p.jeera.answers.meter === 'yes' ? 1.08 : 1.03) * (!told('hina', p.hina, 'result') ? 1 : p.hina.answers.stall === 'yes' ? 1.08 : 1.03);
-export const lessonOn = (p: Memories): boolean => told('master', p.master, 'lesson') && p.master.answers.slates === 'yes';
+export function lessonOn(p: Memories): boolean { return told('master', p.master, 'lesson') && p.master.answers.slates === 'yes'; }
 
 export function feeling(m: Memory, woman: boolean): string {
   if (!m.met) return 'Does not know you yet.';
@@ -127,7 +127,7 @@ const REMEMBERED: Record<string, { yes: string; no: string }> = {
 export function remembered(m: Memory, woman: boolean): string[] {
   if (!m.met) return [];
   return [
-    `First had your chai on morning ${m.met}.`,
+    `First had your chai on day ${m.met}.`,
     ...(m.right ? [`${m.right} ${m.right === 1 ? 'cup' : 'cups'} exactly to ${woman ? 'her' : 'his'} liking.`] : []),
     ...Object.entries(m.answers).map(([id, a]) => REMEMBERED[id][a]),
   ];

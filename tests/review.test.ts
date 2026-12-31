@@ -28,6 +28,8 @@ const STATES = [
   state('tarpal in rain', ['tarpal'], {}, true),
   state('bench in rain', ['bench'], {}, true),
   state('two benches', ['bench', 'bench2']),
+  state('table by the bench', ['bench', 'bench2', 'mez']),
+  state('table in rain', ['bench', 'mez'], {}, true),
   state('two benches in rain', ['bench', 'bench2'], {}, true),
   state('second bench alone in rain', ['bench', 'bench2', 'charpai3'], {}, true),
   state('charpai in rain', ['charpai'], {}, true),

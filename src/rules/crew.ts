@@ -58,7 +58,7 @@ export function withCrew(perks: Perks, g: Game): Perks {
   const out = { ...perks }, has = hiredCrew(g);
   if (has.includes('bashir')) out.pour /= effort(g, 'bashir');
   // the cooking is what draws people, so a cook in good heart, or a sister standing in, shows in how many stop
-  if (has.includes('nasreen')) out.more *= 1 + (effort(g, 'nasreen') - 1) * SHOWS;
+  if (has.includes('nasreen')) { out.more *= 1 + (effort(g, 'nasreen') - 1) * SHOWS; out.plates = effort(g, 'nasreen'); }
   if (has.includes('guddu')) {
     const short = effort(g, 'guddu') - 1;
     out.pour /= 1 + short * CARRIES;

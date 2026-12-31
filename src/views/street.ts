@@ -3,7 +3,8 @@ import { thelaAt } from './paint/fine/thela.ts';
 import Phaser from 'phaser';
 import { MORNING } from '../content/economy.ts';
 import { sipsTaken, spotOf, type Customer, type Morning } from '../rules/morning.ts';
-import { BODY, besideSpot, COTS, seatsOut, endFor, FRONT, TABLE, wayRound } from '../rules/places.ts';
+import { paintFinePlate } from './paint/fine/plate.ts';
+import { BODY, besideSpot, COTS, MEZ, seatsOut, endFor, FRONT, TABLE, wayRound } from '../rules/places.ts';
 import type { Weather } from '../rules/weather.ts';
 import type { Crop as Field, FestivalId } from '../rules/calendar.ts';
 import type { CityId } from '../content/cities.ts';
@@ -57,6 +58,9 @@ interface Actor {
   /** The chai a woman carries away. */
   flask?: Phaser.GameObjects.Image;
   brolly?: Phaser.GameObjects.Image;
+  /** What they are eating, and how long they have stood at Baba Karam Din's cart. */
+  plate?: Phaser.GameObjects.Image;
+  atCart?: number;
   /** The cot whose gate they have come through, while they are on its side of it. */
   cot?: (typeof COTS)[number] | null;
   /** Where they stop to look before joining the line, chosen as they set out so that it does not move under them. */
@@ -93,6 +97,8 @@ interface Bar {
   splash: Phaser.GameObjects.Graphics;
 }
 
+/** Seconds somebody stands at Baba Karam Din's cart. */
+const CART_STOP = 1.6;
 /** Nasreen Apa, once she is frying beside the stall. */
 /** New clothes for Eid. */
 const EID_TOPS = ['#f4f1e8', '#8fd0c8', '#f2b8c6', '#c9d98a', '#ffd36b', '#b9a8f0'] as const;
@@ -852,7 +858,8 @@ export class Street extends Phaser.Scene {
     if (this.town !== 'lalamusa' || this.grown < 1) return;
     const g = this.hens.clear(), l = this.place;
     for (const [seed, col] of [[0, 0xf3e3cc], [1, 0xb4532a]] as const) {
-      const x = this.snap(14 + seed * 17 + Math.sin(this.clock * 0.22 + seed * 2) * 4), y = this.snap(l.yard + 7 + seed * 3);
+      // they keep to the edge of the yard once Nasreen Apa's stove is there
+      const x = this.snap((this.things.includes('nasreen') ? 3 + seed * 9 : 14 + seed * 17) + Math.sin(this.clock * 0.22 + seed * 2) * (this.things.includes('nasreen') ? 2 : 4)), y = this.snap(l.yard + 7 + seed * 3);
       const peck = Math.floor(this.clock * 2 + seed * 1.7) % 4 === 0 ? 1 : 0;
       g.fillStyle(col, 1).fillRect(x, y - 3, 6, 4).fillRect(x + 5, y - 4 - peck, 2, 3);
       g.fillStyle(0xc4142d, 1).fillRect(x + 6, y - 5 - peck, 2, 1).fillRect(x, y - 2, 2, 1);
@@ -1089,11 +1096,23 @@ export class Street extends Phaser.Scene {
     return COTS.find((cot) => this.isOut(cot) && (cot.spots as readonly number[]).includes(c.place!.index)) ?? null;
   }
 
+  /** What Baba Karam Din has on his cart today, when it is there and uncovered. */
+  private get cart(): string | null {
+    const t = this.things.find((x) => x.startsWith('thela:') && x !== 'thela:cover');
+    return t ? t.slice(6) : null;
+  }
+  /** Where somebody buying from the cart stands: in front of it, or behind whoever is there. */
+  private cartSpot(a: Actor): Spot {
+    const at = thelaAt(this.place), b = this.place.stall.base, spots = [{ x: at.x + 9, y: b + 11 }, { x: at.x + 11, y: b + 22 }, { x: at.x + 25, y: b + 14 }];
+    const taken = [...this.actors.values()].filter((o) => o !== a && o.atCart !== undefined && o.atCart < CART_STOP);
+    return spots.find((s) => !taken.some((o) => Math.abs(o.x - s.x) < BODY.x && Math.abs(o.y - s.y) < BODY.y)) ?? spots[2];
+  }
+
   /** Walks there, going round the end of a cot to get onto it or off it. */
   private go(a: Actor, to: Spot, cot: (typeof COTS)[number] | null, dt: number, speed = WALK_SPEED): boolean {
     const gate = (at: (typeof COTS)[number]): Spot => ({ x: this.place.stall.x + at.gate.x, y: this.place.stall.base + at.gate.y });
     // nobody walks over a cot or the table: they go round whatever is in the way
-    const out = [TABLE, ...COTS.filter((at) => this.isOut(at))], { x, base } = this.place.stall;
+    const out = [TABLE, ...(this.things.includes('mez') ? [MEZ] : []), ...COTS.filter((at) => this.isOut(at))], { x, base } = this.place.stall;
     const there = (spot: Spot): boolean => {
       const next = wayRound({ x: a.x - x, y: a.y - base }, { x: spot.x - x, y: spot.y - base }, out);
       if (next.x === spot.x - x && next.y === spot.y - base) return this.walk(a, spot, dt, speed);
@@ -1180,8 +1199,9 @@ export class Street extends Phaser.Scene {
     const line = l.waiting.filter((s) => (s.x < l.stall.x + 24) === left && free(s));
     // whoever has stepped aside keeps off the places in the line, and stands past the end of it
     if (line.length && !c.aside) return line[0];
+    // nobody waits in front of Baba Karam Din's cart
     for (let k = 0; ; k++) {
-      const s = { x: left ? l.stall.x - 69 - k * 16 : l.stall.x + 117 + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
+      const s = { x: left ? l.stall.x - 69 - k * 16 : l.stall.x + (this.cart ? 148 : 117) + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
       if (free(s)) return s;
     }
   }
@@ -1520,10 +1540,19 @@ export class Street extends Phaser.Scene {
           if (a.putting >= 0.35) { a.glass = false; if (pick === 'left') this.bar.dirty++; else this.bar.aside++; }
         }
       }
+    } else if (c.stage === 'leaving' && c.ate === 'baba' && this.cart && (a.atCart ?? 0) < CART_STOP) {
+      // to the cart for a plate, and away with it. Somebody there already is waited for a step back
+      a.atCart ??= 0;
+      const at = this.cartSpot(a);
+      if (!this.go(a, at, null, dt, WALK_SPEED * 1.8)) pose = step;
+      else { a.dir = 1; pose = 'give'; a.atCart = (a.atCart ?? 0) + dt; }
     } else if (c.stage === 'leaving') {
-      // leaves by the side they came from, fast enough to be gone in time
+      // leaves by the side they came from, fast enough to be gone in time; from the cart, by the near one
+      if (a.atCart) { if (!this.go(a, l.edge.right, null, dt, WALK_SPEED * 1.3)) pose = step; }
+      else {
       const need = (Math.abs(edge.x - a.x) + (a.cot ? 20 : 0)) / Math.max(0.5, MORNING.walkOut - c.t);
       if (!this.go(a, edge, null, dt, Math.max(WALK_SPEED, need))) pose = step;
+      }
     }
     this.show(a, pose);
     a.sprite.setDepth(Math.round(a.y));
@@ -1537,6 +1566,13 @@ export class Street extends Phaser.Scene {
       const key = this.texture(`brolly-${col}-${d}`, () => paintFineBrolly(col, d));
       a.brolly = this.put(a.brolly ?? null, key, a.x - a.dir * 6.6 + a.dir * (BROLLY.w / 2 - BROLLY.handleX), a.y - 34.4 - (BROLLY.handleY - BROLLY.h / 2), Math.round(a.y) + 0.2).setFlipX(a.dir < 0);
     }
+    // the plate is in the other hand: from when they are at their place, and from the cart once they have been to it
+    const fromCart = c.ate === 'baba', eating = !!c.ate && (fromCart ? (a.atCart ?? 0) > CART_STOP * 0.6 : c.stage === 'drinking' && !c.takeaway && pose !== 'carry0' && !pose.startsWith('carry'));
+    if (eating) {
+      const left = fromCart ? 2 : c.t > MORNING.drink * 0.75 ? 0 : c.t > MORNING.drink * 0.4 ? 1 : 2, load = fromCart ? this.cart! : '';
+      const key = this.texture(`plate-${c.ate}-${load}-${left}-${this.fine}`, () => paintFinePlate(c.ate!, load, left, this.fine));
+      a.plate = this.put(a.plate ?? null, key, a.x - a.dir * 5.4, a.y - (a.cot ? 11.4 : 14.6), Math.round(a.y) + 0.3);
+    } else a.plate?.setVisible(false);
     if (c.takeaway && c.served) {
       // while they are still at the table it shows above its edge
       const depth = a.y < base + 4 && a.x < x0 + l.stall.width + 10 ? base + 3 : Math.round(a.y) + 0.5;
@@ -1550,6 +1586,7 @@ export class Street extends Phaser.Scene {
     a.shadow.destroy();
     a.flask?.destroy();
     a.brolly?.destroy();
+    a.plate?.destroy();
     // a new face comes with every customer, so the pictures of those who have gone are let go
     if (key !== 'keeper' && ![...this.actors.values()].some((o) => o !== a && o.key === key)) {
       for (const name of this.textures.getTextureKeys()) if (name.startsWith(`${key}-`)) this.textures.remove(name);
@@ -1654,7 +1691,8 @@ export class Street extends Phaser.Scene {
     // the older hands work at the stall; Guddu has his own round with the tray
     this.hands.forEach((a, i) => {
       if (a === this.guddu) return;
-      if (a.key === 'baba') { this.show(a, 'stand'); return; }
+      // a plate goes across the cart to whoever is at it
+      if (a.key === 'baba') { this.show(a, [...this.actors.values()].some((o) => o.atCart !== undefined && o.atCart > 0 && o.atCart < CART_STOP) ? 'give' : 'stand'); return; }
       this.show(a, cups && (beat + i * 3) % 7 < 3 ? ((beat % 2) ? 'wash' : 'wash2') : 'stand');
     });
     this.traffic(dt);

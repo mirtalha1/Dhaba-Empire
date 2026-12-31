@@ -40,6 +40,8 @@ export const COVERED: readonly string[] = ['charpai', 'charpai2'];
 
 /** Ground nobody walks over. A cot's back and front are the usual ones. */
 export interface Box { from: number; to: number; back?: number; front?: number }
+/** The low table by the bench: nobody walks through it. */
+export const MEZ: Box = { from: 33, to: 45, back: 15, front: 21 };
 /** The line in front of the table: every waiting, standing, taking or setting-down place is forward of it. */
 export const FRONT = 3;
 /** The table with the maker's place behind it. */

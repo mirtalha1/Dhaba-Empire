@@ -432,3 +432,10 @@ body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; 
 .why .row .num { font-size: 18px; line-height: 1.2; }
 
 .want .last { display: block; color: var(--soft); font-weight: 400; font-size: 14px; }
+
+.coin small { display: block; margin-top: 2px; font-size: 16px; text-align: center; color: #fff4cf; }
+.want.dish { margin: 8px 0 6px; color: var(--gold); font-weight: 700; }
+.lesson.food { margin-top: 0; font-size: 15px; }
+/* with a long menu the names take the whole row */
+.pot.many.full > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pot.many.full > div { flex: 1; justify-content: flex-start; }

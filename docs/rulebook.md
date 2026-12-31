@@ -105,3 +105,9 @@ How we work: one thread changes the code at a time. No review agents unless Mir 
 | By day 10 everything in the Shop could be bought, and nothing was worth saving for | One big thing is named to save for (`bigNext`): electricity, which needs a roof. Nothing small is put before it once it is next | tests/weektwo.test.ts |
 | The same weather could come five days running, so the same cup was asked for again and again | No weather stays more than two days (`SAME_RUN`) | tests/weektwo.test.ts |
 | The open button promised only what the chai takes, about half of a day with food | The promise is chai and food together (`foodTakings`) | tests/weektwo.test.ts |
+| With pakoray on sale the button still said "Cup and price" | Names follow what is sold: "Menu & prices" as soon as there is more than chai | tests/weektwo.test.ts |
+| Nobody was seen eating or buying from Baba Karam Din | What is bought is shown (`Customer.ate`): a plate in the other hand that empties, a stop at the cart on the way out, and the food in the payment. Nobody waits in front of the cart | tests/weektwo.test.ts, photographs |
+| Dishes told their whole recipe in a tip, and had nothing to earn | A dish works as chai does: a hint of the direction (`dishLeans`), "last time", a best recipe found in the notebook, and no figure on the Plan moves for an untried one (`triedDish`) | tests/weektwo.test.ts |
+| A regular whose cup is wrong never gets past the first part of their story, and nothing said so | The day-over names whoever wanted their own cup, with the way to make it (`ownCups`) | tests/weektwo.test.ts |
+| Stories promised things the rules did not do: Nasreen Apa's plates, the slates | What a story says it brings is in the rules (`Perks.plates`, `lessonOn` in `wordFactor`) | tests/weektwo.test.ts |
+| People asked for a roof under a tarpal, and called two people a long line | A line is only said where it is true (`weatherLines`, `linesAt`, `waitLines`) | tests/weektwo.test.ts |

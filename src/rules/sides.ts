@@ -51,6 +51,9 @@ export const askPull = (id: DishId, s: DishChoices): number => willing(sidePrice
 
 export const serves = (things: readonly string[]): DishId[] => SIDE_IDS.filter((id) => staffed(things).includes(DISHES[id].thing));
 
+/** What Nasreen Apa cooks. */
+export const HERS: readonly DishId[] = ['pakora', 'paratha', 'samosa', 'kabab'];
+
 /** A morning saved before the dishes were listed together says which it has one by one. */
 const sidesOn = (p: Perks): readonly DishId[] => p.sides ?? ([['rusk', p.rusk], ['pakora', p.pakora], ['lassi', p.lassi], ['pink', p.kashmiri], ['naan', p.naan]] as const).filter(([, on]) => on).map(([id]) => id);
 
@@ -59,17 +62,22 @@ const usual = (id: DishId, perks: Perks, weather: Weather): number =>
     : id === 'lassi' ? LASSI.odds[weather] : id === 'pink' ? KASHMIRI.odds[weather]
       : FOOD[id].odds[weather] * (id === 'nimbu' && sidesOn(perks).includes('lassi') ? NIMBU_BESIDE_LASSI : 1);
 
+/** Whether anybody at all asks for it in this weather. */
+export const anyWant = (id: DishId, weather: Weather): boolean => id === 'rusk' || usual(id, { rusk: 1, sides: [] } as unknown as Perks, weather) > 0;
+
 /**
  * The chance that a buyer takes each thing the stall serves this morning, made the way it is now. Where there is so
  * much of one course that it would be more than anybody eats, each gets its share of the appetite there is.
  */
-export function sideOdds(perks: Perks, s: DishChoices, weather: Weather, event: string | null, hunger = 1): Partial<Record<DishId, number>> {
+export function sideOdds(perks: Perks, s: DishChoices, weather: Weather, event: string | null, hunger = 1, tried: (id: DishId) => boolean = () => true): Partial<Record<DishId, number>> {
   const out: Partial<Record<DishId, number>> = {}, on = sidesOn(perks);
-  for (const id of on) out[id] = usual(id, perks, weather) * hunger * dishPull(id, s, weather, event) * askPull(id, s);
+  for (const id of on) out[id] = usual(id, perks, weather) * hunger * dishPull(id, s, weather, event, tried(id)) * askPull(id, s);
   for (const course of ['plate', 'drink'] as const) {
     const ids = on.filter((id) => SIDES[id].course === course), sum = ids.reduce((a, id) => a + out[id]!, 0);
     if (ids.length > 1 && sum > APPETITE[course]) for (const id of ids) out[id]! *= APPETITE[course] / sum;
   }
+  // Nasreen Apa's hands: on her best days more plates leave the kitchen, and her sister gets through about half
+  if (perks.plates !== undefined) for (const id of HERS) if (out[id] !== undefined) out[id]! *= perks.plates;
   return out;
 }
 

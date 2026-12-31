@@ -1,7 +1,7 @@
 // The recipe notebook: what has gone down best in each kind of weather, and the pairs of spices that made a name for
 // themselves. Nothing is in it until it has been served to people.
 import { KINDS } from '../content/dishes.ts';
-import { DISH_IDS, dishTaste, isBought, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
+import { DISH_IDS, dishOff, dishTaste, isBought, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
 import { soldOf } from './sides.ts';
 import { likesToday, tasteToday, type Morning, type Settings } from './morning.ts';
 import { tasteOf, worstPart } from './cup.ts';
@@ -20,7 +20,7 @@ export interface Entry {
   found?: boolean;
   /** What most people said was wrong with it: which bar, and 0 for too little or 1 for too much. */
   clue?: [part: number, way: number];
-  dishes?: Partial<Record<DishId, { levels: number[]; kind?: string; taste: number }>>;
+  dishes?: Partial<Record<DishId, { levels: number[]; kind?: string; taste: number; /** Every part is as the day wants it. */ found?: boolean; /** The part furthest out, and 0 for too little or 1 for too much. */ clue?: [part: number, way: number] }>>;
 }
 export interface Notebook {
   /** By weather, and by weather and event for the events that change what people want of the cup. */
@@ -43,18 +43,26 @@ export const sameChai = (s: Settings, page: Settings | Entry): boolean => {
   return read(s) === read(page);
 };
 
+/** Whether a dish is set the very way it is on the page, so that how it goes down is known. */
+export const sameDish = (s: Settings, page: Entry | undefined, id: DishId): boolean => {
+  const d = page?.dishes?.[id];
+  return !!d && JSON.stringify(d.levels) === JSON.stringify(levelsOf(id, s)) && (!kinded(id) || (d.kind ?? plainKind(id)) === kindOf(s, id));
+};
+
 /** So many have to have had it before it is written down. */
 export const PROOF = 10;
+/** And so many plates or glasses of a dish. */
+export const DISH_PROOF = 3;
 /** What a pair of spices that has made its name adds to the stars, the once. */
 export const FAME = 0.08;
 
 /** What a day added to the notebook: a blend that has just become famous, a cup just got right, and spices just understood. */
-export interface Learnt { famous: string | null; found: boolean; spices: { id: Spice; suits: boolean }[] }
+export interface Learnt { famous: string | null; found: boolean; dishes: DishId[]; spices: { id: Spice; suits: boolean }[] }
 
 /** Writes down the day, once enough have had the cup. */
 export function note(book: Notebook, m: Morning): Learnt {
   const s = m.settings, sky = m.weather, day = likesToday(m), key = pageKey(sky, m.event), old = book.pages[key];
-  if (m.tally.sold - (m.newCup?.sold ?? 0) < PROOF) return { famous: null, found: false, spices: [] };
+  if (m.tally.sold - (m.newCup?.sold ?? 0) < PROOF) return { famous: null, found: false, dishes: [], spices: [] };
   const taste = tasteToday(m);
   // the old page is judged by today, since what it was marked with may have come from another kind of day
   const was = old ? tasteOf(old.recipe, day) + cupLift(old, sky) : 0;
@@ -62,11 +70,12 @@ export function note(book: Notebook, m: Morning): Learnt {
   const page: Entry = !old || taste >= was
     ? { recipe: [...s.recipe] as Entry['recipe'], masala: [...(s.masala ?? [])], sweet: s.sweet ?? null, brew: s.brew ?? null, taste, ...(right && { found: true }), ...(clue && { clue }), dishes: old?.dishes }
     : old;
+  const dishes: DishId[] = [];
   for (const id of DISH_IDS) {
-    if (!soldOf(m.tally, id)) continue;
-    if (isBought(id)) continue;
-    const good = dishTaste(id, s, sky, m.event ?? null), had = page.dishes?.[id];
-    if (!had || good >= had.taste) page.dishes = { ...page.dishes, [id]: { levels: levelsOf(id, s), ...(kinded(id) && { kind: kindOf(s, id) }), taste: good } };
+    if (isBought(id) || soldOf(m.tally, id) - (m.newDish?.[id] ?? 0) < DISH_PROOF) continue;
+    const good = dishTaste(id, s, sky, m.event ?? null), had = page.dishes?.[id], off = dishOff(id, s, sky, m.event ?? null);
+    if (!had || good >= had.taste) page.dishes = { ...page.dishes, [id]: { levels: levelsOf(id, s), ...(kinded(id) && { kind: kindOf(s, id) }), taste: good, ...(off ? { clue: off } : { found: true }) } };
+    if (!off && !had?.found) dishes.push(id);
   }
   book.pages[key] = page;
   const spices = (s.masala ?? []).flatMap((id) => {
@@ -79,7 +88,7 @@ export function note(book: Notebook, m: Morning): Learnt {
   const name = blendOf(s.masala ?? [], s.sweet ?? null);
   const famous = name && !book.famous.includes(name) ? name : null;
   if (famous) book.famous.push(famous);
-  return { famous, found, spices };
+  return { famous, found, dishes, spices };
 }
 
 /** The grumble heard most, where enough said it to be sure. */

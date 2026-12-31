@@ -39,6 +39,18 @@ export function dishTaste(id: DishId, s: DishChoices, weather: Weather, event: s
   return Math.exp(-levelsOf(id, s).reduce((a, v, i) => a + (v - want[i]) ** 2, 0) / 8);
 }
 
+/** The part furthest from what the day wants, and 0 for too little or 1 for too much; nothing once every part is right. */
+export function dishOff(id: DishId, s: DishChoices, weather: Weather, event: string | null): [part: number, way: number] | undefined {
+  const want = wantOf(id, s, weather, event), off = levelsOf(id, s).map((v, i) => v - want[i]);
+  const worst = off.reduce((a, v, i) => (Math.abs(v) > Math.abs(off[a]) ? i : a), 0);
+  return off[worst] ? [worst, off[worst] < 0 ? 0 : 1] : undefined;
+}
+/** Which way each part leans today from the plain one: 1 for more, -1 for less. The hint says this and never how far. */
+export const dishLeans = (id: DishId, s: DishChoices, weather: Weather, event: string | null): number[] => wantOf(id, s, weather, event).map((v) => Math.sign(v - 3));
+
+/** What a dish nobody has tried yet on a day like this is reckoned at, so that the plan does not give its recipe away. */
+const DECENT_DISH = 0.85;
+
 export const kindSuits = (id: Kinded, s: DishChoices, weather: Weather, event: string | null): boolean => {
   const likes = kindNow(id, s).likes;
   return likes.includes(weather) || (!!event && likes.includes(event));
@@ -48,10 +60,10 @@ export const kindSuits = (id: Kinded, s: DishChoices, weather: Weather, event: s
 export const isBought = (id: DishId): boolean => id === 'rusk';
 
 /** What the usual chance of somebody taking one is multiplied by. */
-export function dishPull(id: DishId, s: DishChoices, weather: Weather, event: string | null): number {
+export function dishPull(id: DishId, s: DishChoices, weather: Weather, event: string | null, tried = true): number {
   if (isBought(id)) return 1;
   const suits = kinded(id) && kindSuits(id, s, weather, event) ? DISH_PULL.suits : 1;
-  return (DISH_PULL.least + DISH_PULL.range * dishTaste(id, s, weather, event)) * suits;
+  return (DISH_PULL.least + DISH_PULL.range * (tried ? dishTaste(id, s, weather, event) : DECENT_DISH)) * suits;
 }
 
 /** What is said of the part furthest from what they wanted, or nothing when it is near enough. */

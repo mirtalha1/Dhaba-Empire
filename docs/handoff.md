@@ -59,6 +59,14 @@ Mir chose: people step aside and wait; hiring pays once you are busy; one big th
 - **Loosened:** empty shopping mornings in 21 from 6 to 7 (one pretend stall of 24, the one that never changes its cup).
 - Money by day 14: a player who follows the hints and keeps buying has Rs 300 to 2,500 to spare each morning; before, about Rs 8,000 lay idle.
 
+### Audit of week 2 and of the stories (31 December, late)
+- **Food is seen** (`Ate`, `views/paint/fine/plate.ts`, `cartSpot` in `street.ts`), and payments name it. A cart buyer leaves `MORNING.cart` seconds later.
+- **Dishes** have hints, clues and found recipes (`dishOff`, `dishLeans`, `DISH_PROOF`, `Entry.dishes[].found/clue`). Old notebooks keep their dishes and learn the rest as they are served.
+- **A table** (`mez`, Rs 900, step 2, needs the bench): those who sit order more (`SEAT.table`), and it tips 3%. It stands at `MEZ` in `places.ts`; people walk round it.
+- **Regulars.** A stall that makes everybody the same cup gets no story past "met", in 70 days. One that gives each their own hears all of them: Master Akram by day 20, Amma Sakina by 20, Ustaad Yaqub 31, Baji Shabana 38, Gul Khan 47, Bilal 51. `ownCups` on the day-over now leads there.
+- **Worth of a yes, a day, measured at days 20 to 40:** Amma's vet 85 to 95 over a no, Shabana's table 105 to 200, Bilal's fee 105 to 200, Gul's bag 100 to 110. The slates brought nothing; they now bring 2% more people. Bashir's and Guddu's last parts bring little once the stall keeps up.
+- **Nasreen Apa's** heart shows in her plates: her sister does half, her own best days bring more.
+
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.
