@@ -8,7 +8,7 @@ import { babaStage, sacksAsked } from '../rules/baba.ts';
 import { babaWords } from './baba.ts';
 import { sameAsPage, spiceSuits } from '../rules/notebook.ts';
 import { DISHES, KINDS } from '../content/dishes.ts';
-import { kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
+import { isBought, kinded, kindOf, kindSuits, levelsOf, partsOf, type DishId } from '../rules/dishes.ts';
 import { LIFT, starsOf, toNext } from '../rules/dishstars.ts';
 import { askRange, fairSide, serves, sidePrice } from '../rules/sides.ts';
 import { goalSoFar, goalText } from '../rules/goals.ts';
@@ -612,7 +612,15 @@ let cooking: DishId | 'chai' = 'chai';
 export const setCooking = (id: DishId | 'chai'): void => { cooking = id; };
 
 /** What the stall sells beside the chai, so far. */
-const sides = (g: Game): DishId[] => serves(g.things);
+const sides = (g: Game): DishId[] => serves(g.things).filter((id) => !isBought(id));
+
+/** The price of one of something, with a step down and a step up. */
+function askRow(g: Game, id: DishId, label: string): string {
+  const s = g.settings, now = sidePrice(id, s), [least, most] = askRange(id, s), one = DISHES[id].name;
+  return `<div class="step"><span class="ask">${label}<small>People expect ${rupees(fairSide(id, s))}</small></span><button data-ask="${id}.-1" aria-label="Lower the price of ${one}"${now <= least ? ' disabled' : ''}>−</button><output>${rupees(now)}</output><button data-ask="${id}.1" aria-label="Raise the price of ${one}"${now >= most ? ' disabled' : ''}>+</button></div>`;
+}
+/** What comes ready made is only priced. */
+const boughtRows = (g: Game): string => serves(g.things).filter(isBought).map((id) => `<div class="steps">${askRow(g, id, DISHES[id].name)}</div>`).join('');
 
 function whose(have: readonly DishId[]): string {
   const chip = (id: DishId | 'chai', name: string) => `<button data-cook="${id}" class="${cooking === id ? 'on' : ''}" aria-pressed="${cooking === id}">${name}</button>`;
@@ -622,7 +630,7 @@ function whose(have: readonly DishId[]): string {
 /** The stars a dish has earned, and how far the next one is. */
 function starRow(g: Game, id: string): string {
   const stars = starsOf(g.made, id), next = toNext(g.made, id);
-  return `<p class="soft stars-of"><span aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span> ${next ? `${next.have.toLocaleString('en-US')} of ${next.need.toLocaleString('en-US')} good ${id === 'chai' ? 'cups' : 'plates'} to the next star. It sells for ${Math.round(LIFT[stars + 1] * 100)}% more.` : `The best on this road. It sells for ${Math.round(LIFT[3] * 100)}% more.`}</p>`;
+  return `<p class="soft stars-of"><span aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span> ${next ? `${next.have.toLocaleString('en-US')} of ${next.need.toLocaleString('en-US')} good ${id === 'chai' ? 'cups of chai' : 'plates'} to the next star. It sells for ${Math.round(LIFT[stars + 1] * 100)}% more.` : `The best on this road. It sells for ${Math.round(LIFT[3] * 100)}% more.`}</p>`;
 }
 
 function dishControls(g: Game, id: DishId): string {
@@ -632,9 +640,8 @@ function dishControls(g: Game, id: DishId): string {
     const ok = !kind.needs || (g.things as readonly string[]).includes(kind.needs);
     return `<button data-kind="${id}.${k}" class="${kindOf(s, id) === k ? 'on' : ''}" aria-pressed="${kindOf(s, id) === k}"${ok ? '' : ' disabled'}>${kind.name}${ok ? '' : ` (${kind.lacking})`}</button>`;
   }).join('')}</div></div>${kindSuits(id, s, weatherOf(g), eventOf(g)?.id ?? null) ? '<p class="soft">This kind suits today.</p>' : ''}` : '';
-  const now = sidePrice(id, s), fair = fairSide(id, s), [least, most] = askRange(id, s), one = DISHES[id].name;
-  const ask = `<div class="step"><span class="ask">Price<small>People expect ${rupees(fair)}</small></span><button data-ask="${id}.-1" aria-label="Lower the price of ${one}"${now <= least ? ' disabled' : ''}>−</button><output>${rupees(now)}</output><button data-ask="${id}.1" aria-label="Raise the price of ${one}"${now >= most ? ' disabled' : ''}>+</button></div>`;
-  return `<div class="steps">${kinds}${rows}${ask}</div><p class="soft">${DISHES[id].tip} The closer to what today wants, the more people take it.</p>${id === 'rusk' ? '' : starRow(g, id)}`;
+  const ask = askRow(g, id, 'Price');
+  return `<div class="steps">${kinds}${rows}${ask}</div><p class="soft">${DISHES[id].tip} The closer to what today wants, the more people take it.</p>${starRow(g, id)}`;
 }
 
 /** How long it is left to brew. */
@@ -650,7 +657,7 @@ function controls(g: Game): string {
   if (cooking !== 'chai' && !have.includes(cooking)) cooking = 'chai';
   const top = `${recallRow(g)}${have.length ? `<div class="steps">${whose(have)}</div>` : ''}`;
   if (cooking !== 'chai') return `${top}${dishControls(g, cooking)}`;
-  return `${top}<div class="steps">${chaiRecipe(g)}${priceRow(g.settings.price)}</div>
+  return `${top}<div class="steps">${chaiRecipe(g)}${priceRow(g.settings.price)}</div>${boughtRows(g)}
     <p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>${starRow(g, 'chai')}`;
 }
 
@@ -683,7 +690,7 @@ const EVENT_BRIEF: Record<EventId, string> = {
 /** What is worth knowing of this day of the week, and nothing on the days when it changes nothing for this stall. */
 function dayLine(g: Game): string {
   const w = weekday(g.day), eats = sides(g).length > 0;
-  return w.prayer ? 'Juma. The road empties for prayers, then fills at once.' : w.cheap ? 'Sunday bazaar. Patti, cheeni and gur are cheaper.'
+  return w.prayer ? 'Juma. The road empties for prayers, then fills at once.' : w.cheap ? 'Sunday bazaar: patti and cheeni are cheaper.'
     : w.tips > 1 ? 'Jumerat. People tip more.' : w.nagha && eats ? 'Meat holiday: more people eat.' : '';
 }
 
@@ -1000,9 +1007,9 @@ const recipeTab = (g: Game): string => `<div class="steps cup">${chaiRecipe(g)}<
 function menuTab(g: Game): string {
   const have = sides(g);
   if (cooking !== 'chai' && !have.includes(cooking)) cooking = 'chai';
-  if (!have.length) return '<p class="soft">Nothing else is sold beside the chai yet.</p>';
+  if (!have.length && !serves(g.things).length) return '<p class="soft">Nothing else is sold beside the chai yet.</p>';
   const made = cooking === 'chai' ? starRow(g, 'chai') : dishControls(g, cooking);
-  return `<div class="steps">${whose(have)}</div>${made}${dishStock(g)}`;
+  return `${have.length ? `<div class="steps">${whose(have)}</div>` : ''}${made}${boughtRows(g)}${dishStock(g)}`;
 }
 
 /** What is left for the dishes, and the same button as everywhere that fills the whole shelf again. */
@@ -1016,6 +1023,14 @@ function dishStock(g: Game): string {
 
 /** The price, what a cup costs to make, and the stock it makes. */
 const priceTab = (g: Game, ready: number): string => `${priceRow(g.settings.price)}<p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>${stockRow(g, ready)}`;
+
+/** What was learnt the last time a day like this came: the clue people gave, or that the cup is known. */
+function lastTime(g: Game): string {
+  const page = pageToday(g);
+  if (!page) return '';
+  const part = ['doodh', 'patti', 'cheeni'];
+  return page.found ? '<span class="last">You know this cup</span>' : page.clue ? `<span class="last">Last time: ${page.clue[1] ? 'less' : 'more'} ${part[page.clue[0]]}</span>` : '';
+}
 
 /** The sum behind one of the two numbers, opened with a tap on it. */
 function reckoning(g: Game, which: 'coming' | 'serve', f: { stop: number; serve: number }): string {
@@ -1037,7 +1052,7 @@ function forecast(g: Game, why: View['why'] = null): string {
   const sky = weatherOf(g), f = dayForecast(g), lent = eveningOf(g) && atStall(g.things, true).length > g.things.length;
   const icon = typeof document === 'undefined' ? '' : skyIcon(sky), notes = [townDay(g), dayLine(g), lent ? 'A neighbour lends you his laltain for the dark hours.' : ''].filter(Boolean);
   return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${TODAY[sky][0]}</h2>
-    <p class="want">${wantWords(leansToday(sky, eventOf(g)))}</p></div></div>
+    <p class="want">${wantWords(leansToday(sky, eventOf(g)))}${lastTime(g)}</p></div></div>
     <div class="glance">${tile('coming', '', `${mark('people')}<b>${f.stop}</b> coming`)}${tile('serve', f.cups + 5 > f.serve ? 'tight' : '', `${mark('cup')}can serve <b>${f.serve}</b>`)}</div>${why ? reckoning(g, why, f) : ''}${notes.length ? `<p class="today-line">${notes.join(' ')}</p>` : ''}`;
 }
 

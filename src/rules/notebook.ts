@@ -1,7 +1,7 @@
 // The recipe notebook: what has gone down best in each kind of weather, and the pairs of spices that made a name for
 // themselves. Nothing is in it until it has been served to people.
 import { KINDS } from '../content/dishes.ts';
-import { DISH_IDS, dishTaste, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
+import { DISH_IDS, dishTaste, isBought, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
 import { soldOf } from './sides.ts';
 import { likesToday, tasteToday, type Morning, type Settings } from './morning.ts';
 import { tasteOf, worstPart } from './cup.ts';
@@ -64,6 +64,7 @@ export function note(book: Notebook, m: Morning): Learnt {
     : old;
   for (const id of DISH_IDS) {
     if (!soldOf(m.tally, id)) continue;
+    if (isBought(id)) continue;
     const good = dishTaste(id, s, sky, m.event ?? null), had = page.dishes?.[id];
     if (!had || good >= had.taste) page.dishes = { ...page.dishes, [id]: { levels: levelsOf(id, s), ...(kinded(id) && { kind: kindOf(s, id) }), taste: good } };
   }

@@ -944,8 +944,9 @@ function close(g: Game): void {
   const owing = (g.debts ?? []).filter((d) => d.day <= g.day), repaid = owing.reduce((a, d) => a + (d.pays ? d.rupees : 0), 0);
   g.debts = (g.debts ?? []).filter((d) => d.day > g.day);
   const power = m.until === DAY.night ? DAY.power * (1 + wireOf(g.things, g.wire).on) : 0;
-  const deeds = (m.visits ?? []).flatMap((v) => (v.deed ? [v.deed] : v.said ? [{ text: v.said }] : []));
-  const choices = [...owing.map((d) => (d.pays ? `The truck driver came back and paid his Rs ${d.rupees}.` : `The truck driver you trusted did not come back with your Rs ${d.rupees}.`))];
+  const deeds: Deed[] = (m.visits ?? []).flatMap((v) => (v.deed ? [v.deed] : v.said ? [{ text: v.said }] : []));
+  deeds.push(...owing.map((d): Deed => (d.pays ? { text: 'The truck driver came back and paid', rupees: d.rupees } : { text: `The truck driver never paid his Rs ${d.rupees.toLocaleString('en-PK')}` })));
+  const choices: string[] = [];
   const pakora = takenFor(t, 'pakora'), wage = (m.perks.pakora ? PAKORA.wage : 0) + (m.perks.wage ?? 0);
   const pink = takenFor(t, 'pink'), naan = takenFor(t, 'naan');
   // the newer dishes are written up together

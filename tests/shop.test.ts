@@ -23,7 +23,7 @@ test('every unlock names who brings it and why', () => {
     assert.notEqual(t.bringer, t.does, t.id);
   }
   assert.equal(new Set(THINGS.map((t) => t.bringer)).size, THINGS.length, 'no two things share a bringer line');
-  assert.equal(THINGS.find((t) => t.id === 'rusks')!.does, 'Comes with 10 rusks; refills are sold in the market.');
+  assert.equal(THINGS.find((t) => t.id === 'rusks')!.does, 'About one buyer in four takes a rusk with their chai. Comes with 10; refills are in the market.');
   for (const w of wares(stall()).filter((w) => w.of === 'thing')) assert.ok(w.bringer, w.id);
 });
 

@@ -484,7 +484,10 @@ function paintWares(): void {
   some();
 }
 
+let shownPhase = '';
 function render(): void {
+  // what was said about the moment before goes with it
+  if (g.phase !== shownPhase) { document.getElementById('toast')?.remove(); shownPhase = g.phase; }
   app.dataset.phase = g.phase;
   app.dataset.folded = String(folded);
   const now = view();
@@ -492,7 +495,7 @@ function render(): void {
   const open = panel.querySelector<HTMLElement>('details.more[open]')?.dataset.more;
   panel.innerHTML = panelHtml(now);
   if (open) panel.querySelector(`details.more[data-more="${open}"]`)?.setAttribute('open', '');
-  act.innerHTML = actHtml(now);
+  act.innerHTML = actHtml(now).replace(/Rs (?=\d)/g, 'Rs\u00a0'); // an amount is never split over two lines
   tabs.innerHTML = tabsHtml(now);
   // the faces are cut from the same pictures the street uses
   panel.querySelectorAll<HTMLCanvasElement>('canvas[data-copy]').forEach((el) => paintPicture(el, el.dataset.copy!));

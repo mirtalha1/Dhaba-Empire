@@ -44,14 +44,19 @@ export const kindSuits = (id: Kinded, s: DishChoices, weather: Weather, event: s
   return likes.includes(weather) || (!!event && likes.includes(event));
 };
 
+/** Bought ready from the baker: it has a price here and no recipe. */
+export const isBought = (id: DishId): boolean => id === 'rusk';
+
 /** What the usual chance of somebody taking one is multiplied by. */
 export function dishPull(id: DishId, s: DishChoices, weather: Weather, event: string | null): number {
+  if (isBought(id)) return 1;
   const suits = kinded(id) && kindSuits(id, s, weather, event) ? DISH_PULL.suits : 1;
   return (DISH_PULL.least + DISH_PULL.range * dishTaste(id, s, weather, event)) * suits;
 }
 
 /** What is said of the part furthest from what they wanted, or nothing when it is near enough. */
 export function dishComplaint(id: DishId, s: DishChoices, weather: Weather, event: string | null): string | null {
+  if (isBought(id)) return null;
   const want = wantOf(id, s, weather, event), off = levelsOf(id, s).map((v, i) => v - want[i]);
   let worst = 0;
   off.forEach((v, i) => { if (Math.abs(v) > Math.abs(off[worst])) worst = i; });

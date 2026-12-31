@@ -18,7 +18,7 @@ const view = (g: Game, plan?: View['plan']): View => ({
 
 test('stock up buys the best-margin jars first, keeps a shelf floor, and says which jar stays short', () => {
   const g = {
-    ...newGame(1, 0), day: 5, things: ['rusks', 'packets'], cash: 800,
+    ...newGame(1, 0), day: 5, things: ['rusks', 'packets'], cash: 900,
     shelf: { milk: 0, patti: 0, sugar: 0, gur: 0 }, larder: { rusk: 0, packet: 0 },
   } as Game;
   const likely = likelyCups(g), quote = stockQuote(g), cash = g.cash;
@@ -27,7 +27,7 @@ test('stock up buys the best-margin jars first, keeps a shelf floor, and says wh
   assert.match(panelHtml(view(g, 'price')), /Stock up<small>Rs [\d,]+ · snack packets short<\/small>/);
   assert.ok(topUp(g, likely));
   assert.equal(cash - g.cash, quote.cost);
-  assert.equal(larderNow(g).rusk, 10);
+  assert.equal(larderNow(g).rusk, 20);
   assert.equal(larderNow(g).packet, 0);
   assert.ok(cupsReady(g) >= Math.ceil(likely / 2), 'the shelf still has half its cups');
   const more = moreToBuy(g, Infinity).packs;

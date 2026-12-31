@@ -204,7 +204,7 @@ test('cups given on trust are paid for double the next day, or never are', () =>
     const owed = g.debts![0];
     assert.equal(owed.day, 3);
     while (g.day < 3) { nextDay(g); start(g); finish(g); sums(g); }
-    if (owed.pays) { paid++; assert.equal(g.report!.repaid, owed.rupees); } else { never++; assert.match(g.report!.choices!.at(-1)!, /did not come back/); }
+    if (owed.pays) { paid++; assert.equal(g.report!.repaid, owed.rupees); } else { never++; assert.ok(g.report!.deeds!.some((d) => /never paid his Rs/.test(d.text) && !d.rupees)); }
     assert.deepEqual(g.debts, []);
   }
   assert.ok(paid > 0 && never > 0, `${paid} paid, ${never} did not`);

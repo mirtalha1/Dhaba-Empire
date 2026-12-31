@@ -89,8 +89,8 @@ test('two drivers due the same day each get their own line, paid or not', () => 
   topUp(g, likelyCups(g));
   assert.ok(open(g));
   while (g.phase === 'open') run(g, 10);
-  const lines = (g.report!.choices ?? []).filter((l) => l.includes('truck driver'));
-  assert.deepEqual(lines, ['The truck driver came back and paid his Rs 175.', 'The truck driver you trusted did not come back with your Rs 260.']);
+  const lines = (g.report!.deeds ?? []).filter((l) => l.text.startsWith('The truck driver'));
+  assert.deepEqual(lines, [{ text: 'The truck driver came back and paid', rupees: 175 }, { text: 'The truck driver never paid his Rs 260' }]);
   assert.equal(g.report!.repaid, 175);
   assert.deepEqual(g.debts, []);
 });

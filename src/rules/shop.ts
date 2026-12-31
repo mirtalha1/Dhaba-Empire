@@ -5,7 +5,7 @@ import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
 import { NAAN, STEPS, THINGS } from '../content/economy.ts';
 import { room } from './decor.ts';
 import { weatherFor } from './weather.ts';
-import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, type Game } from './game.ts';
+import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, whyServe, type Game } from './game.ts';
 
 export const GROUPS = [
   { id: 'stall', name: 'Stall' },
@@ -196,7 +196,9 @@ export function nextBuy(g: Game): ReturnType<typeof offeredNow>[number] | undefi
   const all = offeredNow(g), today = newToday(g), left = g.cash - stockQuote(g).cost;
   // with rain today or tomorrow, a cover comes before anything else
   const wet = [g.day, g.day + 1].some((day) => weatherFor(day, g.seed) === 'rain');
-  const best = [...(wet ? ['tarpal'] : []), ...BEST_FIRST].flatMap((id) => all.filter((t) => t.id === id));
+  // where more want a cup than can be poured, quicker hands come before anything that brings in more people
+  const w = whyServe(g), tight = w.wanted > Math.min(w.pour, w.room) && w.pour <= w.room;
+  const best = [...new Set([...(wet ? ['tarpal'] : []), ...(tight ? ['kettle'] : []), ...BEST_FIRST])].flatMap((id) => all.filter((t) => t.id === id));
   // the small thing that comes on each of the first mornings is that morning's news
   const cover = wet && best[0]?.id === 'tarpal' ? best[0] : undefined;
   if (cover && cover.rupees <= left) return cover;
