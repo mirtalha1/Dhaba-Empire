@@ -343,7 +343,9 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, story, leaf, slip, moving, visiting: !!visiting, hurry: hurry && held < 0, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+/** Which of the Plan's two numbers is opened up. */
+let why: View['why'] = null;
+const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, why, looking, person, khata: khataOpen, said, story, leaf, slip, moving, visiting: !!visiting, hurry: hurry && held < 0, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -733,6 +735,7 @@ function press(e: Event): void {
       owed = 0;
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
+    else if (act === 'why') { const which = what === 'why.serve' ? 'serve' : 'coming'; why = why === which ? null : which; sound.play('tap'); }
     else if (act === 'hurry') { hurry = held >= 0 || !hurry; held = -1; }
     else if (act === 'say-yes' || act === 'say-no') {
       const said = answerVisit(g, act === 'say-yes');

@@ -46,6 +46,15 @@ for (const [name, width, height, dpr] of sizes) {
   });
   await page.waitForTimeout(700);
 
+  // 0. A tap on either number of the Plan opens the sum behind it, and another shuts it
+  for (const [id, words] of [['coming', 'Coming today'], ['serve', 'Pouring']]) {
+    await page.click(`[data-do="why.${id}"]`);
+    await page.waitForTimeout(200);
+    if (!(await page.locator('.why').first().textContent().catch(() => ''))?.includes(words)) problems.push(`${name}: a tap on "${id}" does not explain it`);
+    await page.click(`[data-do="why.${id}"]`);
+    await page.waitForTimeout(200);
+    if (await page.locator('.why').count()) problems.push(`${name}: the sum for "${id}" does not shut`);
+  }
   // 1. Look closer, at the size Mir uses: the picture really does come nearer, and the stall stays in sight and clear of the
   // card. It is the picture that is measured: the button once said "Step back" over a view that had not moved at all
   const wideOf = () => page.evaluate(() => { const r = window.chaiCheck.reach(); return r.right - r.left; });

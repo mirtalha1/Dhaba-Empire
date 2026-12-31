@@ -52,7 +52,7 @@ import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
 import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
 import { canAdvance, canMove, chapterOf, eveningOf, eventOf, goals, managers, newToday, nextPart, priceOfThing, type Manager } from '../rules/game.ts';
-import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pageToday, provenToday, shortages, pricesOf, stockQuote, weatherOf, dayForecast, type Game, type Report } from '../rules/game.ts';
+import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pageToday, provenToday, shortages, pricesOf, stockQuote, weatherOf, dayForecast, whyComing, whyServe, type Why, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings, type Extra } from '../rules/larder.ts';
 import type { Morning } from '../rules/morning.ts';
@@ -78,6 +78,8 @@ export interface View {
   /** Being asked whether to close up early. */
   closing: boolean;
   erasing: boolean;
+  /** Which of the Plan's two numbers is opened up. */
+  why?: 'coming' | 'serve' | null;
   /** Whose page is open. */
   person: Who | null;
   /** The udhaar khata page is open. */
@@ -1015,13 +1017,28 @@ function dishStock(g: Game): string {
 /** The price, what a cup costs to make, and the stock it makes. */
 const priceTab = (g: Game, ready: number): string => `${priceRow(g.settings.price)}<p class="soft">A cup like this costs you ${rupees(cupCostOf(g))} to make today.</p>${stockRow(g, ready)}`;
 
+/** The sum behind one of the two numbers, opened with a tap on it. */
+function reckoning(g: Game, which: 'coming' | 'serve', f: { stop: number; serve: number }): string {
+  const row = (label: string, value: string, cls = '') => `<div class="row ${cls}"><span>${label}</span><span class="num">${value}</span></div>`;
+  const signed = ({ label, n }: Why) => row(label, `${n < 0 ? '−' : '+'}${Math.abs(n)}`, n < 0 ? 'less' : '');
+  if (which === 'coming') {
+    const [first, ...rest] = whyComing(g);
+    return `<div class="why">${row(first.label, `${first.n}`)}${rest.map(signed).join('')}${row('Coming today, about', `${f.stop}`, 'all')}</div>`;
+  }
+  const w = whyServe(g), hands = w.pour <= w.room;
+  return `<div class="why">${row(`Pouring: ${w.seconds.toFixed(1)} seconds a cup`, cups(w.pour), hands ? 'all' : '')}${row('Room to stand and drink', cups(w.room), hands ? '' : 'all')}${w.slowed.map(signed).join('')}
+    <p class="soft">${w.wanted > f.serve ? `If they like it, ${w.wanted} will want a cup. ${hands ? 'Pouring' : 'Room'} is what holds you back.` : `About ${w.wanted} will want a cup, so this is enough today.`}</p>
+    ${w.help.length ? `<h3>To serve more</h3>${w.help.map(signed).join('')}` : ''}</div>`;
+}
+
 /** Today at a glance: the sky, what people want of the cup, who is coming and what can be served. Read in five seconds. */
-function forecast(g: Game): string {
+function forecast(g: Game, why: View['why'] = null): string {
+  const tile = (id: 'coming' | 'serve', cls: string, inside: string) => `<button class="ask ${cls}" data-do="why.${id}" aria-expanded="${why === id}">${inside}</button>`;
   const sky = weatherOf(g), f = dayForecast(g), lent = eveningOf(g) && atStall(g.things, true).length > g.things.length;
   const icon = typeof document === 'undefined' ? '' : skyIcon(sky), notes = [townDay(g), dayLine(g), lent ? 'A neighbour lends you his laltain for the dark hours.' : ''].filter(Boolean);
   return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${TODAY[sky][0]}</h2>
     <p class="want">${wantWords(leansToday(sky, eventOf(g)))}</p></div></div>
-    <div class="glance"><span>${mark('people')}<b>${f.stop}</b> coming</span><span${f.cups + 5 > f.serve ? ' class="tight"' : ''}>${mark('cup')}can serve <b>${f.serve}</b></span></div>${notes.length ? `<p class="today-line">${notes.join(' ')}</p>` : ''}`;
+    <div class="glance">${tile('coming', '', `${mark('people')}<b>${f.stop}</b> coming`)}${tile('serve', f.cups + 5 > f.serve ? 'tight' : '', `${mark('cup')}can serve <b>${f.serve}</b>`)}</div>${why ? reckoning(g, why, f) : ''}${notes.length ? `<p class="today-line">${notes.join(' ')}</p>` : ''}`;
 }
 
 /** Whatever can wait is one row above the recipe, naming what is in it, so that the cup is never pushed off the screen.
@@ -1051,7 +1068,7 @@ function plan(v: View): string {
   ].filter((x) => x.html);
   const which = v.plan ?? 'recipe';
   const open = which === 'recipe' ? recipeTab(g) : which === 'menu' ? menuTab(g) : priceTab(g, ready);
-  return `${forecast(g)}
+  return `${forecast(g, v.why)}
     <p class="goal today-goal">${mark('flag')}<span class="sr">Today’s goal: </span><span>${goalText(goal)}</span> <span class="reward">+${rupees(goal.reward)}</span></p>
     ${away(g)}${heard(v)}${news}${gather(waiting)}${on ? '' : feast}${planTabs(v)}${open}${risen}${townNews}
     ${wireRow(g)}

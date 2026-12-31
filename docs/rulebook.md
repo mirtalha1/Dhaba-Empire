@@ -94,3 +94,4 @@ How we work: one thread changes the code at a time. No review agents unless Mir 
 | The bench stood on the edge of the road | Ten units of bare ground lie between the front row and the road | tests/places.test.ts |
 | Hurry went off for good whenever something asked for you | It waits while you are asked and goes on by itself (`held`); a tap overrides it | played in the browser on 31 December |
 | It can rain from day 4, and the first cover was sold about day 8 | A tarpal over the stall is on sale from day 4, and is put forward first when rain is due (`nextBuy`). No free cover of any kind | tests/rain.test.ts |
+| The Plan said 85 are coming and 56 can be served, and never why | A tap on either number opens its sum, worked out by the same functions as the number (`whyComing`, `whyServe`), so it always adds up. It never depends on an unproven recipe | tests/why.test.ts, tools/sight.mjs taps both |

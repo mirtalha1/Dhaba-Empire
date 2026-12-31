@@ -709,6 +709,55 @@ export const BUZZ = 1.35;
 const buzzOf = (g: Game, day: number): number => (g.buzz === day ? BUZZ : 1);
 
 /** What the things do today, with the good word of friends added. */
+/** One line of the reckoning behind a number on the Plan: what it is, and how many it adds or takes away. */
+export interface Why { label: string; n: number }
+
+/** Why this many are coming, a step at a time, each on top of the last. The lines add up to everyone who comes by. */
+export function whyComing(g: Game): Why[] {
+  const sky = weatherOf(g), perks = todaysPerks(g), own = perksOf(inUse(runningOf(g.things, g.wire), sky)), event = eventOf(g), day = weekday(g.day);
+  const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
+  const crowd = event ? eventPeople(event, g.things) : 1, draws = THINGS.filter((t) => ((t as { more?: number }).more ?? 1) > 1.02 && g.things.includes(t.id))
+    .sort((a, b) => (b as { more: number }).more - (a as { more: number }).more).map((t) => t.name.replace(/^A /, '')).slice(0, 2);
+  const guests = guestsFor(g.people, g.day, g.seed, g.since, g.city, g.arrived).length;
+  const steps: [string, number][] = [
+    ['People on the road', MORNING.people * 0.85 * shape.crowd],
+    [g.stars < 0.05 ? 'Your name' : `Your name, ${g.stars.toFixed(1)} stars`, 1 + (g.stars * 0.1) / 0.85],
+    [draws.length ? `Your stall: ${draws.join(', ')}` : 'Things on your stall', own.more],
+    [{ clear: 'Clear weather', fog: 'Fog: people want something hot', rain: own.rain > 0.5 ? 'Rain, with a cover over the stall' : 'Rain, and no cover over the stall', heat: 'Heat keeps people in', dust: 'Dust keeps people in' }[sky], peopleIn(sky, perks)],
+    [event?.name ?? '', crowd],
+    [day.name, day.people],
+    ['Festival, town and word of mouth', (perks.more / (own.more * crowd * day.people)) * townOf(g).crowd * (festivalOn(g.day)?.festival.people ?? 1)],
+  ];
+  const out: Why[] = [];
+  let many = 0, said = 0;
+  for (const [label, by] of steps) {
+    many = out.length || many ? many * by : by;
+    const n = Math.round(many) - said;
+    said += n;
+    if (n) out.push({ label, n });
+  }
+  const more = Math.round(passers(g)) - said, cold = more - guests;
+  if (cold > 0) out.push({ label: 'Cold water in the matka', n: cold });
+  if (more - Math.max(0, cold)) out.push({ label: 'Regulars you know by name', n: more - Math.max(0, cold) });
+  return out;
+}
+
+/** Why no more than this can be served: the hands or the room, and what would change it. */
+export interface WhyServe { seconds: number; pour: number; room: number; wanted: number; slowed: Why[]; help: Why[] }
+export function whyServe(g: Game): WhyServe {
+  const now = canServe(g), perk = todaysPerks(g), brew = g.settings.brew ?? 'normal', event = eventOf(g);
+  const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
+  const pour = perk.pour / BREWS[brew].speed, slow = event ? eventSlow(event, g.things) : 1;
+  const room = Math.floor(shape.seconds / ((MORNING.drink * (1 - MORNING.takeaway) * (1 + seatedShare(perk) * (SEAT.stays - 1))) / STAND.length));
+  const byHand = (seconds: number) => Math.min(room, Math.floor(shape.seconds / seconds));
+  const slowed: Why[] = [];
+  if (slow > 1) slowed.push({ label: event!.name, n: now - byHand(pour / slow) });
+  if (brew === 'dum') slowed.push({ label: 'Slow dum brewing', n: now - canServe({ ...g, settings: { ...g.settings, brew: 'normal' } }) });
+  const help: Why[] = offeredNow(g).filter((t) => 'pour' in t || 'quick' in t).map((t) => ({ label: `${t.name}, Rs ${t.rupees.toLocaleString('en-PK')}`, n: canServe({ ...g, things: [...g.things, t.id] }) - now }));
+  if (brew === 'normal') help.push({ label: 'Quick brewing, a weaker cup', n: canServe({ ...g, settings: { ...g.settings, brew: 'quick' } }) - now });
+  return { seconds: pour, pour: Math.floor(shape.seconds / pour), room, wanted: Math.round(wantedCups(g)), slowed: slowed.filter((x) => x.n), help: help.filter((x) => x.n > 0) };
+}
+
 function todaysPerks(g: Game) {
   const wire = wireOf(g.things, g.wire), on = runningOf(g.things, g.wire);
   const perks = perksOf(inUse(on, weatherOf(g))), event = eventOf(g), feast = feastPerks(g);
