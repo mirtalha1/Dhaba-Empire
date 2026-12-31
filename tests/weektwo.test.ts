@@ -146,7 +146,9 @@ test('the button that changes the cup is named for the whole menu once more than
 
 // Mir: "recipe for pakoras doesnt have the best mechanism that chai does"
 test('a dish has a hint, a clue and a best recipe to earn, and the plan never gives it away', () => {
-  const g = stall(4, [...MANY], { day: 12 });
+  // a day that wants something other than the plain one
+  const seed = Array.from({ length: 40 }, (_, i) => i + 1).find((n) => { const x = stall(n, [...MANY], { day: 12 }); return wantOf('pakora', x.settings, weatherOf(x), eventOf(x)?.id ?? null)[0] !== 3; })!;
+  const g = stall(seed, [...MANY], { day: 12 });
   const sky = weatherOf(g), event = eventOf(g)?.id ?? null, want = wantOf('pakora', g.settings, sky, event);
   g.settings = { ...g.settings, dishes: { pakora: want.map((v) => (v > 3 ? 1 : 5)) } };
   const before = JSON.stringify([dayForecast(g), stockQuote(g)]);
@@ -159,13 +161,17 @@ test('a dish has a hint, a clue and a best recipe to earn, and the plan never gi
   const page = g.book!.pages[pageKey(sky, event)]!;
   assert.deepEqual(page.dishes!.pakora!.clue, [0, want[0] > 3 ? 0 : 1]);
   assert.match(panelHtml(view(g)), /Pakoray: (more|less) mirch/);
-  const again = { ...stall(4, [...MANY], { day: 12 }), book: g.book } as Game;
+  const again = { ...stall(seed, [...MANY], { day: 12 }), book: g.book } as Game;
   best(again); again.settings.dishes = { pakora: wrong };
   assert.match(panelHtml({ ...view(again), plan: 'menu' }), /./);
   again.settings.dishes = { pakora: [...want] }; play(again);
   assert.ok(again.book!.pages[pageKey(sky, event)]!.dishes!.pakora!.found);
   assert.ok(again.report!.dishes!.includes('pakora'));
   assert.match(panelHtml(view(again)), /The best pakoray for:/);
+  // the plain recipe on a plain day is no discovery
+  const plain = Array.from({ length: 60 }, (_, i) => stall(i + 1, [...MANY], { day: 12 })).find((x) => wantOf('pakora', x.settings, weatherOf(x), eventOf(x)?.id ?? null).every((v) => v === 3))!;
+  best(plain); play(plain);
+  assert.equal(plain.report!.dishes, undefined);
 });
 
 test('a dish set right at the last minute is not counted as proven', () => {

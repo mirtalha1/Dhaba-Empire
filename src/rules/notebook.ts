@@ -1,7 +1,7 @@
 // The recipe notebook: what has gone down best in each kind of weather, and the pairs of spices that made a name for
 // themselves. Nothing is in it until it has been served to people.
 import { KINDS } from '../content/dishes.ts';
-import { DISH_IDS, dishOff, dishTaste, isBought, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
+import { DISH_IDS, dishLeans, dishOff, dishTaste, isBought, kinded, kindOf, levelsOf, plainKind, type DishId, type Kinded } from './dishes.ts';
 import { soldOf } from './sides.ts';
 import { likesToday, tasteToday, type Morning, type Settings } from './morning.ts';
 import { tasteOf, worstPart } from './cup.ts';
@@ -75,7 +75,8 @@ export function note(book: Notebook, m: Morning): Learnt {
     if (isBought(id) || soldOf(m.tally, id) - (m.newDish?.[id] ?? 0) < DISH_PROOF) continue;
     const good = dishTaste(id, s, sky, m.event ?? null), had = page.dishes?.[id], off = dishOff(id, s, sky, m.event ?? null);
     if (!had || good >= had.taste) page.dishes = { ...page.dishes, [id]: { levels: levelsOf(id, s), ...(kinded(id) && { kind: kindOf(s, id) }), taste: good, ...(off ? { clue: off } : { found: true }) } };
-    if (!off && !had?.found) dishes.push(id);
+    // the plain one on a plain day is known, and is nothing to celebrate
+    if (!off && !had?.found && dishLeans(id, s, sky, m.event ?? null).some((v) => v)) dishes.push(id);
   }
   book.pages[key] = page;
   const spices = (s.masala ?? []).flatMap((id) => {

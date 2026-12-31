@@ -249,12 +249,12 @@ function page(g: Game, who: Who): string {
   const other = WHO.find((o) => o !== who && g.people[o].met);
   const his = p.woman ? 'her' : 'his';
   return `<div class="who">${face(who)}<div><h2>${p.name}</h2><p class="soft">${p.job}. ${p.routine}</p></div></div>
-    <p><b>${feeling(m, p.woman)}</b></p>
-    <ul class="memory">${remembered(m, p.woman).map((line) => `<li>${line}</li>`).join('')}${other ? `<li>${p.other}</li>` : ''}</ul>
     ${m.last?.line ? `<p class="quote">Last time: “${m.last.line}”</p>` : ''}
     <p class="soft">${m.cup ? `The cup you make for ${p.woman ? 'her' : 'him'}:` : `${p.woman ? 'She' : 'He'} gets the same cup as everyone. Tap a block to make ${his} own:`}</p>
     <div class="steps">${cupGoods(g.settings.sweet).map((id, i) => bars(i, GOODS[id].name, cup[i], 'pcup', GOODS[id].words[cup[i] - 1])).join('')}</div>
     ${m.cup ? '<button class="quiet" data-do="same">Same as everyone’s</button>' : ''}
+    <p><b>${feeling(m, p.woman)}</b></p>
+    <ul class="memory">${remembered(m, p.woman).map((line) => `<li>${line}</li>`).join('')}${other ? `<li>${p.other}</li>` : ''}</ul>
     <button class="go" data-do="closepage">Done</button>`;
 }
 
@@ -1174,7 +1174,7 @@ function result(v: View): string {
     <div class="glance"><span>${mark('cup')}sold <b>${r.sold}</b></span><span${gone > r.sold / 2 ? ' class="tight"' : ''}>${mark('gone')}walked off <b>${gone}</b></span><span${made < 0 ? ' class="tight"' : ''}><img class="mark" src="${typeof document === 'undefined' ? '' : coinIcon()}" alt="">made <b>${signed(made, rupees(Math.abs(made)))}</b></span><span${stars < -0.004 ? ' class="tight"' : ''}>${mark('star')}stars <b>${signed(stars, Math.abs(stars).toFixed(2))}</b></span></div>
     ${r.best ? '<p class="goal">The best day yet in your daybook.</p>' : ''}
     ${r.found ? `<div class="found">${mark('cup')}<span><b>Recipe found!</b><small>${foundDay(g, r.day)}. It is in your notebook.</small></span></div>` : ''}
-    ${(r.dishes ?? []).map((id) => `<div class="found">${mark('cup')}<span><b>Recipe found!</b><small>${foundDay(g, r.day, DISHES[id].name.toLowerCase())}. It is in your notebook.</small></span></div>`).join('')}
+    ${r.dishes?.length ? `<div class="found">${mark('cup')}<span><b>${r.dishes.length > 1 ? 'Recipes' : 'Recipe'} found!</b><small>${foundDay(g, r.day, r.dishes.map((id) => DISHES[id].name.toLowerCase()).join(' and '))}. In your notebook.</small></span></div>` : ''}
     <p class="lesson">${r.advice}</p>
     ${dishLesson(g, r.day)}
     ${r.goal ? `<p class="goal today-goal">${mark('flag')}<span class="sr">${r.goal.met ? 'Goal met: ' : 'Goal not met: '}</span><span>${r.goal.text}</span> <span class="reward">${r.goal.met ? `✓ +${rupees(r.reward ?? 0)}` : 'missed'}</span></p>` : ''}
@@ -1253,6 +1253,8 @@ export function panelHtml(v: View): string {
 export function actHtml(v: View): string {
   const g = v.g;
   if (taken(v) || g.phase === 'open') return '';
+  // somebody's page has its own way out
+  if (g.phase === 'done' && v.person) return '';
   if (g.phase === 'done') return `<button class="go" data-do="next">Set up ${morningOf(g, g.day + 1).toLowerCase()} ${g.day + 1}</button>`;
   if (v.tab === 'goal' && !v.person && !v.reading && !v.khata) {
     const action = goalAction(g);
