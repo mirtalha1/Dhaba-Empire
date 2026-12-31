@@ -124,3 +124,16 @@ test('the takings promised include the food', () => {
 test('Nasreen Apa speaks of the karahi she comes with, not of a tawa that may not be there', () => {
   assert.doesNotMatch(JSON.stringify(STORIES.nasreen.story[0]), /tawa|paratha|rolling pin/i);
 });
+
+// Mir: "when more recipes are available the menu still says cup and price"
+test('the button that changes the cup is named for the whole menu once more than chai is sold', () => {
+  const words = (things: string[], changing = false) => { const g = stall(1, things); assert.ok(stockAndOpen(g)); return panelHtml({ ...view(g), changing }); };
+  assert.match(words(['slate']), />Cup and price</);
+  for (const things of [['rusks'], ['nasreen'], ['rusks', 'nasreen', 'nimbu']]) {
+    assert.match(words(things), />Menu & prices</);
+    assert.doesNotMatch(words(things), /Cup and price/);
+  }
+  // and what it opens has every one of them
+  const open = words(['rusks', 'nasreen', 'nimbu'], true);
+  for (const has of ['data-cup=', 'data-ask="rusk.1"', 'data-cook="pakora"', 'data-cook="nimbu"', 'from the next order']) assert.ok(open.includes(has), has);
+});
