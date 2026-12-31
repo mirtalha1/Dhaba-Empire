@@ -27,5 +27,5 @@ export const WORDS = {
   deal: 'He buys his own goods and cooks his own way. All he asks is his old place beside you, and he pays for it as he paid your Dada: a little from every plate. His cart will stop a few more people, though some will eat his plate instead of yours.',
   yes: '“Shukriya, ustaad. Aap ka kona, mera haath.”',
   no: '“Koi baat nahi. Main yahin hoon.” His cart waits under a cloth. Tap it when you want him.',
-  halves: '“Naya mausam, ustaad. The first sacks are dear. If you go halves with me on them, you go halves on what they earn.”',
+  halves: '“Naya mausam, ustaad. The first sacks cost a lot. If you go halves with me on them, you go halves on what they earn.”',
 } as const;

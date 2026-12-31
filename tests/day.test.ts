@@ -271,7 +271,7 @@ test('while open, a cup made richer says it will run short and the boy can be se
 
 test('the screens use plain words', () => {
   const root = new URL('../src/', import.meta.url);
-  const old = /too dear|dear today|dearer (tomorrow|than)|for want of|will not hear of|tinker|constable|walked on[.<’']/i;
+  const old = /\bdearer\b|\b(too|is|are|was|were) dear\b|dear today|for want of|will not hear of|tinker|constable|walked on[.<’']/i;
   for (const file of readdirSync(root, { recursive: true }) as string[]) {
     if (!file.endsWith('.ts')) continue;
     const shown = readFileSync(new URL(file, root), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\/\*|\*)/.test(line));

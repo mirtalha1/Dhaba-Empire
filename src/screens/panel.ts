@@ -656,7 +656,7 @@ const EVENT_BRIEF: Record<EventId, string> = {
   convoy: 'Truckers all day long.',
   shaadi: 'Guests pay more.',
   bijli: 'Every pour takes longer.',
-  petrol: 'Fewer people, and dearer stock.',
+  petrol: 'People spend less, and stock costs more.',
 };
 
 /** What is worth knowing of this day of the week, and nothing on the days when it changes nothing for this stall. */
