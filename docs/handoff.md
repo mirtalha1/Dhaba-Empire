@@ -46,6 +46,19 @@ Nine days played in the page at phone and wide size, and 150 pretend stalls meas
 - The truck driver's debt is an evening row (`deeds`), and a passing line goes when the phase changes.
 - **Open question for Mir:** the best cup is one step from the hint, so most recipes are found on the first or second try. He may want it harder. Do not change it unasked.
 
+## Week 2 (days 8 to 14), 31 December, branch `week2-economy`, not pushed
+
+Mir chose: people step aside and wait; hiring pays once you are busy; one big thing to save for; the same kind of day two in a row at most. He said the recipe is fine as easy to find as it is, and that week 1 money is a little tight but should stay.
+
+- **Leaving the line** (`aside`, `ASIDE` in `rules/morning.ts`): two thirds of those who left had a place, but beside a stranger. They now stand past the end of the line until a proper place clears or their patience is out.
+- **Guddu** carries cups to where people stand (`Perks.carried`), so nobody has to come to the end of the table. No wage changed. On a busy stall Bashir brings about Rs 440 a day after his wage and Guddu 500; on a quiet one each loses 80 to 150.
+- **Electricity** (`meter`, Rs 6,000) comes at step 2, needs a roof, and brings about Rs 1,500 a day. `bigNext` names it on the Plan. The tin roof is step 2 as well (`more` 1.2); thatch has `more` 1.05; `tarp` and `dari` moved to step 4.
+- **Suggestions** (`nextBuy`): packets, charpai and Nasreen Apa earlier; hands from `BUSY` people leaving a day.
+- **Weather** (`weatherFor`): worked out in order, no more than `SAME_RUN` days alike. Coming days in old saves change; nothing else does.
+- **Promise** on the open button is chai and food (`foodTakings`), within about 5% over 25 stalls.
+- **Loosened:** empty shopping mornings in 21 from 6 to 7 (one pretend stall of 24, the one that never changes its cup).
+- Money by day 14: a player who follows the hints and keeps buying has Rs 300 to 2,500 to spare each morning; before, about Rs 8,000 lay idle.
+
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.
