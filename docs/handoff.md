@@ -37,6 +37,15 @@ Mir found three screens too wordy: the Plan, the open stall and the day-over. Al
 ### No azan
 Mir asked for the azan mechanic to go (30 Dec): no toast, no music stopping, no rings or pigeons from the mosque. Do not port it back from the old game. Friday's quiet noon and rush after it (`dayRush`) stay.
 
+### Final review of week 1 (31 December)
+Nine days played in the page at phone and wide size, and 150 pretend stalls measured over seven days, buying what the Plan suggests. The best cup every day ends day 7 with about Rs 5,300 and 0.85 stars; a cup that never changes, about Rs 3,400 and 0.27.
+
+- Cake rusk has a price and stock, no recipe (`isBought` in `rules/dishes.ts`). Levels kept in old saves are ignored.
+- The kettle is suggested when a liked cup would sell more than can be poured (`nextBuy`, `whyServe`).
+- "Last time: more patti" or "You know this cup" stands by the hint (`lastTime`).
+- The truck driver's debt is an evening row (`deeds`), and a passing line goes when the phase changes.
+- **Open question for Mir:** the best cup is one step from the hint, so most recipes are found on the first or second try. He may want it harder. Do not change it unasked.
+
 ## Workflow job — 29 Dec (done)
 
 - **One gate.** `npm run ready` is now the single "done" command and CI runs the same command; `npm run check` is `ready` plus the full walk. `npm run longrun` runs three seeds for 120 days and fails if the long game stops, goes broke or loses all its stars.
