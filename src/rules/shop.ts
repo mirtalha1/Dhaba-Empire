@@ -5,7 +5,7 @@ import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
 import { NAAN, STEPS, THINGS } from '../content/economy.ts';
 import { room } from './decor.ts';
 import { weatherFor } from './weather.ts';
-import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, whyServe, type Game } from './game.ts';
+import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, expectedGiveUps, type Game } from './game.ts';
 
 export const GROUPS = [
   { id: 'stall', name: 'Stall' },
@@ -188,23 +188,34 @@ export const tryFocus = (id: string | null): 'road' | 'stall' => (id && !TRY_ROA
 
 /**
  * What the Plan puts forward: the best next thing for a young stall, by what it brings in for its price, and what makes
- * its name. Played out over a week from day 5, rusks bring about Rs 1,900, the CHAI board 1,200, packets 1,000 and the
- * burner 700; the bench brings stars. The radio brings 400 for its 1,700, so it is there for whoever wants it.
+ * its name. Played out over week 2 a day of each brings about: packets Rs 210 for their 300, a charpai 250 for 1,200,
+ * Nasreen Apa 700 for 3,000, electricity 1,500 for 6,000 and a roof. The benches bring stars. Hands come once people are
+ * leaving the line: on a quiet stall their wage is more than they bring.
  */
-const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'bench', 'charpai', 'tarpal', 'packets', 'burner', 'nasreen', 'chhappar', 'bench2', 'kettle'];
+const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'packets', 'bench', 'charpai', 'nasreen', 'chhappar', 'meter', 'burner', 'bench2', 'tin'];
+const HANDS: readonly string[] = ['guddu', 'bashir', 'kettle'];
+/** This many leaving the line in a day are worth a pair of hands. */
+export const BUSY = 14;
 export function nextBuy(g: Game): ReturnType<typeof offeredNow>[number] | undefined {
   const all = offeredNow(g), today = newToday(g), left = g.cash - stockQuote(g).cost;
   // with rain today or tomorrow, a cover comes before anything else
   const wet = [g.day, g.day + 1].some((day) => weatherFor(day, g.seed) === 'rain');
-  // where more want a cup than can be poured, quicker hands come before anything that brings in more people
-  const w = whyServe(g), tight = w.wanted > Math.min(w.pour, w.room) && w.pour <= w.room;
-  const best = [...new Set([...(wet ? ['tarpal'] : []), ...(tight ? ['kettle'] : []), ...BEST_FIRST])].flatMap((id) => all.filter((t) => t.id === id));
+  const order = BEST_FIRST.flatMap((id) => (id === 'chhappar' && expectedGiveUps(g) >= BUSY ? [...HANDS, id] : [id]));
+  const best = [...new Set([...(wet ? ['tarpal'] : []), ...order])].flatMap((id) => all.filter((t) => t.id === id));
   // the small thing that comes on each of the first mornings is that morning's news
   const cover = wet && best[0]?.id === 'tarpal' ? best[0] : undefined;
   if (cover && cover.rupees <= left) return cover;
   const fresh = today && all.find((t) => t.id === today.id);
   if (fresh && (!best.length || (fresh as { step?: number }).step === 0)) return fresh;
-  // one that still leaves enough for today's stock; else the first of the list, to save for
+  // one that still leaves enough for today's stock; but nothing small is put before the big one once it is next
+  for (const t of best) if (t.rupees <= left || t.id === 'meter') return t;
   const byPrice = [...all].sort((a, b) => a.rupees - b.rupees);
-  return best.find((t) => t.rupees <= left) ?? best[0] ?? byPrice.filter((t) => t.rupees <= left).at(-1) ?? byPrice[0];
+  return best[0] ?? byPrice.filter((t) => t.rupees <= left).at(-1) ?? byPrice[0];
+}
+
+/** The big thing worth saving for, from the morning it comes: beyond today's money, and not being saved for already. */
+export function bigNext(g: Game): (typeof THINGS)[number] | undefined {
+  if (saving(g) || g.phase !== 'before') return undefined;
+  const has = g.things as readonly string[], t = THINGS.find((x) => x.id === 'meter')!;
+  return !has.includes('meter') && has.length >= 6 && (stepsOf(g)[1] ?? Infinity) <= g.day && g.cash < priceOfThing(g, 'meter') ? t : undefined;
 }

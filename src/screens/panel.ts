@@ -44,7 +44,7 @@ import { DEAR_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES } from '../conte
 import { coinIcon, markIcon, skyIcon, type Mark } from './icons.ts';
 
 import type { Spice } from '../rules/things.ts';
-import { bigOf, byShopOrder, chainOf, GROUPS, nextArrival, nextBuy, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
+import { bigNext, bigOf, byShopOrder, chainOf, GROUPS, nextArrival, nextBuy, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
 import type { ThingId } from '../rules/things.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
@@ -150,12 +150,9 @@ function cards(v: View): string { return heard(v) + stories(v).map((x) => x.html
 /** One thing that can wait: whose it is, for the row that gathers them, and the card itself. */
 interface Waiting { name: string; html: string }
 
-/** What is shown at once: the answer just given, and a crowd on its way. */
+/** What is shown at once: the answer just given. */
 function heard(v: View): string {
-  const g = v.g;
-  const after = v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
-  const viral = g.phase === 'before' && g.buzz === g.day ? '<div class="note"><p>The vlogger’s video is going round. Expect a much bigger crowd today.</p></div>' : '';
-  return after + viral;
+  return v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
 }
 
 /** The parts of a story, and the questions, that are waiting to be read. */
@@ -1050,7 +1047,7 @@ function reckoning(g: Game, which: 'coming' | 'serve', f: { stop: number; serve:
 function forecast(g: Game, why: View['why'] = null): string {
   const tile = (id: 'coming' | 'serve', cls: string, inside: string) => `<button class="ask ${cls}" data-do="why.${id}" aria-expanded="${why === id}">${inside}</button>`;
   const sky = weatherOf(g), f = dayForecast(g), lent = eveningOf(g) && atStall(g.things, true).length > g.things.length;
-  const icon = typeof document === 'undefined' ? '' : skyIcon(sky), notes = [townDay(g), dayLine(g), lent ? 'A neighbour lends you his laltain for the dark hours.' : ''].filter(Boolean);
+  const icon = typeof document === 'undefined' ? '' : skyIcon(sky), notes = [townDay(g), dayLine(g), lent ? 'A neighbour lends you his laltain for the dark hours.' : '', g.buzz === g.day ? 'The vlogger’s video is out: a bigger crowd.' : ''].filter(Boolean);
   return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${TODAY[sky][0]}</h2>
     <p class="want">${wantWords(leansToday(sky, eventOf(g)))}${lastTime(g)}</p></div></div>
     <div class="glance">${tile('coming', '', `${mark('people')}<b>${f.stop}</b> coming`)}${tile('serve', f.cups + 5 > f.serve ? 'tight' : '', `${mark('cup')}can serve <b>${f.serve}</b>`)}</div>${why ? reckoning(g, why, f) : ''}${notes.length ? `<p class="today-line">${notes.join(' ')}</p>` : ''}`;
@@ -1069,7 +1066,7 @@ function plan(v: View): string {
   const g = v.g;
   const ready = cupsReady(g), goal = goalToday(g);
   // the newest thing is kept in sight, so that there is always something small to do; the rest is in the shop
-  const first = nextBuy(g), fresh = !!first && newToday(g)?.id === first.id;
+  const first = nextBuy(g), fresh = !!first && newToday(g)?.id === first.id, big = bigNext(g);
   // the newest chapter opens with a word on what has changed
   const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
   const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
@@ -1078,6 +1075,7 @@ function plan(v: View): string {
   const feast = festive(g), on = festivalOn(g.day), deg = degAsked(g);
   const waiting: Waiting[] = [
     ...(first && first.id !== g.saving ? [{ name: first.name, html: thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) }] : []),
+    ...(big && big.id !== first?.id ? [{ name: `Save for ${big.name.charAt(0).toLowerCase()}${big.name.slice(1)}`, html: thingRow(g, big, `Save for: ${big.name}`) }] : []),
     ...(on ? [{ name: on.festival.name, html: feast }] : []), ...choices(g),
     { name: 'The wedding deg', html: deg ? wedding(g) : '' }, { name: 'Dada’s recipe book', html: fromCopy(g) }, ...stories(v), { name: 'A day off', html: dayOff(g) },
   ].filter((x) => x.html);
@@ -1222,7 +1220,7 @@ export function actHtml(v: View): string {
     if (action) return action;
   }
   if (v.tab !== 'today' || v.person || v.reading || v.khata) return '';
-  const f = dayForecast(g), { cost, udhaar, cups: made } = stockQuote(g), brings = Math.min(f.takings, Math.round((made * g.settings.price) / 10) * 10), stocking = cost > 0 || udhaar > 0, sure = provenToday(g);
+  const f = dayForecast(g), { cost, udhaar, cups: made } = stockQuote(g), brings = Math.min(f.takings, Math.round((made * g.settings.price) / 10) * 10) + f.food, stocking = cost > 0 || udhaar > 0, sure = provenToday(g);
   const bits = [
     ...(udhaar > 0 ? [`${cups(UDHAAR_CUPS)} on udhaar`] : []),
     ...(cost > 0 ? [`${rupees(cost)} to stock`] : []),

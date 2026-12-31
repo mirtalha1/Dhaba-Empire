@@ -262,7 +262,7 @@ test('a new stall: something new can be bought most mornings, and there is alway
       const gaps = r.bought.map((got) => !got.length);
       let run = 0, longest = 0;
       for (const gap of gaps) { run = gap ? run + 1 : 0; longest = Math.max(longest, run); }
-      assert.ok(longest <= 2 && gaps.filter(Boolean).length <= 6, `seed ${seed}: ${JSON.stringify(r.bought)}`);
+      assert.ok(longest <= 2 && gaps.filter(Boolean).length <= 7, `seed ${seed}: ${JSON.stringify(r.bought)}`);
     }
   }
 });

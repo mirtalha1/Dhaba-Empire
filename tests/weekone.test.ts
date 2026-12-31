@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dishPull } from '../src/rules/dishes.ts';
-import { change, eventOf, newGame, pageToday, run, stockAndOpen, asked, answerVisit, weatherOf, whyServe, type Game } from '../src/rules/game.ts';
+import { change, eventOf, newGame, pageToday, run, stockAndOpen, asked, answerVisit, weatherOf, type Game } from '../src/rules/game.ts';
 import { pageKey } from '../src/rules/notebook.ts';
-import { nextBuy } from '../src/rules/shop.ts';
 import { THINGS } from '../src/content/economy.ts';
 import { panelHtml, type View } from '../src/screens/panel.ts';
 
@@ -43,20 +42,10 @@ test('what the last such day taught is beside the hint, and never the amounts', 
   assert.match(panelHtml(view(g)), /You know this cup/);
 });
 
-test('the kettle is put forward once more would want a cup than the hands can pour', () => {
-  let tight = 0;
-  for (let seed = 1; seed <= 40; seed++) {
-    const g = { ...newGame(seed, 0), day: 6, cash: 9000, stars: 0.6, steps: [4], things: ['slate', 'matka', 'sacking', 'rusks', 'board', 'tarpal'] } as Game;
-    const w = whyServe(g);
-    if (w.wanted > w.pour && w.pour <= w.room) { tight++; assert.equal(nextBuy(g)!.id, 'kettle', `seed ${seed}`); }
-  }
-  assert.ok(tight > 3, `${tight} tight mornings`);
-});
-
 test('what a thing does in the first weeks is said in its first sentence, the only one the list shows', () => {
   const plain: Record<string, RegExp> = {
     garland: /more people stop/, rusks: /takes a rusk/, packets: /take a packet/, radio: /tip more often/, gulab: /more people stop/,
-    jhandi: /more people stop/, elaichi: /cup a little better/, adrak: /cup better in fog and rain/, bench: /name grows faster/, laltain: /more people stop/, bashir: /Pours faster/,
+    jhandi: /more people stop/, elaichi: /cup a little better/, adrak: /cup better in fog and rain/, bench: /name grows faster/, laltain: /more people stop/, bashir: /fewer leave a busy line/,
   };
   for (const [id, says] of Object.entries(plain)) assert.match(THINGS.find((t) => t.id === id)!.does.split('. ')[0], says, id);
 });

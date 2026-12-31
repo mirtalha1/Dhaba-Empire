@@ -358,6 +358,14 @@ function wanted(g: Game): Larder {
   return { ...sides, packet: perks.snacks ? here * Math.min(1, SNACK.odds[sky] * hunger) : 0, ...Object.fromEntries(pot.map((id) => [id, cups])) };
 }
 
+/** What is likely to be taken for food by this many buyers of chai, to the nearest ten. */
+function foodTakings(g: Game, cups: number): number {
+  const sky = weatherOf(g), hunger = weekday(g.day).food ?? 1, perks = perksOf(g.things);
+  const odds = sideOdds(perks, g.settings, sky, eventOf(g)?.id ?? null, hunger);
+  const each = perks.sides.reduce((a, id) => a + odds[id]! * sidePrice(id, g.settings), 0) + (perks.snacks ? Math.min(1, SNACK.odds[sky] * hunger) * SNACK.price : 0);
+  return Math.round((cups * (1 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * (SEAT.hungry - 1)) * each) / 10) * 10;
+}
+
 /** The packs that would see the jars through today, as far as this much money goes. */
 export function moreToBuy(g: Game, money: number): { packs: Larder; cost: number } {
   const need = wanted(g), have = larderNow(g), packs: Larder = {};
@@ -477,11 +485,16 @@ export const footfall = (g: Game): number => Math.max(5, Math.round(passers(g) /
 
 /** How many are likely to give up waiting: those the kettle cannot reach, and a share of a busy line. */
 export function expectedGiveUps(g: Game): number {
-  const wanted = wantedCups(g), serve = canServe(g);
-  return Math.max(0, Math.round(wanted - serve)) + Math.round(Math.min(wanted, serve) * lineLeaves(g));
+  return Math.round(wantedCups(g) * lineLeaves(g));
 }
-/** The share of a day's buyers likely to leave the line: few when the kettle keeps up with ease, more as it nears its limit. */
-const lineLeaves = (g: Game): number => 0.27 * Math.min(1, wantedCups(g) / Math.max(1, canServe(g))) ** 2;
+/**
+ * The share of a day's buyers likely to leave the line: few when the stall keeps up with ease, more as it nears its limit,
+ * since people come in rushes. Fewer with somebody to carry the cups. Measured over a thousand played days.
+ */
+function lineLeaves(g: Game): number {
+  const full = wantedCups(g) / Math.max(1, canServe(g));
+  return Math.min(0.6, (full <= 1 ? 0.24 * full ** 2.6 : 0.24 + 0.42 * (full - 1)) * (todaysPerks(g).carried ? 0.82 : 1));
+}
 /** What is stocked over the cups expected, since no two days on the road are quite alike. */
 const SPARE_CUPS = 1.12;
 
@@ -500,6 +513,8 @@ export interface DayForecast {
   cups: number;
   /** Rupees likely taken today at this price. */
   takings: number;
+  /** Rupees likely for what is sold beside the chai. */
+  food: number;
   /** How far the name may move if the day goes as this cup deserves. */
   stars: number;
   minutes: number;
@@ -509,13 +524,13 @@ export interface DayForecast {
 export function dayForecast(g: Game): DayForecast {
   const town = TOWNS[g.city ?? 'lalamusa'], event = eventOf(g), { recipe, likes, lift } = judged(g);
   const shape = dayShape(g.day, chapterOf(g), g.things.includes('meter'), eveningOf(g));
-  const serve = canServe(g), stop = footfall(g), cups = Math.round(Math.min(wantedCups(g), serve) * (1 - lineLeaves(g)));
+  const serve = canServe(g), stop = footfall(g), cups = Math.round(Math.min(wantedCups(g) * (1 - lineLeaves(g)), serve));
   const takings = Math.round((cups * g.settings.price) / 10) * 10;
   const taste = Math.min(1, tasteOf(recipe, likes) + lift);
   const fair = fairPrice(recipe, g.stars, likes) * (1 + LIFT[starsOf(g.made, 'chai')]) * town.fair * (event?.fair ?? 1);
   const happy = MOOD.cup * taste + MOOD.price * value(g.settings.price, fair) + MOOD.wait * 0.6 + (1 - MORNING.takeaway) * seatedShare(todaysPerks(g)) * SEAT.glad;
   const perk = todaysPerks(g), next = starsAfter(g.stars, happy, perk.name, g.served ?? 0, perk.seats?.length ?? 0);
-  return { stop, serve, cups, takings, stars: Math.round((next - g.stars) * 100) / 100, minutes: Math.round(shape.seconds / 60) };
+  return { stop, serve, cups, takings, food: foodTakings(g, cups), stars: Math.round((next - g.stars) * 100) / 100, minutes: Math.round(shape.seconds / 60) };
 }
 
 /** How far the shelf must fall behind before it is called low. The count of who is still to come is a guess that moves with
