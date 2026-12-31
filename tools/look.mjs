@@ -458,19 +458,23 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await page.waitForTimeout(300);
   await page.click('[data-do="advance"]');
   await page.waitForTimeout(700);
+  // the Plan has opened by itself to say so, and on a wide screen a tap on the open tab would fold it away
   await shot('9h-second-chapter');
-  await page.click('[data-tab="today"]');
   await page.waitForTimeout(700);
   if (await page.locator('details.waits:not([open])').count()) await page.click('details.waits > summary');
-  await page.click('[data-thing="charpai2"]');
+  // whatever the Plan puts forward is bought from there; the brick room came with the chapter
+  const forward = await page.getAttribute('#panel [data-thing]', 'data-thing');
+  await page.click(`#panel [data-thing="${forward}"]`);
   await page.waitForTimeout(700);
   const up = await page.evaluate(() => window.chaiCheck.state().game);
-  if (up.since?.length !== 1 || !up.things.includes('charpai2')) problems.push(`${name}: the second chapter did not begin: ${JSON.stringify(up.since)}`);
+  if (up.since?.length !== 1 || !up.things.includes(forward) || !up.things.includes('pakka')) problems.push(`${name}: the second chapter did not begin: ${JSON.stringify(up.since)}`);
   // the two with names: a question, its answer, and a page with a cup of their own
   await page.evaluate(() => {
     const g = JSON.parse(localStorage.getItem('chai-dhaba-2'));
     g.saves += 5;
     g.phase = 'before'; g.day = 9; g.cash = 2000; g.morning = null; g.report = null; g.away = null;
+    // his question has this morning
+    g.told = { day: 9, id: 'master', had: { master: 9 } };
     Object.assign(g.people.master, { met: 2, cups: 4, right: 3, scene: 3, sceneDay: 8, pending: true });
     Object.assign(g.people.amma, { met: 4, cups: 1, right: 0, scene: 1, sceneDay: 5, last: { day: 8, off: 2, line: 'Rang halka hai, puttar.' } });
     dispatchEvent(new StorageEvent('storage', { key: 'chai-dhaba-2', newValue: JSON.stringify(g) }));
