@@ -143,12 +143,27 @@ const babaCard = (g: Game): string => {
 };
 
 /** What came of an answer, and the parts of a story still waiting: to be read, or answered. */
-function cards(v: View): string {
+function cards(v: View): string { return heard(v) + stories(v).map((x) => x.html).join(''); }
+
+/** One thing that can wait: whose it is, for the row that gathers them, and the card itself. */
+interface Waiting { name: string; html: string }
+
+/** What is shown at once: the answer just given, and a crowd on its way. */
+function heard(v: View): string {
   const g = v.g;
   const after = v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
   const viral = g.phase === 'before' && g.buzz === g.day ? '<div class="note"><p>The vlogger’s video is going round. Expect a much bigger crowd today.</p></div>' : '';
-  return after + viral + babaCard(g) + crewCard(g) + WHO.map((who) => {
-    const card = cardOf(who, g.people[who]);
+  return after + viral;
+}
+
+/** The parts of a story, and the questions, that are waiting to be read. */
+function stories(v: View): Waiting[] {
+  const g = v.g, crew = partOf(g);
+  const told = WHO.map((who): Waiting => ({ name: PEOPLE[who].name, html: storyOf(v, who) }));
+  return [{ name: babaStage(g) === 'rumour' ? 'Word from the bus stop' : 'Baba Karam Din', html: babaCard(g) }, { name: crew ? CREW_NAMES[crew.id] : '', html: crewCard(g) }, ...told].filter((x) => x.html);
+}
+function storyOf(v: View, who: Who): string {
+    const g = v.g, card = cardOf(who, g.people[who]);
     if (!card) return '';
     // a story with no question is kept as a compact row until it is opened; only a real question waits as a card
     if (!card.ask) {
@@ -160,7 +175,6 @@ function cards(v: View): string {
     }
     const buttons = `<div class="answers"><button class="quiet" data-do="ans.${who}.yes"${g.cash >= card.ask.cost ? '' : ' disabled'}>${card.ask.yes}${card.ask.cost ? ` · ${rupees(card.ask.cost)}` : ''}</button><button class="quiet" data-do="ans.${who}.no">${card.ask.no}</button></div>${g.cash >= card.ask.cost ? '' : '<p class="soft">Not enough in the box yet. This can wait.</p>'}`;
     return `<div class="note story">${face(who)}<h3>${card.title}</h3><p>${card.text}</p>${card.quote ? `<p class="quote">${card.quote}</p>` : ''}${buttons}</div>`;
-  }).join('');
 }
 
 /** The part of a helper's own story that is waiting. */
@@ -186,21 +200,26 @@ function familyWords({ came, up, line = 0 }: { came: number; up: number; line?: 
 function register(g: Game): string {
   const has = hiredCrew(g);
   if (!has.length) return '';
-  const rows = has.map((id) => {
-    const h = handOf(g, id), s = STORIES[id], level = 1 + [2, 3].filter((n) => (g.things as readonly string[]).includes(`${id}${n}`)).length;
+  // whoever is simply at work is a name in one line; a face is for the one there is something to say of
+  const news = has.filter((id) => { const h = handOf(g, id); return h.gone || isOff(g, id) || h.glad || h.sulk; }), usual = has.filter((id) => !news.includes(id));
+  const rows = news.map((id) => {
+    const h = handOf(g, id), s = STORIES[id];
     const now = h.gone ? `${s.away}. Back in ${h.gone} ${h.gone === 1 ? 'day' : 'days'}. ${s.by.who} ${s.by.does}.`
       : isOff(g, id) ? `Off today. ${s.by.who} ${s.by.does}.`
-        : h.glad ? 'Pleased with you, and quicker for it.' : h.sulk ? 'Put out about a day off, and slower for it.' : 'At work.';
-    return `<div class="hand">${face(`crew.${id}`)}<div><b>${CREW_NAMES[id]}</b><small>${h.n} ${h.n === 1 ? 'day' : 'days'} worked${level > 1 ? ` · training ${level - 1} of 2` : ''}</small><small>${now}</small></div></div>`;
+        : h.glad ? 'Happy, and working faster.' : 'Upset about a day off, and slower.';
+    return `<div class="hand">${face(`crew.${id}`)}<div><b>${CREW_NAMES[id]}</b><small>${now}</small></div></div>`;
   }).join('');
+  return `${usual.length ? `<p class="soft">At work: ${usual.map((id) => CREW_NAMES[id]).join(', ')}.</p>` : ''}${rows ? `<div class="hands">${rows}</div>` : ''}`;
+}
+
+/** A day off somebody has asked for. */
+function dayOff(g: Game): string {
   const wish = g.crew?.wish;
-  const asked = wish && g.phase === 'before' ? (() => {
-    const w = STORIES[wish.id].wish[wish.kind];
+  if (!wish || g.phase !== 'before') return '';
+  const w = STORIES[wish.id].wish[wish.kind];
     return `<div class="note story">${face(`crew.${wish.id}`)}<h3>${CREW_NAMES[wish.id]} would like a day off</h3><p>${w.ask}</p><p class="quote">${w.quote}</p>
       <button class="quiet" data-do="leave" aria-pressed="${!!wish.today}">${wish.today ? 'Off today · change your mind' : 'Give the day off today'}</button>
       <p class="soft">${wish.today ? `${STORIES[wish.id].by.who} stands in, and the wage is paid all the same.` : `Any day up to day ${wish.till}. Given, they work better for a week. Missed, they are slower for three days.`}</p></div>`;
-  })() : '';
-  return `${asked}<h3>Your people</h3><div class="hands">${rows}</div>`;
 }
 
 /** The shops of the bazaar: who has a tray, what they said of the last, and what they owe. */
@@ -601,7 +620,7 @@ function whose(have: readonly DishId[]): string {
 /** The stars a dish has earned, and how far the next one is. */
 function starRow(g: Game, id: string): string {
   const stars = starsOf(g.made, id), next = toNext(g.made, id);
-  return `<p class="soft stars-of"><span aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span> ${next ? `${next.have.toLocaleString('en-US')} of ${next.need.toLocaleString('en-US')} well made for the next star. People will pay ${Math.round(LIFT[stars + 1] * 100)}% more for it.` : `Nobody on this road makes it better. People pay ${Math.round(LIFT[3] * 100)}% more for it.`}</p>`;
+  return `<p class="soft stars-of"><span aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span> ${next ? `${next.have.toLocaleString('en-US')} of ${next.need.toLocaleString('en-US')} good ${id === 'chai' ? 'cups' : 'plates'} to the next star. It sells for ${Math.round(LIFT[stars + 1] * 100)}% more.` : `The best on this road. It sells for ${Math.round(LIFT[3] * 100)}% more.`}</p>`;
 }
 
 function dishControls(g: Game, id: DishId): string {
@@ -649,7 +668,7 @@ function townDay(g: Game): string {
   const event = eventOf(g);
   if (!event) return '';
   const help = eventHelp(event, g.things);
-  return `<p class="today-line"><b>${event.name}.</b> ${EVENT_BRIEF[event.id]}${help ? ` ${help}` : ''}</p>`;
+  return `<b>${event.name}.</b> ${EVENT_BRIEF[event.id]}${help ? ` ${help}` : ''}`;
 }
 const EVENT_BRIEF: Record<EventId, string> = {
   cricket: 'It fills up as the match goes on.',
@@ -663,7 +682,7 @@ const EVENT_BRIEF: Record<EventId, string> = {
 function dayLine(g: Game): string {
   const w = weekday(g.day), eats = sides(g).length > 0;
   return w.prayer ? 'Juma. The road empties for prayers, then fills at once.' : w.cheap ? 'Sunday bazaar. Patti, cheeni and gur are cheaper.'
-    : w.tips > 1 ? 'Jumerat. People tip more.' : w.nagha && eats ? 'Meat holiday. More people eat with their chai.' : '';
+    : w.tips > 1 ? 'Jumerat. People tip more.' : w.nagha && eats ? 'Meat holiday: more people eat.' : '';
 }
 
 /** What people want of the cup today, as a nudge: which way to lean, never how far. */
@@ -675,11 +694,11 @@ export function wantWords([milk, patti, sugar]: readonly number[]): string {
 }
 
 /** What there is to decide this morning because of the time of year. */
-function choices(g: Game): string {
+function choices(g: Game): Waiting[] {
   return feastCards(g).map((c) => {
     const buttons = c.chosen ? '' : c.options.map((o) => `<button class="pack" data-feast="${c.id}:${o.id}"${o.off ? ' disabled' : ''}>${o.label}${o.cost ? `<small>${rupees(o.cost)}</small>` : o.gain ? `<small>+ ${rupees(o.gain)}</small>` : ''}</button>`).join('');
-    return `<div class="note fest"><h3>${c.title}</h3><p>${c.chosen ?? c.text}</p>${buttons ? `<div class="picks">${buttons}</div>` : ''}</div>`;
-  }).join('');
+    return { name: c.title, html: `<div class="note fest"><h3>${c.title}</h3><p>${c.chosen ?? c.text}</p>${buttons ? `<div class="picks">${buttons}</div>` : ''}</div>` };
+  });
 }
 
 /** The festival that is on, with what can be got ready for it, or the one that is near. */
@@ -861,7 +880,7 @@ function nextArrive(g: Game): string {
 /** What looks back or looks around: not the next step, so it waits behind one tap. */
 function more(g: Game, leaf = 0): string {
   const where = townOpen(g) ? 'Road works · ' : '';
-  return `<details class="more"><summary><span>More about your stall</span><small>${where}Raunaq · notebook · week ahead · records</small></summary>
+  return `<details class="more" data-more="stall"><summary><span>More about your stall</span><small>${where}Raunaq · notebook · week ahead · records</small></summary>
     <div class="more-body">${town(g)}${raunaq(g)}${notebookRow(g)}${daybook(g, leaf)}${copyRow(g)}${jantri(g)}</div></details>`;
 }
 
@@ -980,7 +999,7 @@ function menuTab(g: Game): string {
   const have = sides(g);
   if (cooking !== 'chai' && !have.includes(cooking)) cooking = 'chai';
   if (!have.length) return '<p class="soft">Nothing else is sold beside the chai yet.</p>';
-  const made = cooking === 'chai' ? `<p class="soft">Choose a dish above to change how it is made.</p>${starRow(g, 'chai')}` : dishControls(g, cooking);
+  const made = cooking === 'chai' ? starRow(g, 'chai') : dishControls(g, cooking);
   return `<div class="steps">${whose(have)}</div>${made}${dishStock(g)}`;
 }
 
@@ -999,10 +1018,18 @@ const priceTab = (g: Game, ready: number): string => `${priceRow(g.settings.pric
 /** Today at a glance: the sky, what people want of the cup, who is coming and what can be served. Read in five seconds. */
 function forecast(g: Game): string {
   const sky = weatherOf(g), f = dayForecast(g), lent = eveningOf(g) && atStall(g.things, true).length > g.things.length;
-  const icon = typeof document === 'undefined' ? '' : skyIcon(sky), about = dayLine(g);
+  const icon = typeof document === 'undefined' ? '' : skyIcon(sky), notes = [townDay(g), dayLine(g), lent ? 'A neighbour lends you his laltain for the dark hours.' : ''].filter(Boolean);
   return `<div class="fore"><img src="${icon}" alt=""><div><h2>${morningOf(g, g.day)} ${g.day} · ${TODAY[sky][0]}</h2>
     <p class="want">${wantWords(leansToday(sky, eventOf(g)))}</p></div></div>
-    <div class="glance"><span>${mark('people')}<b>${f.stop}</b> coming</span><span${f.cups + 5 > f.serve ? ' class="tight"' : ''}>${mark('cup')}can serve <b>${f.serve}</b></span></div>${townDay(g)}${about ? `<p class="today-line">${about}</p>` : ''}${lent ? '<p class="today-line">A neighbour lends you his laltain for the dark hours.</p>' : ''}`;
+    <div class="glance"><span>${mark('people')}<b>${f.stop}</b> coming</span><span${f.cups + 5 > f.serve ? ' class="tight"' : ''}>${mark('cup')}can serve <b>${f.serve}</b></span></div>${notes.length ? `<p class="today-line">${notes.join(' ')}</p>` : ''}`;
+}
+
+/** Whatever can wait is one row above the recipe, naming what is in it, so that the cup is never pushed off the screen.
+    A single small row stands by itself. */
+function gather(all: Waiting[]): string {
+  const html = all.map((x) => x.html).join('');
+  if (all.length < 2) return html;
+  return `<details class="more waits" data-more="waits"><summary><span>${all.length} waiting</span><small>${all.map((x) => x.name).join(' · ')}</small></summary><div class="more-body">${html}</div></details>`;
 }
 
 /** The morning's plan: the forecast, what needs an answer, and the cup to be made. */
@@ -1016,12 +1043,18 @@ function plan(v: View): string {
   const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
   const risen = ripe(g) ? `<button class="ripe-row" data-tab="goal">${canAdvance(g) || canMove(g) ? `Chapter ${chapterOf(g)} is done.` : 'The next step is within reach.'} <b>See Goal</b></button>` : '';
   const townNews = !townOpen(g) ? '' : g.works?.ready ? `<button class="ripe-row" data-tab="goal">${workById(g.works.ready).name} is ready. <b>See Goal</b></button>` : !g.works ? '<button class="ripe-row" data-tab="goal">The committee has left a register on your counter. <b>See Goal</b></button>' : '';
+  const feast = festive(g), on = festivalOn(g.day), deg = degAsked(g);
+  const waiting: Waiting[] = [
+    ...(first && first.id !== g.saving ? [{ name: first.name, html: thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) }] : []),
+    ...(on ? [{ name: on.festival.name, html: feast }] : []), ...choices(g),
+    { name: 'The wedding deg', html: deg ? wedding(g) : '' }, { name: 'Dada’s recipe book', html: fromCopy(g) }, ...stories(v), { name: 'A day off', html: dayOff(g) },
+  ].filter((x) => x.html);
   const which = v.plan ?? 'recipe';
   const open = which === 'recipe' ? recipeTab(g) : which === 'menu' ? menuTab(g) : priceTab(g, ready);
   return `${forecast(g)}
     <p class="goal today-goal">${mark('flag')}<span class="sr">Today’s goal: </span><span>${goalText(goal)}</span> <span class="reward">+${rupees(goal.reward)}</span></p>
-    ${first && first.id !== g.saving ? thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) : ''}
-    ${away(g)}${cards(v)}${fromCopy(g)}${festive(g)}${choices(g)}${wireRow(g)}${wedding(g)}${planTabs(v)}${open}${news}${risen}${townNews}
+    ${away(g)}${heard(v)}${news}${gather(waiting)}${on ? '' : feast}${planTabs(v)}${open}${risen}${townNews}
+    ${wireRow(g)}
     ${savingRow(g)}
     ${gullak(g)}
     ${iceRow(g)}
@@ -1084,7 +1117,7 @@ function result(v: View): string {
     ${r.choices ? `<ul class="choices">${r.choices.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     ${savingRow(g)}
     ${goals(g).every((x) => x.done) ? climb(g) : ''}
-    <details class="more"><summary><span>More about today</span><small>Money in and out · who walked off</small></summary><div class="more-body">
+    <details class="more" data-more="today"><summary><span>More about today</span><small>Money in and out · who walked off</small></summary><div class="more-body">
     ${lost(r, g.settings.price)}
     <div class="result">
       ${row('Cash box at the start', rupees(r.before))}
@@ -1163,7 +1196,6 @@ export function actHtml(v: View): string {
     ...(cost > 0 ? [`${rupees(cost)} to stock`] : []),
     `${sure ? 'About' : 'Up to'} ${rupees(brings)} taken`,
     Math.abs(f.stars) < 0.005 ? 'Stars hold' : `Stars ${f.stars > 0 ? (sure ? '+' : 'up to +') : '−'}${Math.abs(f.stars).toFixed(2)}`,
-    `${f.minutes} min`,
   ];
   const under = v.looking ? '' : `<small>${bits.join(' · ')}</small>`;
   return `${shortNote(g)}<button class="go" data-do="open"${v.looking ? ' disabled' : ''}>${v.looking ? 'Looking for your stall…' : stocking ? 'Stock up & open' : 'Open the stall'}${under}</button>`;

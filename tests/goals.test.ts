@@ -84,7 +84,7 @@ test('the Goal tab says what arrives next, and how far along it is', () => {
 
 test('the Goal tab puts the ready chapter action in the fixed bar and folds the records under More', () => {
   const fresh = panelHtml(view(newGame(1, 0)));
-  assert.ok(fresh.indexOf('Next to arrive') < fresh.indexOf('<details class="more">'), 'the next arrival comes before the records');
+  assert.ok(fresh.indexOf('Next to arrive') < fresh.indexOf('<details class="more" '), 'the next arrival comes before the records');
   assert.equal(actHtml(view(newGame(1, 0))), '', 'no chapter action is shown before one is ready');
 
   const g = { ...newGame(3, 0), served: 1200, stars: 2.4, things: THINGS.slice(0, 18).map((t) => t.id) };
@@ -93,7 +93,7 @@ test('the Goal tab puts the ready chapter action in the fixed bar and folds the 
   const page = panelHtml(view(g));
   assert.ok(!page.includes('data-do="advance"'), 'the chapter action is not buried in the card');
   assert.ok(page.includes('Chapter 1 is finished.'));
-  assert.ok(page.includes('<details class="more">'));
+  assert.ok(page.includes('<details class="more" '));
   assert.ok(!page.includes('<details class="more" open'), 'the records start folded');
   for (const text of ['Raunaq (the look)', 'Recipe notebook', 'Jantri · the week ahead']) assert.ok(page.includes(text), `${text} is still on Goal`);
 });

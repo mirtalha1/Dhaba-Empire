@@ -414,3 +414,7 @@ body.practising header { outline: 3px dashed var(--gold); outline-offset: -5px; 
 .glance b { white-space: nowrap; }
 .glance span { gap: 6px; }
 @media (max-width: 359px) { .glance b { font-size: 20px; } .glance span { padding: 4px 6px; gap: 4px; } }
+.waits { border-left: 4px solid var(--gold); }
+.waits > summary { display: flex; align-items: baseline; gap: 8px; min-height: 0; padding-block: 8px; }
+.waits > summary > span { white-space: nowrap; }
+.waits > summary small { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

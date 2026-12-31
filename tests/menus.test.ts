@@ -31,16 +31,16 @@ test('the morning stocks up and opens in one tap, and shelf-filling has one name
   const g = newGame(1, 0), day1 = view(g);
   const first = panelHtml(day1) + actHtml(day1);
   assert.doesNotMatch(first, /Not enough for today|Buy stock first|Top up|Buy what you can|Stock up for/);
-  assert.match(actHtml(day1), /<button class="go" data-do="open">Open the stall<small>Up to Rs [\d,]+ taken · Stars up to \+0\.\d\d · 2 min<\/small><\/button>/);
+  assert.match(actHtml(day1), /<button class="go" data-do="open">Open the stall<small>Up to Rs [\d,]+ taken · Stars up to \+0\.\d\d<\/small><\/button>/);
   const short = { ...newGame(1, 0), day: 5, cash: 5000, shelf: { milk: 0, patti: 0, sugar: 0, gur: 0 } } as Game;
   const text = panelHtml(view(short)) + actHtml(view(short));
   // what the button is about to buy is not worth a word
   assert.doesNotMatch(actHtml(view(short)), /short-note/);
-  assert.match(actHtml(view(short)), /<button class="go" data-do="open">Stock up & open<small>Rs [\d,]+ to stock · Up to Rs [\d,]+ taken · Stars (?:hold|(?:up to \+|−)[\d.]+) · \d+ min<\/small><\/button>/);
+  assert.match(actHtml(view(short)), /<button class="go" data-do="open">Stock up & open<small>Rs [\d,]+ to stock · Up to Rs [\d,]+ taken · Stars (?:hold|(?:up to \+|−)[\d.]+)<\/small><\/button>/);
   assert.doesNotMatch(text, /Buy stock first|Top up|Buy what you can|Stock up for/);
   const broke = { ...short, cash: 0 } as Game;
   assert.match(actHtml(view(broke)), /You can only afford \d+ cups today\. About \d+ may want one\./);
-  assert.match(actHtml(view(broke)), /<button class="go" data-do="open">Stock up & open<small>10 cups on udhaar · Up to Rs [\d,]+ taken · Stars (?:hold|(?:up to \+|−)[\d.]+) · \d+ min<\/small><\/button>/);
+  assert.match(actHtml(view(broke)), /<button class="go" data-do="open">Stock up & open<small>10 cups on udhaar · Up to Rs [\d,]+ taken · Stars (?:hold|(?:up to \+|−)[\d.]+)<\/small><\/button>/);
   const market = { ...view(short), tab: 'stock', stock: 'market' } as View;
   assert.match(panelHtml(market), /<button class="quiet" data-do="topup">Stock up · Rs [\d,]+<\/button>/);
 });
@@ -74,7 +74,7 @@ test('the day-over is a score, one lesson and tomorrow, with the money and the r
   while (g.phase === 'open') run(g, 10);
   g.report!.missed = 5;
   const page = panelHtml({ ...view(g), tab: 'today' });
-  const order = ['sold <b>', 'walked off <b>', 'made <b>', 'stars <b>', 'class="lesson"', 'Goal met:', 'Tomorrow: ', '<details class="more">', 'Who bought and who left', 'Cash box at the start', 'Cash box now'];
+  const order = ['sold <b>', 'walked off <b>', 'made <b>', 'stars <b>', 'class="lesson"', 'Goal met:', 'Tomorrow: ', '<details class="more" data-more="today">', 'Who bought and who left', 'Cash box at the start', 'Cash box now'];
   let last = -1;
   for (const text of order) {
     const at = page.indexOf(text);
@@ -136,7 +136,7 @@ test('Jantri, Raunaq and the sweetener labels carry their plain-word glosses', (
 test('the top of the Plan stays short on any day of the first two weeks, and says what people want', () => {
   for (let seed = 0; seed < 12; seed++) for (let day = 1; day <= 14; day++) {
     const g = { ...newGame(seed, 0), day, cash: 3000 } as Game, page = panelHtml(view(g));
-    const top = page.slice(0, page.indexOf('shelf thing')).replace(/<[^>]+>/g, ' ').trim().split(/\s+/);
+    const top = page.slice(0, page.search(/class="(?:shelf thing|more waits)/)).replace(/<[^>]+>/g, ' ').trim().split(/\s+/);
     assert.ok(top.length <= 48, `seed ${seed} day ${day}: ${top.length} words: ${top.join(' ')}`);
     assert.match(page, /class="want">People want /);
     assert.ok(!page.includes('class="bringer"'), 'who brings a thing is told in the Shop');
@@ -154,4 +154,21 @@ test('the hint leans the way the day does, and never gives the amount', () => {
     assert.doesNotMatch(words, /undefined|\d/, words);
     assert.deepEqual(weatherLikes([3, 4, 3], sky, e), leansToday(sky, e).map((v, i) => Math.min(5, [3, 4, 3][i] + v)), 'the hint and the rules agree');
   }
+});
+
+// Mir, 31 December, pasted a day 9 with an offer, Baba's sacks, a story, the dish stars and the staff list one after another
+test('however much is waiting, it is one row that names it, and the recipe comes straight after', () => {
+  const g = { ...newGame(1, 0), day: 9, cash: 3000, things: ['slate', 'garland', 'elaichi', 'matka', 'rusks', 'bashir'] } as Game;
+  Object.assign(g.people.master, { met: 1, cups: 1, scene: 1, sceneDay: 8, pending: true });
+  Object.assign(g.people.amma, { met: 1, cups: 2, scene: 2, sceneDay: 8, pending: true });
+  const page = panelHtml(view(g)), fold = page.indexOf('<details class="more waits"'), end = page.indexOf('</details>', fold);
+  assert.ok(fold > 0, 'gathered');
+  const names = page.slice(fold, page.indexOf('</summary>', fold));
+  assert.match(names, /\d waiting/);
+  assert.match(names, /Master Akram/);
+  assert.match(names, /Amma Sakina/);
+  // with the row closed, this is all there is to read before the bars
+  const shut = (page.slice(0, page.indexOf('</summary>', fold)) + page.slice(end, page.indexOf('Doodh (milk)', end))).replace(/<[^>]+>/g, ' ').trim().split(/\s+/);
+  assert.ok(shut.length <= 60, `${shut.length} words: ${shut.join(' ')}`);
+  assert.ok(!/days worked|Choose a dish|Your people/.test(page));
 });

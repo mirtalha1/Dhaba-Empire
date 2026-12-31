@@ -487,9 +487,9 @@ function render(): void {
   app.dataset.folded = String(folded);
   const now = view();
   // a tap inside the folded records redraws the Goal tab, so keep the fold open where it was
-  const moreOpen = !!panel.querySelector('details.more[open]');
+  const open = panel.querySelector<HTMLElement>('details.more[open]')?.dataset.more;
   panel.innerHTML = panelHtml(now);
-  if (moreOpen) panel.querySelector('details.more')?.setAttribute('open', '');
+  if (open) panel.querySelector(`details.more[data-more="${open}"]`)?.setAttribute('open', '');
   act.innerHTML = actHtml(now);
   tabs.innerHTML = tabsHtml(now);
   // the faces are cut from the same pictures the street uses

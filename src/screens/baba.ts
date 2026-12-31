@@ -1,6 +1,5 @@
 // What Baba Karam Din has to say: on the morning card, and at his cart.
 import { BABA, WORDS } from '../content/baba.ts';
-import { SEASON_DAYS } from '../content/calendar.ts';
 import { babaDish, babaShare, babaStage, daysLeft, sacksAsked, wentHalves } from '../rules/baba.ts';
 import type { Game } from '../rules/game.ts';
 
@@ -20,7 +19,7 @@ export function babaWords(g: Game): string {
   }
   if (sacksAsked(g)) {
     return `${face}<h3>Baba Karam Din: ${dish.name}</h3><p class="quote">${WORDS.halves}</p>
-      <p class="soft">Go halves for ${rupees(BABA.stake)} and your part of a plate goes from ${rupees(dish.share)} to ${rupees(Math.round(dish.share * BABA.halves))} for ${left === SEASON_DAYS ? 'the whole season' : `the ${left} days left of this season`}. How much he sells hangs on the weather.</p>
+      <p class="soft">You earn ${rupees(Math.round(dish.share * BABA.halves))} a plate, not ${rupees(dish.share)}, for ${left === 1 ? 'today' : `${left} days`}. His sales depend on the weather.</p>
       <div class="answers">${answer('baba.halves', `Go halves · ${rupees(BABA.stake)}`, g.cash < BABA.stake)}${answer('baba.leave', 'Leave it to him')}</div>`;
   }
   return `${face}<h3>Baba Karam Din: ${dish.name}</h3><p class="quote">“${dish.calls[g.day % dish.calls.length]}”</p><p>${dish.does}</p>

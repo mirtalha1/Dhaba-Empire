@@ -461,6 +461,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await shot('9h-second-chapter');
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(700);
+  if (await page.locator('details.waits:not([open])').count()) await page.click('details.waits > summary');
   await page.click('[data-thing="charpai2"]');
   await page.waitForTimeout(700);
   const up = await page.evaluate(() => window.chaiCheck.state().game);
@@ -477,6 +478,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await page.waitForTimeout(1500);
   await shot('10-question');
   await fits('question');
+  if (await page.locator('details.waits:not([open])').count()) await page.click('details.waits > summary');
   await page.click('[data-do="ans.master.yes"]');
   await page.waitForTimeout(700);
   await shot('10b-answered');
