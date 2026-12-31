@@ -12,8 +12,13 @@ export const LIFE: Record<Crew, { cost: number; back?: number; days?: number; st
   nasreen: { cost: 3000, back: 15, stand: 0.5, gain: 0.15 },
   guddu: { cost: 1200, days: 1, stand: 0.5, gain: 0.15 },
 };
-/** The share of the gain that a no still brings, and the stars a pilgrim's prayer adds. */
-export const SOFT = 0.5, HAJI = 0.08;
+/** The share of the gain that a no still brings. */
+export const SOFT = 0.5;
+/**
+ * What the end of Bashir Chacha's or Guddu's story does for your name: the stars it adds that evening after a yes and after a
+ * no, and how much higher they settle for good after a yes. Quicker hands are worth little once the stall keeps up.
+ */
+export const NAMED: Partial<Record<Crew, { yes: number; no: number; settles: number }>> = { bashir: { yes: 0.25, no: 0.1, settles: 0.05 }, guddu: { yes: 0.25, no: 0.1, settles: 0.05 } };
 /** Days off: asked for after this many days worked, this often, to be given within a few days. Given, they work better for a week; never given, slower for a few days. */
 export const LEAVE = { from: 6, every: 6, days: 4, glad: 7, happy: 1.1, sulk: 3, slow: 0.9 } as const;
 
@@ -27,7 +32,7 @@ export const STORIES = {
         { text: 'The tin is full for the third time, and the group leaves for Lahore airport in the morning. He would be gone for seven days. For a month he has been showing his nephew Shahid the stove, and he has not dared to ask you.', a: 'Go, Chacha. We will manage', b: 'We need you here', yes: 'Half the bazaar walks him to the bus with garlands. He turns round three times: about the milk, about the patti, and about the milk again.', no: 'He nods, and puts the tin back behind the patti. The chai is as good as ever. He only talks a little less.' },
         { yes: 'He is home. There are dates from Madina and a sip of Zamzam for everybody who comes to shake his hand, and half the town comes. In front of the Kaaba, he says, he prayed for his family, for the country, and for your dhaba by name. He hangs up his old brass badge from platform 1. This is his place now.', no: 'The group is back without him. The tin has become school books and a uniform for his grandson. He laughs about it, and starts again from the bottom.', quote: 'Tumhara naam le kar dua ki, beta. Kettle ke liye bhi.', quoteNo: 'Allah ne kaam le liya paison se. Phir bhar jaye ga.' },
       ],
-      brings: ['He is lighter on his feet, and gets a good deal more done at the stove, for good. Your reputation went up a little too.', 'He gets a little more done at the stove, for good.'],
+      brings: ['The whole bazaar talks of who sent him: your stars go up by 0.25, and settle a little higher for good. He is quicker at the stove too.', 'People like how he took it: your stars go up by 0.1. He is a little quicker at the stove too.'],
       wish: [
         { ask: 'An old friend is about to drive his last train. He has put it off until Bashir Chacha can sit beside him in the engine, as far as Jhelum.', quote: 'Us ki pehli gaari bhi main ne dekhi thi, beta.', did: 'He rode in the engine as far as Jhelum and was allowed to blow the horn. Twice.', miss: 'His friend drove the last train without him.' },
         { ask: 'His new grandson in Kharian is to be named after him, and the aqiqa waits until he can come.', quote: 'Naam Bashir rakh rahe hain. Bechara!', did: 'The boy is called Bashir. He is three weeks old and bald, and he already has the temper.', miss: 'They held the aqiqa without the older Bashir.' },
@@ -61,7 +66,7 @@ export const STORIES = {
         { text: 'Somebody has put his name down for the trial of the district team in Gujranwala, with a hard ball and real grass. He needs one day, and shoes with spikes. He has only ever bowled in chappals.', a: 'Go, and buy the shoes', b: 'I need you here', yes: 'In the morning he is at the bus stop before sunrise, with the new shoes round his neck.', no: 'He says ‘Koi baat nahi, ustaad’ and picks up the tray. At three o’clock, when the trial starts, he looks at the road for a while.' },
         { yes: 'They have picked him! He is twelfth man, which means that he carries the drinks. He has never been so proud of a tray. The cap hangs at the dhaba, where everybody can see it.', no: 'On the ground behind the station he took six wickets on Itwaar, with tape on the ball and chappals on his feet. The bazaar’s team has made him captain, and he has forgiven you. Mostly.', quote: 'Ustaad, wahan bhi chai main hi le ke jata hoon!', quoteNo: 'Agle saal phir trial hai, ustaad. Bas bata raha hoon.' },
       ],
-      brings: ['He runs faster than ever: he carries more, the tips are better and waiting feels shorter, for good.', 'He carries a little more, for good.'],
+      brings: ['Everybody wants chai from the twelfth man: your stars go up by 0.25, and settle a little higher for good. He runs faster than ever too.', 'The bazaar’s team drinks at your stall now: your stars go up by 0.1. He carries a little more too.'],
       wish: [
         { ask: 'The tape-ball final in Dinga waits for him. They have nobody else who can bowl at the end.', quote: 'Aakhri over mera hai, ustaad!', did: 'They lost by two runs. The ball was wet, the light was bad, and the umpire is the batsman’s uncle.', miss: 'They lost the final without him, and he tells everybody by how much.' },
         { ask: 'A friend in Kharian gets married this week, with a dhol every evening. He has promised to dance at least once.', quote: 'Bhangra ke baghair shaadi kaisi?', did: 'He danced until the dhol player gave up. He cannot lift his left arm, so he carries the tray with the right.', miss: 'The dhol played all week without him.' },

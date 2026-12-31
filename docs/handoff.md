@@ -46,7 +46,7 @@ Nine days played in the page at phone and wide size, and 150 pretend stalls meas
 - The truck driver's debt is an evening row (`deeds`), and a passing line goes when the phase changes.
 - **Open question for Mir:** the best cup is one step from the hint, so most recipes are found on the first or second try. He may want it harder. Do not change it unasked.
 
-## Week 2 (days 8 to 14), 31 December, branch `week2-economy`, not pushed
+## Week 2 (days 8 to 14), 31 December, branch `week2-economy`, on GitHub, not merged or published
 
 Mir chose: people step aside and wait; hiring pays once you are busy; one big thing to save for; the same kind of day two in a row at most. He said the recipe is fine as easy to find as it is, and that week 1 money is a little tight but should stay.
 
@@ -64,7 +64,7 @@ Mir chose: people step aside and wait; hiring pays once you are busy; one big th
 - **Dishes** have hints, clues and found recipes (`dishOff`, `dishLeans`, `DISH_PROOF`, `Entry.dishes[].found/clue`). Old notebooks keep their dishes and learn the rest as they are served.
 - **A table** (`mez`, Rs 900, step 2, needs the bench): those who sit order more (`SEAT.table`), and it tips 3%. It stands at `MEZ` in `places.ts`; people walk round it.
 - **Regulars.** A stall that makes everybody the same cup gets no story past "met", in 70 days. One that gives each their own hears all of them: Master Akram by day 20, Amma Sakina by 20, Ustaad Yaqub 31, Baji Shabana 38, Gul Khan 47, Bilal 51. `ownCups` on the day-over now leads there.
-- **Worth of a yes, a day, measured at days 20 to 40:** Amma's vet 85 to 95 over a no, Shabana's table 105 to 200, Bilal's fee 105 to 200, Gul's bag 100 to 110. The slates brought nothing; they now bring 2% more people. Bashir's and Guddu's last parts bring little once the stall keeps up.
+- **Worth of a yes, a day, measured at days 20 to 40:** Amma's vet 85 to 95 over a no, Shabana's table 105 to 200, Bilal's fee 105 to 200, Gul's bag 100 to 110. The slates brought nothing; they now bring 2% more people. Bashir's and Guddu's last parts brought little money, so with Mir's yes they bring stars (`NAMED`): 0.25 after a yes and 0.1 after a no.
 - **Nasreen Apa's** heart shows in her plates: her sister does half, her own best days bring more.
 
 ## Workflow job — 29 Dec (done)

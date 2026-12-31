@@ -1,5 +1,5 @@
 // The register of those who work for you: days worked, their stories, the days off they ask for, and what each brings.
-import { APART, ASKS, CREW_IDS, CREW_NAMES, HAJI, LEAVE, LIFE, SOFT, STORIES, TOLD, type Crew } from '../content/crew.ts';
+import { APART, ASKS, CREW_IDS, CREW_NAMES, LEAVE, LIFE, NAMED, SOFT, STORIES, TOLD, type Crew } from '../content/crew.ts';
 import { THINGS } from '../content/economy.ts';
 import type { Game } from './game.ts';
 import type { Perks } from './things.ts';
@@ -56,6 +56,9 @@ const CARRIES = 0.2;
 /** What their day's work does to the stall, over and above what the things themselves do. */
 export function withCrew(perks: Perks, g: Game): Perks {
   const out = { ...perks }, has = hiredCrew(g);
+  // what was done for them is remembered as long as they are here
+  const settles = has.reduce((a, id) => { const h = handOf(g, id); return a + (h.beat >= TOLD.length && h.kind === 'yes' ? NAMED[id]?.settles ?? 0 : 0); }, 0);
+  if (settles) out.name = (out.name ?? 0) + settles;
   if (has.includes('bashir')) out.pour /= effort(g, 'bashir');
   // the cooking is what draws people, so a cook in good heart, or a sister standing in, shows in how many stop
   if (has.includes('nasreen')) { out.more *= 1 + (effort(g, 'nasreen') - 1) * SHOWS; out.plates = effort(g, 'nasreen'); }
@@ -117,7 +120,7 @@ export function hear(g: Game, id: Crew, reply: 'yes' | 'no' | 'ok'): string | fa
   register.told = g.day;
   if (h.beat === TOLD.length) {
     said = STORIES[id].brings[h.kind === 'yes' ? 0 : 1];
-    if (id === 'bashir' && h.kind === 'yes') g.stars = Math.min(5, g.stars + HAJI);
+    g.stars = Math.min(5, g.stars + (NAMED[id]?.[h.kind === 'yes' ? 'yes' : 'no'] ?? 0));
   }
   return said;
 }

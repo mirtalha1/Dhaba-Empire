@@ -15,6 +15,7 @@ import { inUse, perksOf } from '../src/rules/things.ts';
 import { ENDS, MEZ, STAND, WAIT } from '../src/rules/places.ts';
 import { SAME_RUN, weatherFor } from '../src/rules/weather.ts';
 import { festivalOn } from '../src/rules/calendar.ts';
+import { hear, withCrew } from '../src/rules/crew.ts';
 import { STORIES } from '../src/content/crew.ts';
 import { panelHtml, type View } from '../src/screens/panel.ts';
 
@@ -238,4 +239,15 @@ test('while open, the pantry counts only those still to come', () => {
   const all = stillWanted(g);
   while (g.morning!.due.length > 15) { run(g, 1); if (asked(g)) answerVisit(g, false); }
   assert.ok(stillWanted(g) < all * 0.4, `${stillWanted(g)} of ${all}`);
+});
+
+// Mir agreed: the end of Bashir's and Guddu's stories brings stars
+test('the end of a hired hand’s story raises the stars by what it says, and more for a yes', () => {
+  for (const id of ['bashir', 'guddu'] as const) for (const kind of ['yes', 'no'] as const) {
+    const g = stall(1, [...MANY, id], { phase: 'done', stars: 2, crew: { hands: { [id]: { n: 30, beat: 3, at: 20, kind, gone: 0, owes: 0, glad: 0, sulk: 0, log: '', asked: 0 } }, told: 0, next: 999, turn: 0 } } as unknown as Partial<Game>);
+    const said = hear(g, id, 'ok') as string, by = kind === 'yes' ? 0.25 : 0.1;
+    assert.ok(Math.abs(g.stars - 2 - by) < 1e-9, `${id} ${kind}: ${g.stars}`);
+    assert.ok(said.includes(`by ${by}`), said);
+    assert.equal(withCrew(perksOf(g.things), g).name ?? 0, kind === 'yes' ? 0.05 : 0);
+  }
 });
