@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inUse, peopleIn, perksOf } from '../src/rules/things.ts';
 import { COTS, ENDS, overCot, TABLE, WAIT, wayRound } from '../src/rules/places.ts';
-import { dayForecast, newGame, weatherOf, type Game } from '../src/rules/game.ts';
+import { dayForecast, newGame, offeredNow, weatherOf, type Game } from '../src/rules/game.ts';
+import { nextBuy } from '../src/rules/shop.ts';
+import { weatherFor } from '../src/rules/weather.ts';
 import { fixtures } from '../src/views/fixtures.ts';
 import { layout } from '../src/views/layout.ts';
 
@@ -67,4 +69,28 @@ test('nobody has to walk over a charpai or the table: there is a way round to ev
     }
     assert.deepEqual(at, b);
   }
+});
+
+// Mir, 31 December: "add option to buy a tarpal for the stall maybe? i dont see how it can remain open in rain on day 4"
+test('a tarpal can be had from day 4, brings some people back in the rain, and gives way to a real roof', () => {
+  const on = (day: number, things: Game['things'] = []) => offeredNow({ ...newGame(1, 0), day, things } as Game).some((t) => t.id === 'tarpal');
+  assert.ok(!on(3) && on(4));
+  assert.ok(!on(12, ['chhappar']), 'nobody needs one under a roof');
+  const bare = peopleIn('rain', perksOf([])), under = peopleIn('rain', perksOf(['tarpal'])), thatch = peopleIn('rain', perksOf(['chhappar']));
+  assert.ok(bare < under && under < thatch);
+  assert.equal(peopleIn('clear', perksOf(['tarpal'])), peopleIn('clear', perksOf([])));
+  const l = layout(200, 200), names = (things: string[], wet: boolean) => fixtures(l, things, {}, wet).map((f) => f.name);
+  assert.ok(names(['tarpal'], true).includes('tarpal') && names(['tarpal'], false).includes('tarpal'));
+  assert.ok(!names(['tarpal', 'chhappar'], true).includes('tarpal'));
+});
+
+test('with rain today or tomorrow, the tarpal is what the Plan puts forward', () => {
+  let seen = 0;
+  for (let seed = 1; seed < 80; seed++) for (const day of [4, 5, 6]) {
+    const g = { ...newGame(seed, 0), day, cash: 4000, things: ['slate', 'matka', 'sacking', 'rusks'], steps: [4] } as Game;
+    if (weatherFor(day, seed) !== 'rain' && weatherFor(day + 1, seed) !== 'rain') continue;
+    seen++;
+    assert.equal(nextBuy(g)?.id, 'tarpal', `seed ${seed} day ${day}`);
+  }
+  assert.ok(seen > 10);
 });

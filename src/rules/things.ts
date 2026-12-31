@@ -133,7 +133,7 @@ export function cupLift(c: Flavour, weather: Weather): number {
 export const spiceCost = (pot: readonly Spice[] | null | undefined): number => (pot ?? []).reduce((a, m) => a + SPICES[m].cup, 0);
 
 const roofed = (owned: readonly ThingId[]): boolean => owned.includes('chhappar') || owned.includes('tin') || owned.includes('pakka');
-const ready = (t: Thing, owned: readonly ThingId[]): boolean => !('needs' in t) || (t.needs === 'roof' ? roofed(owned) : owned.includes(t.needs));
+const ready = (t: Thing, owned: readonly ThingId[]): boolean => !(t.id === 'tarpal' && roofed(owned)) && (!('needs' in t) || (t.needs === 'roof' ? roofed(owned) : owned.includes(t.needs)));
 /** The mornings on which chapters two and three began, and those on which each step of the first chapter came. */
 export interface Came { since?: readonly number[]; steps?: readonly number[] }
 /** Whether something has come on offer by this morning. */

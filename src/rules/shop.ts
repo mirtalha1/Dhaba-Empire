@@ -4,6 +4,7 @@ import { CREW_IDS } from '../content/crew.ts';
 import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
 import { NAAN, STEPS, THINGS } from '../content/economy.ts';
 import { room } from './decor.ts';
+import { weatherFor } from './weather.ts';
 import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, type Game } from './game.ts';
 
 export const GROUPS = [
@@ -20,7 +21,7 @@ const GROUP_OF: Record<string, Group> = {
   rusks: 'kitchen', packets: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen', freezer: 'kitchen', tawa: 'kitchen', nimbu: 'kitchen', qehwa: 'kitchen', samosa: 'kitchen', kabab: 'kitchen', kulfi: 'kitchen',
   matka: 'comfort', radio: 'comfort', bench: 'comfort', bench2: 'comfort', charpai: 'comfort', charpai2: 'comfort', charpai3: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
   nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers', nasreen2: 'helpers', bashir2: 'helpers', guddu2: 'helpers', nasreen3: 'helpers', bashir3: 'helpers', guddu3: 'helpers',
-  chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
+  tarpal: 'building', chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
 };
 
 export interface Ware {
@@ -190,11 +191,15 @@ export const tryFocus = (id: string | null): 'road' | 'stall' => (id && !TRY_ROA
  * its name. Played out over a week from day 5, rusks bring about Rs 1,900, the CHAI board 1,200, packets 1,000 and the
  * burner 700; the bench brings stars. The radio brings 400 for its 1,700, so it is there for whoever wants it.
  */
-const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'bench', 'charpai', 'packets', 'burner', 'nasreen', 'chhappar', 'bench2', 'kettle'];
+const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'bench', 'charpai', 'tarpal', 'packets', 'burner', 'nasreen', 'chhappar', 'bench2', 'kettle'];
 export function nextBuy(g: Game): ReturnType<typeof offeredNow>[number] | undefined {
   const all = offeredNow(g), today = newToday(g), left = g.cash - stockQuote(g).cost;
-  const best = BEST_FIRST.flatMap((id) => all.filter((t) => t.id === id));
+  // with rain today or tomorrow, a cover comes before anything else
+  const wet = [g.day, g.day + 1].some((day) => weatherFor(day, g.seed) === 'rain');
+  const best = [...(wet ? ['tarpal'] : []), ...BEST_FIRST].flatMap((id) => all.filter((t) => t.id === id));
   // the small thing that comes on each of the first mornings is that morning's news
+  const cover = wet && best[0]?.id === 'tarpal' ? best[0] : undefined;
+  if (cover && cover.rupees <= left) return cover;
   const fresh = today && all.find((t) => t.id === today.id);
   if (fresh && (!best.length || (fresh as { step?: number }).step === 0)) return fresh;
   // one that still leaves enough for today's stock; else the first of the list, to save for

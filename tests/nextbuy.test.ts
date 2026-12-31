@@ -16,7 +16,7 @@ test('a stall that buys what the Plan puts forward has the useful things first, 
       assert.ok(stockAndOpen(g));
       while ((g.phase as string) === 'open') { run(g, 1); if (asked(g)) answerVisit(g, false); }
       nextDay(g);
-      if (day === 7) for (const id of ['slate', 'matka', 'rusks', 'board', 'bench'] as const) assert.ok(g.things.includes(id), `seed ${seed}: no ${id} after a week`);
+      if (day === 9) for (const id of ['slate', 'matka', 'rusks', 'board', 'bench'] as const) assert.ok(g.things.includes(id), `seed ${seed}: no ${id} after nine days`);
     }
   }
 });

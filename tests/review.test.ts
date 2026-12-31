@@ -24,6 +24,8 @@ const STATES = [
   state('all without a roof', [...ALL.filter((id) => !NO_ROOF.has(id)), 'thela:barsaat'], { cloth: 'chamak', floor: 'tiles', seat: 'takiya', keep: 'sehra', pic: 'masjid' }),
   state('all without a brick room', [...ALL.filter((id) => !NO_PAKKA.has(id)), 'thela:barsaat'], { ...ALL_DRESS }),
   state('all without a brick room in rain', [...ALL.filter((id) => !NO_PAKKA.has(id)), 'thela:barsaat'], { ...ALL_DRESS }, true),
+  state('tarpal over the stall', ['tarpal']),
+  state('tarpal in rain', ['tarpal'], {}, true),
   state('bench in rain', ['bench'], {}, true),
   state('two benches', ['bench', 'bench2']),
   state('two benches in rain', ['bench', 'bench2'], {}, true),

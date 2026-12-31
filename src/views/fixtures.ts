@@ -8,7 +8,7 @@ import type { Layout } from './layout.ts';
 import { paintFloor, paintHang, paintKeepsake, paintPictureStand, paintRoofPiece } from './paint/fine/decor.ts';
 import { paintFineBillboard, paintFineParking, paintFineRoom, paintFineTandoor, paintFineUpper } from './paint/fine/grow.ts';
 import { paintFineHanging } from './paint/fine/festive.ts';
-import { paintFineBench, paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
+import { paintFineBench, paintFineCharpai, paintFineCover, paintFineDari, paintFineJhandi, paintFineRolledDari, paintFineRoof, paintFineTarpal, paintFineTarpalPoles, paintFineRoofPosts, paintFineStall, paintFineStoodCot, paintFineTarp, ROOF_BACK_LINE, ROOF_FRONT_LINE } from './paint/fine/stall.ts';
 
 export interface Fixture { name: string; depth: number; paint(c: Ctx, d: number): void }
 
@@ -48,6 +48,11 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
     // the posts are their own pieces on the lines they stand on, so people at the counter pass in front of them
     add('roof-posts-back', b + ROOF_BACK_LINE, (c, d) => paintFineRoofPosts(c, l, d, true));
     add('roof-posts-front', b + ROOF_FRONT_LINE, (c, d) => paintFineRoofPosts(c, l, d, false));
+  }
+  if (!roof && has('tarpal')) {
+    add('tarpal', b + 5, (c, d) => paintFineTarpal(c, l, d));
+    add('tarpal-poles-back', b + ROOF_BACK_LINE, (c, d) => paintFineTarpalPoles(c, l, d, true));
+    add('tarpal-poles-front', b + ROOF_FRONT_LINE, (c, d) => paintFineTarpalPoles(c, l, d, false));
   }
   // the brick room leaves no space for the clock
   // the high line hangs over everyone's head; the mirror and the money plant reach down to head height at the

@@ -146,7 +146,7 @@ const LETTERS: Record<string, string> = { C: '111100100100111', H: '101101111101
  * plastic sheet, and the clay lamps are taken in.
  */
 function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things: readonly string[], has: (id: string) => boolean, wet: boolean, left: (id: string) => number): void {
-  const top = b - 12, roofed = has('chhappar') || has('tin') || has('pakka');
+  const top = b - 12, roofed = has('chhappar') || has('tin') || has('pakka'), dry = roofed || has('tarpal');
   const shade = (x: number, rx: number) => new Pen(c, d).oval(x, b - 0.6, rx, 1.3, 'rgba(42,20,48,.28)');
 
   // wet jute wrapped round the milk can
@@ -198,7 +198,7 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things
   }
 
   // strips of nimko, paapar and biscuits, hung where they can be seen from the road
-  if (has('packets') && !(wet && !roofed)) {
+  if (has('packets') && !(wet && !dry)) {
     edged(c, d, (p) => {
       // with no roof to tie them to, a bamboo with a crosspiece holds them
       if (!roofed) p.rect(x0 - 12.6, b - 37, 1, 37, '#c9a15a');
@@ -234,7 +234,7 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things
   }
 
   // the radio on an upturned crate
-  if (has('radio') && wet && !roofed) paintFineCover(c, x0 + w + 9.6, b, 10, 12, d);
+  if (has('radio') && wet && !dry) paintFineCover(c, x0 + w + 9.6, b, 10, 12, d);
   else if (has('radio')) {
     shade(x0 + w + 14, 5);
     edged(c, d, (p) => {
@@ -255,7 +255,7 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things
   const potJars = potJarSpots(x0, w, top, things);
   if (potJars.length) {
     const first = potJars[0], last = potJars[potJars.length - 1], wide = last.x + last.w - first.x;
-    if (wet && !roofed) paintFineCover(c, first.x - 1, first.y, wide + 2, 8, d);
+    if (wet && !dry) paintFineCover(c, first.x - 1, first.y, wide + 2, 8, d);
     else edged(c, d, (p) => {
       for (const j of potJars) {
         const ex = j.x, by = j.y;
@@ -365,7 +365,7 @@ function paintThings(c: Ctx, x0: number, w: number, b: number, d: number, things
   // the other food has a low bench to the right of the table, and a corner beside Nasreen Apa. In the rain what has
   // no roof over it is covered up
   const bench = ['qehwa', 'kabab'].filter(has);
-  if (bench.length && wet && !roofed) paintFineCover(c, x0 + w + 24, b, 21, 9, d);
+  if (bench.length && wet && !dry) paintFineCover(c, x0 + w + 24, b, 21, 9, d);
   else if (bench.length) {
     shade(x0 + w + 34, 12);
     edged(c, d, (p) => {
@@ -715,6 +715,35 @@ export function paintFineRoof(c: Ctx, l: Layout, d: number, tin: boolean): void 
         p.line([[x, b - 40.8], [x - 0.3, b - 39 + (i % 3) * 0.5]], 0.6, i % 2 ? '#c99a4a' : '#a97c34');
       }
       p.line([[left + 1, b - 43.6], [right - 1, b - 43.6]], 0.6, '#7a5420');
+    }
+  });
+}
+
+/** A truck's old blue tarpal tied over the table on four bamboos: it sags in the middle, is patched, and has cords at the corners. */
+export function paintFineTarpal(c: Ctx, l: Layout, d: number): void {
+  const { x: x0, width: w, base: b } = l.stall, left = x0 - 15, right = x0 + w + 14, mid = (left + right) / 2;
+  edged(c, d, (p) => {
+    p.poly([[left + 5, b - 47], [mid, b - 45.4], [right - 5, b - 47], [right + 1, b - 40], [mid, b - 38], [left - 1, b - 40]], '#2456a8');
+    p.line([[left + 5, b - 46.7], [mid, b - 45.1], [right - 5, b - 46.7]], 0.6, '#5b8bd8');
+    for (const k of [0.24, 0.5, 0.76]) p.line([[left + 5 + (right - left - 10) * k, b - 46.2], [left - 1 + (right - left + 2) * k, b - 39.2]], 0.4, '#1b417f');
+    // the hem along the front, with its eyelets, and two patches from other trucks
+    p.line([[left - 1, b - 40.2], [mid, b - 38.2], [right + 1, b - 40.2]], 0.9, '#1b417f');
+    for (let i = 1; i < 12; i++) { const k = i / 12, x = left - 1 + (right - left + 2) * k; p.rect(x, b - 40.7 + 2 * (1 - Math.abs(k - 0.5) * 2), 0.6, 0.6, '#c9ccd8'); }
+    p.poly([[left + 15, b - 44.6], [left + 22, b - 44.2], [left + 21.4, b - 41.4], [left + 14.2, b - 41.8]], '#c8553d');
+    p.poly([[right - 26, b - 45], [right - 20, b - 45.2], [right - 19, b - 42.6], [right - 25.4, b - 42.4]], '#3f7f5f');
+    for (const [x, to] of [[left - 1, left - 4], [right + 1, right + 4]]) p.line([[x, b - 40], [to, b - 33]], 0.4, '#e6dcc0');
+  });
+}
+
+/** Its bamboos, in two pieces like the posts of a roof. */
+export function paintFineTarpalPoles(c: Ctx, l: Layout, d: number, back: boolean): void {
+  const { base: b } = l.stall, posts = roofPosts(l);
+  edged(c, d, (p) => {
+    for (const x of back ? posts.back : posts.front) {
+      const foot = back ? b - 6 : b, wide = back ? 1 : 1.5;
+      p.rect(x, b - 40, wide, foot - b + 40, back ? '#a9824a' : '#c9a15a');
+      p.rect(x, b - 40, 0.4, foot - b + 40, back ? '#c9a15a' : '#e8c987');
+      for (let y = b - 33; y < foot - 2; y += 8) p.rect(x - 0.1, y, wide + 0.2, 0.6, '#8a6a34');
     }
   });
 }
