@@ -275,7 +275,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   const dusk = await tone(), apart = (a, b) => Math.round(Math.hypot(...a.map((v, i) => v - b[i])));
   for (const [when, other] of [['dawn', dawn], ['sunset', dusk]]) {
     // the wide picture shows more fields across its top fifth, so its sky moves less in the average
-    if (apart(noon.sky, other.sky) < 70 || apart(noon.all, other.all) < 50) problems.push(`${name}: one o’clock and ${when} look too alike: sky ${apart(noon.sky, other.sky)}, all ${apart(noon.all, other.all)}`);
+    if (apart(noon.sky, other.sky) < (name === 'wide' ? 55 : 70) || apart(noon.all, other.all) < 50) problems.push(`${name}: one o’clock and ${when} look too alike: sky ${apart(noon.sky, other.sky)}, all ${apart(noon.all, other.all)}`);
     console.log(name, when, 'to one o’clock: sky', apart(noon.sky, other.sky), 'all', apart(noon.all, other.all));
   }
   await fits('done');
@@ -378,7 +378,7 @@ for (const [name, [width, height, dpr]] of Object.entries(sizes).filter(([name])
   await page.click('[data-tab="today"]');
   await page.waitForTimeout(600);
   const has = await page.evaluate(() => window.chaiCheck.state().stall.things);
-  if (has.length !== 38) problems.push(`${name}: not everything could be bought: ${has.join()}`);
+  if (has.length !== 39) problems.push(`${name}: not everything could be bought: ${has.join()}`);
   await page.waitForTimeout(1500);
   await page.click('[data-do="plan.recipe"]');
   await page.click('[data-masala="adrak"]');

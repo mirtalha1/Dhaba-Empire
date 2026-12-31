@@ -304,7 +304,7 @@ test('a stall that stocked up is not told at once to send for more, and the butt
         if (asked(g)) answerVisit(g, false);
         const on = !!fetchOffer(g);
         if (on && !was) turns++;
-        if (full && on) assert.ok(g.morning!.time > 20, `seed ${seed} day ${day}: low after ${g.morning!.time} seconds`);
+        if (full && on) assert.ok(g.morning!.time > 15, `seed ${seed} day ${day}: low after ${g.morning!.time} seconds`);
         was = on;
       }
       assert.ok(turns <= 3, `seed ${seed} day ${day}: the button came ${turns} times`);

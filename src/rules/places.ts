@@ -10,22 +10,31 @@ export interface Spot { x: number; y: number }
  * table's line and clear of the ends where cups are taken and empty ones put down: nobody waits behind the stall,
  * out in the field, or in the way of a glass coming back.
  */
-export const WAIT: readonly Spot[] = [{ x: -35, y: 9 }, { x: -51, y: 5 }, { x: 84, y: 9 }, { x: 99, y: 5 }, { x: 96, y: 23 }, { x: -45, y: 24 }];
-/** Where someone stands to drink, in front of those waiting and between them. There is nowhere to sit yet. */
-export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -10, y: 22 }, { x: 25, y: 23 }, { x: -27, y: 22 }, { x: 58, y: 22 }, { x: 75, y: 22 }];
+export const WAIT: readonly Spot[] = [{ x: -31, y: 9 }, { x: -53, y: 5 }, { x: 79, y: 9 }, { x: 101, y: 5 }, { x: 102, y: 23 }, { x: -54, y: 24 }];
+/**
+ * Where someone stands to drink, in the front row. Each is in a gap of the row behind: at least `GAP` to one side of
+ * whoever waits or takes a cup there, so that nobody is hidden behind a drinker.
+ */
+export const GAP = 10;
+export const STAND: readonly Spot[] = [{ x: 6, y: 23 }, { x: -21, y: 22 }, { x: 25, y: 23 }, { x: -41, y: 22 }, { x: 69, y: 22 }, { x: 89, y: 22 }];
 /**
  * Once there is a bench or a charpai, the people at these standing spots sit on it. `gate` is the way round its end: nobody
  * walks through a cot, they come to it past one end and along its front.
  */
 export const COTS = [
-  { thing: 'charpai', spots: [3, 1], from: -38, to: -6, gate: { x: -2, y: 26 } },
-  { thing: 'charpai2', spots: [4, 5], from: 51, to: 81, gate: { x: 47, y: 26 } },
+  { thing: 'charpai', spots: [3, 1], from: -48, to: -14, gate: { x: -2, y: 26 } },
+  { thing: 'charpai2', spots: [4, 5], from: 62, to: 96, gate: { x: 47, y: 26 } },
   { thing: 'charpai3', spots: [0, 2], from: 1, to: 31, gate: { x: -2, y: 26 } },
   { thing: 'bench', spots: [0, 2], from: 1, to: 31, gate: { x: -2, y: 26 } },
+  { thing: 'bench2', spots: [4, 5], from: 62, to: 96, gate: { x: 47, y: 26 } },
 ] as const;
-/** The seats that are out: in rain only those under the tarpaulin, and the bench makes way for the third charpai. */
+/** The charpai that comes to stand where a bench was. */
+const AFTER: Record<string, string> = { bench: 'charpai3', bench2: 'charpai2' };
+/** Whether a bench has made way for the charpai that stands in its place. */
+export const benchGone = (thing: string, things: readonly string[]): boolean => !!AFTER[thing] && things.includes(AFTER[thing]);
+/** The seats that are out: in rain only those under the tarpaulin, and a bench makes way for the charpai in its place. */
 export const seatsOut = (things: readonly string[], wet: boolean): (typeof COTS)[number][] =>
-  COTS.filter((cot) => things.includes(cot.thing) && !(cot.thing === 'bench' && things.includes('charpai3')) && (!wet || (COVERED.includes(cot.thing) && things.includes('tarp'))));
+  COTS.filter((cot) => things.includes(cot.thing) && !benchGone(cot.thing, things) && (!wet || (COVERED.includes(cot.thing) && things.includes('tarp'))));
 /** The tarpaulin reaches over the two at the sides. The third is stood up whenever it rains. */
 export const COVERED: readonly string[] = ['charpai', 'charpai2'];
 
@@ -49,7 +58,7 @@ export function overCot(a: Spot, b: Spot, cot: Box): boolean {
   return from < to;
 }
 /** The corners people turn at: behind and in front of the gaps between the cots, and past the ends of the outer two. */
-const TURNS: readonly Spot[] = [-42, -2, 47, 85].flatMap((x) => [{ x, y: 14 }, { x, y: 26 }]);
+const TURNS: readonly Spot[] = [-52, -2, 47, 100].flatMap((x) => [{ x, y: 14 }, { x, y: 26 }]);
 /** Where to walk to first so as to go over none of these: straight there, or to the next turn of the shortest way round. */
 export function wayRound(a: Spot, b: Spot, cots: readonly Box[]): Spot {
   const clear = (p: Spot, q: Spot): boolean => !cots.some((cot) => overCot(p, q, cot));

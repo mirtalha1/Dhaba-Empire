@@ -54,7 +54,7 @@ export interface Perks {
  * What is of use in this weather: in the rain the charpais are stood up out of the wet, so they bring nobody in,
  * unless the tarpaulin is over them.
  */
-export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai3' && id !== 'bench' && (owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'))));
+export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] => owned.filter((id) => weather !== 'rain' || (id !== 'charpai3' && id !== 'bench' && id !== 'bench2' && (owned.includes('tarp') || (id !== 'charpai' && id !== 'charpai2'))));
 
 /** How many of the usual come out in this weather. */
 export function peopleIn(weather: Weather, perks: Perks): number {

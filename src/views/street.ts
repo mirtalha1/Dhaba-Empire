@@ -1180,7 +1180,7 @@ export class Street extends Phaser.Scene {
     const line = l.waiting.filter((s) => (s.x < l.stall.x + 24) === left && free(s));
     if (line.length) return line[0];
     for (let k = 0; ; k++) {
-      const s = { x: left ? l.stall.x - 67 - k * 16 : l.stall.x + 112 + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
+      const s = { x: left ? l.stall.x - 69 - k * 16 : l.stall.x + 117 + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
       if (free(s)) return s;
     }
   }
@@ -1408,6 +1408,17 @@ export class Street extends Phaser.Scene {
     }
   }
 
+  /**
+   * The way between the front row and an end of the table goes along the front and then straight up to it, or down
+   * from it and then along: cut across, it goes through whoever is waiting. Null once past the corner.
+   */
+  private viaAisle(a: Actor, end: 'left' | 'right', out: boolean, to?: Spot): Spot | null {
+    if (a.cot) return null;
+    const at = this.place.returns[end], corner = { x: at.x + (end === 'left' ? -3 : 3), y: this.place.stall.base + 21 };
+    if (out) return a.y < corner.y - 1 && Math.abs(a.x - at.x) < 8 && Math.abs(to!.x - at.x) > 8 ? corner : null;
+    return a.y > corner.y - 5 && Math.abs(a.x - corner.x) > 1 ? corner : null;
+  }
+
   /** Whether the end of the table is free for `a` to put an empty glass down: nobody taking a cup or returning one there. */
   private returnFree(a: Actor, end: 'left' | 'right'): boolean {
     const spot = this.place.returns[end], m = this.morning;
@@ -1483,7 +1494,8 @@ export class Street extends Phaser.Scene {
       const gate = cot && !a.cot ? { x: l.stall.x + cot.gate.x, y: l.stall.base + cot.gate.y } : null;
       const far = gate ? Math.hypot(gate.x - a.x, gate.y - a.y) + Math.hypot(spot.x - gate.x, spot.y - gate.y) : Math.hypot(spot.x - a.x, spot.y - a.y);
       const soon = far / Math.max(0.3, MORNING.sips[0] - 0.3 - c.t);
-      if (!this.go(a, spot, cot, dt, c.t < MORNING.sips[0] ? Math.max(WALK_SPEED, soon) : WALK_SPEED)) pose = `carry${frame}` as Pose;
+      const aisle = cot ? null : this.viaAisle(a, end, true, spot);
+      if (aisle ? (this.go(a, aisle, null, dt, Math.max(WALK_SPEED, soon * 1.3)), true) : !this.go(a, spot, cot, dt, c.t < MORNING.sips[0] ? Math.max(WALK_SPEED, soon) : WALK_SPEED)) pose = `carry${frame}` as Pose;
       else {
         // turned to whoever they came with, or else to the stall
         const friend = this.morning!.customers.find((o) => o !== c && o.party === c.party && o.stage === 'drinking');
@@ -1499,7 +1511,7 @@ export class Street extends Phaser.Scene {
       if (!this.returnFree(a, pick)) pose = 'hold';
       else {
         a.returnEnd = pick;
-        if (!this.go(a, l.returns[pick], null, dt, WALK_SPEED * (a.cot ? 1.8 : 1.2))) pose = `carry${frame}` as Pose;
+        if (!this.viaAisle(a, pick, false) ? !this.go(a, l.returns[pick], null, dt, WALK_SPEED * (a.cot ? 1.8 : 1.2)) : (this.go(a, this.viaAisle(a, pick, false)!, null, dt, WALK_SPEED * 1.4), true)) pose = `carry${frame}` as Pose;
         else {
           a.dir = pick === 'left' ? 1 : -1;
           pose = 'hold';

@@ -44,14 +44,14 @@ import { DEAR_LINES, POOR_CUP_LINES, SOLD_OUT_LINES, WAIT_LINES } from '../conte
 import { coinIcon, markIcon, skyIcon, type Mark } from './icons.ts';
 
 import type { Spice } from '../rules/things.ts';
-import { bigOf, byShopOrder, chainOf, GROUPS, nextArrival, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
+import { bigOf, byShopOrder, chainOf, GROUPS, nextArrival, nextBuy, nextNew, saving, savingShare, wares, type Group, type Saving, type Ware } from '../rules/shop.ts';
 import type { ThingId } from '../rules/things.ts';
 import { canKettle, canVisit, greetings, homeThings, nextVisit, raises, visitingToday } from '../rules/home.ts';
 import { MANAGER_SAYS, VISIT } from '../content/home.ts';
 import { SPOTS, TAKE, TOWNS, type Spot } from '../content/cities.ts';
 import { daysToPayday, weekday, WEEK, dayOfWeek } from '../rules/week.ts';
 import { asked, goalToday, leavesTooLittle, shutButcher } from '../rules/game.ts';
-import { canAdvance, canMove, chapterOf, eveningOf, eventOf, goals, managers, newToday, nextPart, offeredNow, priceOfThing, type Manager } from '../rules/game.ts';
+import { canAdvance, canMove, chapterOf, eveningOf, eventOf, goals, managers, newToday, nextPart, priceOfThing, type Manager } from '../rules/game.ts';
 import { basketCost, buyingPrices, extraPrice, jarsLeft, larderNow, moreToBuy, shelfNow, spare, iceDay, iceOffer, icePrice, cashNow, fetchOffer, cupCostOf, cupsReady, likelyCups, needsUdhaar, pageToday, provenToday, shortages, pricesOf, stockQuote, weatherOf, dayForecast, type Game, type Report } from '../rules/game.ts';
 import { GOOD_IDS, amount, cupGoods, cupsFrom, type Good, type Sweet } from '../rules/stock.ts';
 import { keeps, servings, type Extra } from '../rules/larder.ts';
@@ -1037,7 +1037,7 @@ function plan(v: View): string {
   const g = v.g;
   const ready = cupsReady(g), goal = goalToday(g);
   // the newest thing is kept in sight, so that there is always something small to do; the rest is in the shop
-  const offered = offeredNow(g), today = newToday(g), fresh = today && offered.find((t) => t.id === today.id), byPrice = [...offered].sort((a, b) => a.rupees - b.rupees), first = fresh ?? byPrice.filter((t) => t.rupees <= g.cash).at(-1) ?? byPrice[0];
+  const first = nextBuy(g), fresh = !!first && newToday(g)?.id === first.id;
   // the newest chapter opens with a word on what has changed
   const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
   const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';

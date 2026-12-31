@@ -36,7 +36,7 @@ export const SMALLEST = { w: 160, h: 130 } as const;
  * What the stall and those at it take up across, in picture pixels, with a little to spare: from the far end of the
  * line on one side to the far end on the other.
  */
-export const ROOM = 168;
+export const ROOM = 173;
 
 /** With Baba Karam Din's cart past the lassi pot, the far right of the picture is taken too. */
 export const CART_ROOM = 189;
@@ -63,12 +63,13 @@ export function layout(w: number, h: number, covered = 0, cart = false): Layout 
   const seen = w - covered;
   const middle = Math.round((seen - width) / 2);
   const x = cart ? Math.min(middle, Math.max(55, seen - 134)) : middle;
-  const base = road - 24;
+  // a strip of bare ground is left between the front row of seats and the road
+  const base = road - 32;
   const on = (p: Spot): Spot => ({ x: x + p.x, y: base + p.y });
   return {
     w, h,
-    horizon: road - 48,
-    yard: road - 34,
+    horizon: base - 24,
+    yard: base - 10,
     road,
     stall: { x, width, base },
     keeper: { x: x + 37, y: base - 4 },

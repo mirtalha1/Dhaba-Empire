@@ -4,7 +4,7 @@ import { CREW_IDS } from '../content/crew.ts';
 import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
 import { NAAN, STEPS, THINGS } from '../content/economy.ts';
 import { room } from './decor.ts';
-import { cashNow, chapterOf, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, type Game } from './game.ts';
+import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, type Game } from './game.ts';
 
 export const GROUPS = [
   { id: 'stall', name: 'Stall' },
@@ -18,7 +18,7 @@ export type Group = (typeof GROUPS)[number]['id'];
 
 const GROUP_OF: Record<string, Group> = {
   rusks: 'kitchen', packets: 'kitchen', sacking: 'kitchen', kettle: 'kitchen', burner: 'kitchen', elaichi: 'kitchen', adrak: 'kitchen', gur: 'kitchen', pudina: 'kitchen', dalcheeni: 'kitchen', malai: 'kitchen', zafran: 'kitchen', lassi: 'kitchen', samovar: 'kitchen', store: 'kitchen', tandoor: 'kitchen', fridge: 'kitchen', freezer: 'kitchen', tawa: 'kitchen', nimbu: 'kitchen', qehwa: 'kitchen', samosa: 'kitchen', kabab: 'kitchen', kulfi: 'kitchen',
-  matka: 'comfort', radio: 'comfort', bench: 'comfort', charpai: 'comfort', charpai2: 'comfort', charpai3: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
+  matka: 'comfort', radio: 'comfort', bench: 'comfort', bench2: 'comfort', charpai: 'comfort', charpai2: 'comfort', charpai3: 'comfort', dari: 'comfort', tarp: 'comfort', ghari: 'comfort', tv: 'comfort', generator: 'comfort',
   nasreen: 'helpers', bashir: 'helpers', guddu: 'helpers', nasreen2: 'helpers', bashir2: 'helpers', guddu2: 'helpers', nasreen3: 'helpers', bashir3: 'helpers', guddu3: 'helpers',
   chhappar: 'building', tin: 'building', pakka: 'building', meter: 'building', hall: 'building', parking: 'building',
 };
@@ -89,7 +89,7 @@ export function bigOf(id: string): Big | null {
   return thing && adds ? { chapter: 'ch' in thing ? thing.ch : 1, adds } : null;
 }
 
-const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', fridge: 'Needs the fridge first', nasreen: 'Needs Nasreen Apa first', bashir: 'Needs Bashir Chacha first', guddu: 'Needs Guddu first', nasreen2: 'Needs the bigger karahi first', bashir2: 'Needs the second kettle first', guddu2: 'Needs the tray first' };
+const NEEDS: Record<string, string> = { roof: 'Needs a roof first', pakka: 'Needs the brick room first', charpai: 'Needs a charpai first', bench: 'Needs the first bench first', charpai2: 'Needs a second charpai first', fridge: 'Needs the fridge first', nasreen: 'Needs Nasreen Apa first', bashir: 'Needs Bashir Chacha first', guddu: 'Needs Guddu first', nasreen2: 'Needs the bigger karahi first', bashir2: 'Needs the second kettle first', guddu2: 'Needs the tray first' };
 
 /** What something that is not on sale yet waits for. `from` puts the soonest first. */
 function waits(g: Game, p: { step?: number; ch?: number; day?: number }): { lock?: string; from?: number } {
@@ -184,3 +184,20 @@ export function saveFor(g: Game, id: string | null): void {
 /** Things seen from far away, not at the stall: trying one on stays at the road view. */
 export const TRY_ROAD: readonly string[] = ['parking', 'billboard'];
 export const tryFocus = (id: string | null): 'road' | 'stall' => (id && !TRY_ROAD.includes(id) ? 'stall' : 'road');
+
+/**
+ * What the Plan puts forward: the best next thing for a young stall, by what it brings in for its price, and what makes
+ * its name. Played out over a week from day 5, rusks bring about Rs 1,900, the CHAI board 1,200, packets 1,000 and the
+ * burner 700; the bench brings stars. The radio brings 400 for its 1,700, so it is there for whoever wants it.
+ */
+const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'bench', 'charpai', 'packets', 'burner', 'nasreen', 'chhappar', 'bench2', 'kettle'];
+export function nextBuy(g: Game): ReturnType<typeof offeredNow>[number] | undefined {
+  const all = offeredNow(g), today = newToday(g), left = g.cash - stockQuote(g).cost;
+  const best = BEST_FIRST.flatMap((id) => all.filter((t) => t.id === id));
+  // the small thing that comes on each of the first mornings is that morning's news
+  const fresh = today && all.find((t) => t.id === today.id);
+  if (fresh && (!best.length || (fresh as { step?: number }).step === 0)) return fresh;
+  // one that still leaves enough for today's stock; else the first of the list, to save for
+  const byPrice = [...all].sort((a, b) => a.rupees - b.rupees);
+  return best.find((t) => t.rupees <= left) ?? best[0] ?? byPrice.filter((t) => t.rupees <= left).at(-1) ?? byPrice[0];
+}

@@ -1,7 +1,7 @@
 // What stands at the stall and on it, for a given set of things and decorations, with how far forward each is. The
 // street draws these, and the shop takes its pictures from the same list, so a picture shows what you will get.
 import { paintFineThela } from './paint/fine/thela.ts';
-import { COTS, COVERED } from '../rules/places.ts';
+import { benchGone, COTS, COVERED } from '../rules/places.ts';
 import type { DecorKind } from '../content/decor.ts';
 import type { Ctx } from './paint/draw.ts';
 import type { Layout } from './layout.ts';
@@ -60,12 +60,14 @@ export function fixtures(l: Layout, things: readonly string[], dress: Partial<Re
   // a cot sorts by the line of its front legs, so those behind it are behind it and whoever sits on it is on it. In the
   // rain they are stood on end against the table: the first at its right end, the second at its left. The third, which
   // the tarpaulin does not reach, leans beside the first
-  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { bench: 0, charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 15 };
-  COTS.filter((cot) => has(cot.thing) && !(cot.thing === 'bench' && has('charpai3'))).forEach((cot) => {
+  const tarp = has('tarp'), right = l.stall.x + l.stall.width + 2, stand = { bench: 0, bench2: 0, charpai: right, charpai2: l.stall.x - 14.5, charpai3: tarp ? right : right + 15 };
+  const benches = ['bench', 'bench2'].filter((id) => has(id) && !benchGone(id, things));
+  COTS.filter((cot) => has(cot.thing) && !benchGone(cot.thing, things)).forEach((cot) => {
     // the plain bench is set out on dry days, and goes under a sheet against the table on wet ones
-    if (cot.thing === 'bench') {
-      if (rain) add('bench-covered', b + 2.7, (c, d) => paintFineCover(c, l.stall.x + 9, b + 2.7, 30, 8, d));
-      else add('bench', b + 21, (c, d) => paintFineBench(c, l.stall.x + cot.from, cot.to - cot.from, b + 21, d));
+    if (cot.thing === 'bench' || cot.thing === 'bench2') {
+      // two of them go under one sheet, one on the other
+      if (rain) { if (cot.thing === 'bench' || !benches.includes('bench')) add(`${benches.length > 1 ? 'benches' : cot.thing}-covered`, b + 2.7, (c, d) => paintFineCover(c, l.stall.x + 9, b + 2.7, 30, benches.length > 1 ? 12 : 8, d)); }
+      else add(cot.thing, b + 21, (c, d) => paintFineBench(c, l.stall.x + cot.from, cot.to - cot.from, b + 21, d));
       return;
     }
     const front = b + 21, dry = tarp && COVERED.includes(cot.thing);

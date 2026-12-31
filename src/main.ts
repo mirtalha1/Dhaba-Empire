@@ -343,7 +343,7 @@ new ResizeObserver(fit).observe(scene);
 game.events.once(Phaser.Core.Events.READY, fit);
 
 // ---- screens
-const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, story, leaf, slip, moving, visiting: !!visiting, hurry, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
+const view = (): View => ({ g, tab, plan, stock: stockPart, shop, aisle, trying, reading, changing, closing, erasing, looking, person, khata: khataOpen, said, story, leaf, slip, moving, visiting: !!visiting, hurry: hurry && held < 0, earned: worked && worked.day === g.day && g.phase === 'done' ? worked.list : null });
 
 function hud(): void {
   const text = `Rs ${cashNow(g).toLocaleString('en-PK')}`;
@@ -531,7 +531,7 @@ function adopt(other: Game): void {
 let mine: Game | null = null;
 const PRACTICE_DAY = 60;
 /** How much faster than the clock the morning runs. */
-const pace = (): number => (hurry ? DAY.hurry : 1) * (mine && g.morning ? Math.max(1, spanOf(g.morning) / PRACTICE_DAY) : 1);
+const pace = (): number => (hurry && held < 0 ? DAY.hurry : 1) * (mine && g.morning ? Math.max(1, spanOf(g.morning) / PRACTICE_DAY) : 1);
 function practise(on: boolean): void {
   if (on === !!mine) return;
   let next: Game;
@@ -733,7 +733,7 @@ function press(e: Event): void {
       owed = 0;
     } else if (act === 'change') changing = true;
     else if (act === 'done-changing') changing = false;
-    else if (act === 'hurry') hurry = !hurry;
+    else if (act === 'hurry') { hurry = held >= 0 || !hurry; held = -1; }
     else if (act === 'say-yes' || act === 'say-no') {
       const said = answerVisit(g, act === 'say-yes');
       if (said) { toast(said); sound.play('tap'); save(); }
@@ -1166,15 +1166,19 @@ function flyPecha(): void {
 let owed = 0, owedHome = 0, kept = Date.now();
 /** What at the stall is asking for you: a choice at the counter, something run out, or no ice left. */
 const calling = (): string => [atCounter(g)?.id ?? '', g.morning?.soldOut?.good ?? '', g.morning?.thirsty !== undefined && !g.morning.ice && g.morning.tally.parched ? 'ice' : ''].join();
-let hurry = false, called = ',,';
+/** A hurried day goes at its usual pace while something new asks for you, and hurries on by itself when that is over. `held` is
+    which of the three it was, or -1. */
+let hurry = false, held = -1, called = ',,';
 /** Puts up or takes down the choice at the counter, and slows a hurried day when something new needs you. */
 function mind(): void {
-  if (g.phase !== 'open') { hurry = false; called = ',,'; street.pace = 1; return; }
+  if (g.phase !== 'open') { hurry = false; held = -1; called = ',,'; street.pace = 1; return; }
   const now = calling();
   if (now !== called) {
     const before = called.split(','), after = now.split(',');
-    if (after.some((x, i) => x && x !== before[i])) {
-      hurry = false;
+    const fresh = after.findIndex((x, i) => x && x !== before[i]);
+    if (held >= 0 && !after[held]) held = -1;
+    if (fresh >= 0) {
+      if (hurry) held = fresh;
       if (after[0] !== before[0]) sound.play('call');
     }
     called = now;

@@ -557,7 +557,7 @@ export const ROAD_SLATE = { w: 17, h: 18 } as const;
  * Its middle: at the road's edge, past the end of the first charpai, and never off the picture. It stands two
  * units back from the road line so the front-left waiting place in front of it is drawn over its lower edge.
  */
-export const roadSlateAt = (l: Layout): { x: number; y: number } => ({ x: Math.max(ROAD_SLATE.w / 2 + 1, l.stall.x - 49), y: l.road - ROAD_SLATE.h / 2 - 2 });
+export const roadSlateAt = (l: Layout): { x: number; y: number } => ({ x: Math.max(ROAD_SLATE.w / 2 + 1, l.stall.x - 60), y: l.road - ROAD_SLATE.h / 2 - 2 });
 
 /** The big black slate for the road: CHAI and its price large enough for a truck, and a line of chalk for each other dish. */
 export function paintFineRoadSlate(d: number, price: number, others: number): HTMLCanvasElement {
