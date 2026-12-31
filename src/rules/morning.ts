@@ -57,6 +57,8 @@ export interface Customer {
   /** What they will have to say once they have tasted it: the lines to choose from. */
   verdict?: readonly string[] | null;
   cold?: boolean;
+  /** Has stepped aside: there is a place, but beside a stranger, so they wait for a better one. */
+  aside?: boolean;
   /** Has already left something when you had a word. */
   tipped?: boolean;
   /** One of a family that sits upstairs. They take no place at the stall. */
@@ -407,13 +409,18 @@ function proper(m: Morning, c: Customer, spot: Spot): boolean {
   return !m.customers.some((o) => o !== c && o.place && o.stage !== 'leaving' && o.stage !== 'gone' && !mayBeBeside(c, o) && apartBy(spot, spotOf(o.place)) < KEEP_APART);
 }
 
+/** How many stand to one side at once, waiting for a place that is not beside a stranger. */
+export const ASIDE = 4;
+/** Whether any place in the line is free, proper for them or not. */
+const roomInLine = (m: Morning, c: Customer): boolean => m.customers.filter((o) => o !== c && o.place?.kind === 'wait' && o.stage !== 'leaving' && o.stage !== 'gone').length < WAIT.length;
+
 /** A free and proper spot: near whoever they came with, else at their own side of the table. */
 function freePlace(m: Morning, c: Customer, kind: Place['kind']): Place | null {
   const list = kind === 'stand' ? STAND : WAIT;
   const held = m.customers.filter((o) => o !== c && o.place && o.stage !== 'leaving' && o.stage !== 'gone');
   const friends = held.filter((o) => o.party === c.party).map((o) => spotOf(o.place!));
   const open = list.map((spot, index) => ({ spot, index })).filter(({ spot, index }) =>
-    !held.some((o) => o.place!.kind === kind && o.place!.index === index) && proper(m, c, spot) && (kind === 'wait' || proper(m, c, ENDS[endFor(spot)])));
+    !held.some((o) => o.place!.kind === kind && o.place!.index === index) && proper(m, c, spot) && (kind === 'wait' || m.perks.carried || proper(m, c, ENDS[endFor(spot)])));
   if (!open.length) return null;
   const quiet = kind === 'stand' && m.customers.filter((o) => o !== c && (o.stage === 'waiting' || o.stage === 'thinking' || o.stage === 'coming')).length < 1;
   const rank = ({ spot, index }: { spot: Spot; index: number }) =>
@@ -749,13 +756,21 @@ function stepOne(m: Morning, out: Happening[]): void {
       const spot = freePlace(m, c, 'wait');
       // and wait for room rather than walk on
       if (!spot && c.who) continue;
+      // with a place free, but only beside a stranger, they stand to one side and let the next one clear
+      if (!spot && !c.family && c.queued <= m.perks.patience && (c.aside || (roomInLine(m, c) && m.customers.filter((o) => o.aside).length < ASIDE))) {
+        c.aside = true;
+        c.queued += STEP;
+        continue;
+      }
       if (!spot) {
         m.tally.gaveUp++;
         if (throwDie(m) < MOOD.sayAway) say(m, c, WAIT_LINES, out);
+        delete c.aside;
         leave(c);
         continue;
       }
       c.place = spot;
+      delete c.aside;
       move(c, 'waiting');
       if (c.cold && throwDie(m) < MOOD.praise) say(m, c, AFTER_WATER_LINES, out);
       // a greeting from someone you know
@@ -810,7 +825,7 @@ function stepOne(m: Morning, out: Happening[]): void {
       const room = next.takeaway ? (proper(m, next, ENDS[endFor(spotOf(next.place!))]) ? next.place : null) : freePlace(m, next, 'stand');
       if (!room) continue;
       // the left end is the matka's end: while someone is drinking water there, the cup is handed over at the right
-      if ((m.waterId ?? null) !== null && endFor(spotOf(room)) === 'left') continue;
+      if ((m.waterId ?? null) !== null && endFor(spotOf(room)) === 'left' && (next.takeaway || !m.perks.carried)) continue;
       if (cupsFrom(m.shelf, m.settings.recipe, m.settings.sweet) < 1) { shut(m, out); break; }
       next.place = room;
       m.pouringId = next.id;

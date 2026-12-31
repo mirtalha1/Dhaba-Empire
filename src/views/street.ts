@@ -1178,7 +1178,8 @@ export class Street extends Phaser.Scene {
     }
     const free = (s: Spot) => !taken.some((t) => Math.abs(t.x - s.x) < 14 && Math.abs(t.y - s.y) < 12);
     const line = l.waiting.filter((s) => (s.x < l.stall.x + 24) === left && free(s));
-    if (line.length) return line[0];
+    // whoever has stepped aside keeps off the places in the line, and stands past the end of it
+    if (line.length && !c.aside) return line[0];
     for (let k = 0; ; k++) {
       const s = { x: left ? l.stall.x - 69 - k * 16 : l.stall.x + 117 + k * 16, y: l.stall.base + (k % 2 ? 9 : 5) };
       if (free(s)) return s;
@@ -1467,7 +1468,7 @@ export class Street extends Phaser.Scene {
       }
     } else if (c.stage === 'thinking') {
       // someone has just been given the place they are looking from: they move along to the next
-      const gone = !a.stop || this.morning!.customers.some((o) => o !== c && o.place?.kind === 'wait' && o.stage !== 'leaving' && o.stage !== 'gone' && Math.abs(spotFor(l, o.place).x - a.stop!.x) < 14 && Math.abs(spotFor(l, o.place).y - a.stop!.y) < 12);
+      const gone = !a.stop || (c.aside && l.waiting.some((s) => s.x === a.stop!.x && s.y === a.stop!.y)) || this.morning!.customers.some((o) => o !== c && o.place?.kind === 'wait' && o.stage !== 'leaving' && o.stage !== 'gone' && Math.abs(spotFor(l, o.place).x - a.stop!.x) < 14 && Math.abs(spotFor(l, o.place).y - a.stop!.y) < 12);
       if (gone) a.stop = this.stopFor(c);
       if (!this.go(a, a.stop!, null, dt)) pose = step;
       else a.dir = c.side < 0 ? 1 : -1;

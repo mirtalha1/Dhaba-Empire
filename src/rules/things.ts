@@ -46,6 +46,8 @@ export interface Perks {
   families?: boolean;
   /** The drinking places that have a seat. */
   seats?: readonly number[];
+  /** Somebody carries the cups to people where they stand, so nobody comes to the end of the table for one. */
+  carried?: boolean;
   /** Stars the name stands above what the cup earns, for what has been done for the town. */
   name?: number;
 }
@@ -81,6 +83,7 @@ export function perksOf(owned: readonly ThingId[]): Perks {
       else staffed = Math.min(staffed, t.pour);
     }
     quick *= t.quick ?? 1;
+    if (thing.id === 'guddu') out.carried = true;
     out.sours = t.sours ?? out.sours;
     out.gas -= t.gas ?? 0;
     out.rusk += t.rusk ?? 0;
