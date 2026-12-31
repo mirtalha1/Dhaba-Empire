@@ -15,8 +15,8 @@ test('shops send word one a day, and only once Guddu is there to carry', () => {
   g.things = [];
   assert.equal(newShop(g), null);
   g.things = ['guddu'];
-  assert.match(newShop(g)!, /Rafiq Darzi/);
-  assert.match(newShop(g)!, /Shabbir/);
+  assert.equal(newShop(g), 'darzi');
+  assert.equal(newShop(g), 'hajjam');
   assert.equal(traysMost(g), 2);
   g.things = ['guddu', 'guddu2', 'guddu3'];
   assert.equal(traysMost(g), 4);

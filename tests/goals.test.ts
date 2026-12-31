@@ -56,8 +56,10 @@ test('the end of the day shows the chapter rows, and says when the chapter is fi
 });
 
 test('the line goal allows for expected give-ups, and early asks for cups before nine', () => {
-  const at = { likely: 200, rusk: 0.2, evening: false, serve: 200, giveUps: 70 };
-  assert.deepEqual(goalFor(1, 4, at), { kind: 'line', target: 70, reward: 60 });
+  const at = { likely: 200, rusk: 0.2, evening: false, serve: 200, giveUps: 20 };
+  assert.deepEqual(goalFor(1, 4, at), { kind: 'line', target: 28, reward: 60 });
+  // with a crowd that is bound to leave, it is a number of cups instead
+  assert.equal(goalFor(1, 4, { ...at, giveUps: 70 }).kind, 'cups');
   assert.deepEqual(goalFor(1, 6, at), { kind: 'early', target: 24, reward: 70 });
   assert.equal(goalText({ kind: 'early', target: 24, reward: 70 }), 'Sell 24 cups before 9 am');
   assert.equal(goalText({ kind: 'line', target: 1, reward: 50 }), 'At most 1 person leaves the line');

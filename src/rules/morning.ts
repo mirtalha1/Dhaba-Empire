@@ -11,9 +11,9 @@ import { DAY_RUSH, NIGHT_RUSH, dayRush, hourAt, spanOf } from './day.ts';
 import type { Extra, Larder } from './larder.ts';
 import { dishComplaint, dishPull, dishTaste, type DishId } from './dishes.ts';
 import { GOOD_CUP, LIFT, type Made } from './dishstars.ts';
-import { askOver, askPull, countSide, SIDE_IDS, SIDES, sideOdds, sidePrice, type Course } from './sides.ts';
+import { askOver, askPull, countSide, SIDE_IDS, SIDES, sideOdds, hungrier, sidePrice, type Course } from './sides.ts';
 import { DISH_PULL } from '../content/dishes.ts';
-import { cupLift, seatHungry, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
+import { cupLift, takesAway, seatHungry, peopleIn, perksOf, spiceCost, type BrewId, type Perks, type Spice, type ThingId } from './things.ts';
 import { eventById, weatherLikes, type EventId, type TownEvent } from './events.ts';
 import { weekday } from './week.ts';
 import { MATCH_RUSH } from '../content/events.ts';
@@ -289,7 +289,7 @@ function arrivals(random: () => number, stars: number, weather: Weather, perks: 
     // on their own mostly men; together they are friends, or a family with both in it
     const kind = random();
     const women = size === 1 ? [kind < MORNING.women] : kind < 0.45 ? Array(size).fill(false) : kind < 0.65 ? Array(size).fill(true) : [false, true, random() < 0.5].slice(0, size);
-    const takeaway = random() < MORNING.takeaway, side = random() < 0.55 ? -1 : 1, mind = random();
+    const takeaway = random() < takesAway(perks), side = random() < 0.55 ? -1 : 1, mind = random();
     women.forEach((woman, member) => out.push({ at: at + member * 0.6, party, member, woman, takeaway, side, mind }));
   }
   out.sort((a, b) => a.at - b.at);
@@ -596,9 +596,9 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   out.push({ type: 'paid', id: c.id, rupees: price, tip });
   // the dice are only thrown for a rusk when there is a jar to sell from. A side made the way the day wants is taken
   // by more, and one made badly is grumbled about
-  const eats = (id: DishId, odds: number, good: Extra): boolean => {
+  const eats = (id: DishId, odds: number, good: Extra, many = c.family ? FAMILY.hungry : seated ? seatHungry(m.perks) : 1): boolean => {
     const what = 10 + SIDE_IDS.indexOf(id) * 2;
-    if (!(theirDie(m, c, what) < odds * (c.family ? FAMILY.hungry : seated ? seatHungry(m.perks) : 1) && take(m, good))) return false;
+    if (!(theirDie(m, c, what) < odds * many && take(m, good))) return false;
     const grumble = dishComplaint(id, m.settings, m.weather, m.event ?? null);
     if (grumble && theirDie(m, c, what + 1) < DISH_PULL.grumble) aside = [grumble];
     has(id, sidePrice(id, m.settings));
@@ -614,10 +614,10 @@ function serve(m: Morning, c: Customer, out: Happening[]): void {
   if (m.perks.rusk && eats('rusk', m.perks.rusk * hunger * dishPull('rusk', m.settings, m.weather, m.event ?? null) * askPull('rusk', m.settings), 'rusk')) countSide(m.tally, 'rusk', askOver('rusk', m.settings));
   if (m.perks.snacks && theirDie(m, c, 2) < Math.min(1, SNACK.odds[m.weather] * hunger * (seated ? seatHungry(m.perks) : 1)) && take(m, 'packet')) { m.tally.snacks = (m.tally.snacks ?? 0) + 1; has('packet', SNACK.price); }
   // one plate and one second drink at the most, and a kulfi on top
-  const odds = sideOdds(m.perks, m.settings, m.weather, m.event ?? null, hunger), had = new Set<Course>();
+  const plain = sideOdds(m.perks, m.settings, m.weather, m.event ?? null, hunger), odds = c.family ? hungrier(plain, FAMILY.hungry) : seated ? hungrier(plain, seatHungry(m.perks)) : plain, had = new Set<Course>();
   for (const id of SIDE_IDS) {
     const { course, good } = SIDES[id];
-    if (id === 'rusk' || odds[id] === undefined || had.has(course) || !eats(id, odds[id], good)) continue;
+    if (id === 'rusk' || odds[id] === undefined || had.has(course) || !eats(id, odds[id], good, 1)) continue;
     had.add(course);
     countSide(m.tally, id, sidePrice(id, m.settings) - SIDES[id].price);
     wellMade(m, id, dishTaste(id, m.settings, m.weather, m.event ?? null));

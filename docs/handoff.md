@@ -46,6 +46,21 @@ Nine days played in the page at phone and wide size, and 150 pretend stalls meas
 - The truck driver's debt is an evening row (`deeds`), and a passing line goes when the phase changes.
 - **Open question for Mir:** the best cup is one step from the hint, so most recipes are found on the first or second try. He may want it harder. Do not change it unasked.
 
+## Week 3 (days 15 to 21), 1 January, branch `week3-economy`, local only
+
+Mir chose: the brick room comes free with chapter 2; stars slower above three; one new thing a day; a day of about seven minutes.
+
+- **Brick room** (`pakka`, `free`): built by `advanceChapter`, never on sale. `save.ts` gives it to a stall already past chapter 1. `roomGoesUp` in `main.ts` shows it.
+- **Stars** (`risen` in `rules/cup.ts`, `NAME.known`, `NAME.slows` 0.3): about 3 on day 15 and 4 on days 27 to 28 for a player who follows the hints; before, 4 on day 21.
+- **One new thing a day** (`rules/today.ts`, `Game.told`): Basant and a wedding take their first morning; then Dada's book, a day off, a bazaar shop, the kameti, Baba, the hands and the regulars, whichever has waited longest. A day off is also shown on its last day. Bazaar shops send word in the morning now, not the evening before. A regular's "met" card is put away after a week unread, not a day.
+- **Day length** (`DAY.most` 420): only the clock runs quicker (`pace` in `main.ts`). The simulation, the crowd and the money of a day are untouched.
+- **Training**: `bashir2` and `guddu2` raise `Perks.togo`; `nasreen2` fries a fifth more plates. On a busy stall each brings Rs 300 to 500 a day after wages. `canServe` counts it through `placeSeconds`, fitted to played days.
+- **Prices and worth**: samovar Rs 8,000 and about a third as many takers; qehwa 4,500; signboard 6,000; second charpai 7,000; tandoor 18,000; big slate 6,000; the fridge also takes 15% off milk; deep freezer 4,000.
+- **Suggestions** (`BEST_FIRST`) now run through chapters 2 and 3; training from `PACKED` leaving; cold drinks only in the hot weather; small decorations last, cheapest first.
+- **Food**: seated people eat at most `APPETITE_SEATED`; the promise is within about 5% through week 3.
+- **Big slate** on a phone stands in the gap between the charpai and the bench.
+- **Not looked at yet:** Ramzan and Eid (days 22 to 31). Eid brings Rs 40,000 to 60,000 a day, far above the days around it.
+
 ## Week 2 (days 8 to 14), 31 December, branch `week2-economy`, on GitHub, not merged or published
 
 Mir chose: people step aside and wait; hiring pays once you are busy; one big thing to save for; the same kind of day two in a row at most. He said the recipe is fine as easy to find as it is, and that week 1 money is a little tight but should stay.

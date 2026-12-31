@@ -18,7 +18,7 @@ import { PEOPLE, WHO, type Who } from '../content/characters.ts';
 import { BREWS, EXTRAS, GOODS, ICE, ON_TOP, PRICE, SOURS, SPICES, UDHAAR_CUPS } from '../content/economy.ts';
 import { SPICE_IDS, blendOf, perksOf, type BrewId, type Thing } from '../rules/things.ts';
 import { CREW_NAMES, STORIES, type Crew as CrewId } from '../content/crew.ts';
-import { SHOPS, SHOP_IDS } from '../content/bazaar.ts';
+import { SHOPS, SHOP_IDS, type ShopId } from '../content/bazaar.ts';
 import { owedByBazaar, served, traysMost, verdict } from '../rules/bazaar.ts';
 import { AGAIN, INTRO as KAMETI, WHO as KAMETI_WHO } from '../content/kameti.ts';
 import { kametiOpen, needy, sizes, slips, TURNS } from '../rules/kameti.ts';
@@ -31,6 +31,7 @@ import { feastLevels, hasRecipe } from '../rules/feastfood.ts';
 import { ASKS, ASK_NAMES, DAYS, MORE_SAY, SAY as WEDDING_SAY } from '../content/shadi.ts';
 import { asked as degAsked, boysFee, canCarry, degToday } from '../rules/shadi.ts';
 import { handOf, hiredCrew, isOff, partOf } from '../rules/crew.ts';
+import { kametiMet, lastChance, newsOf } from '../rules/today.ts';
 import { dayWords, khata, type Entry } from '../rules/khata.ts';
 import { cardOf, feeling, marketPage, milkFactor, remembered } from '../rules/people.ts';
 import { comingFestival, festivalById, festivalOn, seasonStarts } from '../rules/calendar.ts';
@@ -145,7 +146,7 @@ const babaCard = (g: Game): string => {
 };
 
 /** What came of an answer, and the parts of a story still waiting: to be read, or answered. */
-function cards(v: View): string { return heard(v) + stories(v).map((x) => x.html).join(''); }
+function cards(v: View): string { return heard(v) + story(v).map((x) => x.html).join(''); }
 
 /** One thing that can wait: whose it is, for the row that gathers them, and the card itself. */
 interface Waiting { name: string; html: string }
@@ -155,11 +156,13 @@ function heard(v: View): string {
   return v.said ? `<div class="note story">${face(v.said.who)}<p>${v.said.text}</p><button class="quiet" data-do="heard">Go on</button></div>` : '';
 }
 
-/** The parts of a story, and the questions, that are waiting to be read. */
-function stories(v: View): Waiting[] {
-  const g = v.g, crew = partOf(g);
-  const told = WHO.map((who): Waiting => ({ name: PEOPLE[who].name, html: storyOf(v, who) }));
-  return [{ name: babaStage(g) === 'rumour' ? 'Word from the bus stop' : 'Baba Karam Din', html: babaCard(g) }, { name: crew ? CREW_NAMES[crew.id] : '', html: crewCard(g) }, ...told].filter((x) => x.html);
+/** The part of a story that has this morning, to be read or answered. The others wait for theirs. */
+function story(v: View): Waiting[] {
+  const g = v.g, id = newsOf(g), crew = partOf(g);
+  const one = id === 'baba' ? { name: babaStage(g) === 'rumour' ? 'Word from the bus stop' : 'Baba Karam Din', html: babaCard(g) }
+    : id === 'crew' ? { name: crew ? CREW_NAMES[crew.id] : '', html: crewCard(g) }
+      : WHO.includes(id as Who) ? { name: PEOPLE[id as Who].name, html: storyOf(v, id as Who) } : null;
+  return one?.html ? [one] : [];
 }
 function storyOf(v: View, who: Who): string {
     const g = v.g, card = cardOf(who, g.people[who]);
@@ -221,18 +224,31 @@ function dayOff(g: Game): string {
       <p class="soft">${wish.today ? `${STORIES[wish.id].by.who} stands in, and the wage is paid all the same.` : `Any day up to day ${wish.till}. Given, they work better for a week. Missed, they are slower for three days.`}</p></div>`;
 }
 
+/** The shop that has sent word this morning, until it is answered. */
+const newWord = (g: Game, id: ShopId): boolean => newsOf(g) === 'shop' && g.phase === 'before' && g.bazaar?.[id]?.came === g.day && !!g.bazaar[id]!.fresh;
+function shopWord(g: Game): string {
+  const id = SHOP_IDS.find((x) => newWord(g, x));
+  if (!id || !traysMost(g)) return '';
+  const full = served(g).length >= traysMost(g);
+  return `<div class="note story"><h3>${SHOPS[id].name} would like chai</h3><p>${SHOPS[id].ask}</p><p class="soft">Guddu carries it over ${SHOPS[id].when}. They pay ${Math.round(SHOPS[id].pay * 100)}% of your price, on Jumerat.${full ? ' His hands are full: stop another shop first.' : ''}</p>
+    <button class="quiet" data-do="tray.${id}.1"${full ? ' disabled' : ''}>Send ${SHOPS[id].cups} cups a day</button></div>`;
+}
+/** One shop: what it takes, what it said of the last tray, and the button to send or stop. */
+function shopRow(g: Game, id: ShopId): string {
+  const on = served(g), most = traysMost(g);
+  const s = SHOPS[id], k = g.bazaar![id]!, said = verdict(id, k), n = s.cups + k.more, waiting = !k.on && k.back > g.day, full = !k.on && on.length >= most;
+  const about = k.fresh && !k.on && !k.cups ? s.ask : `${n} cups ${s.when}, at ${Math.round(s.pay * 100)}% of your price.`;
+  const last = said ? `<small>${said[0]}. <span class="quote">“${said[1]}”</span></small>` : '';
+  return `<div class="shop"><div><b>${s.name}</b><small>${s.job}.</small><small>${about}</small>${last}${k.owed ? `<small>Owes ${rupees(k.owed)}.</small>` : ''}</div>
+    <button class="pack" data-do="tray.${id}.${k.on ? 0 : 1}" aria-pressed="${k.on}"${waiting || full ? ' disabled' : ''}>${k.on ? 'Stop' : 'Send chai'}<small>${waiting ? 'later' : k.on ? 'every day' : full ? 'hands full' : `${n} cups`}</small></button></div>`;
+}
 /** The shops of the bazaar: who has a tray, what they said of the last, and what they owe. */
 function bazaar(g: Game): string {
-  const ids = SHOP_IDS.filter((id) => g.bazaar?.[id]);
+  // the one that has sent word this morning is asked about above
+  const ids = SHOP_IDS.filter((id) => g.bazaar?.[id] && !newWord(g, id));
   if (!ids.length || !traysMost(g)) return '';
   const on = served(g), most = traysMost(g), owed = owedByBazaar(g), left = daysToPayday(g.day);
-  const rows = ids.map((id) => {
-    const s = SHOPS[id], k = g.bazaar![id]!, said = verdict(id, k), n = s.cups + k.more, waiting = !k.on && k.back > g.day, full = !k.on && on.length >= most;
-    const about = k.fresh && !k.on && !k.cups ? s.ask : `${n} cups ${s.when}, at ${Math.round(s.pay * 100)}% of your price.`;
-    const last = said ? `<small>${said[0]}. <span class="quote">“${said[1]}”</span></small>` : '';
-    return `<div class="shop"><div><b>${s.name}</b><small>${s.job}.</small><small>${about}</small>${last}${k.owed ? `<small>Owes ${rupees(k.owed)}.</small>` : ''}</div>
-      <button class="pack" data-do="tray.${id}.${k.on ? 0 : 1}" aria-pressed="${k.on}"${waiting || full ? ' disabled' : ''}>${k.on ? 'Stop' : 'Send chai'}<small>${waiting ? 'later' : k.on ? 'every day' : full ? 'hands full' : `${n} cups`}</small></button></div>`;
-  }).join('');
+  const rows = ids.map((id) => shopRow(g, id)).join('');
   const half = on.length && isOff(g, 'guddu') ? ' Guddu is off today, so his cousin gets to only half of them.' : '';
   return `<h3>The bazaar</h3><p class="soft">Guddu carries to ${on.length} of ${most} shops. The tray is made on your stove, so the line waits for it. ${owed ? `<b>${rupees(owed)}</b> is written down, ${left ? `paid in ${left} ${left === 1 ? 'day' : 'days'}` : 'paid tonight'}.` : 'They pay on Jumerat.'}${half}</p><div class="shops">${rows}</div>`;
 }
@@ -497,8 +513,9 @@ function climb(g: Game): string {
     ? `Needs ${part.stars} stars; you have ${(Math.floor(g.stars * 10) / 10).toFixed(1)}.`
     : g.cash < part.cost ? `Needs ${rupees(part.cost)}; ${rupees(part.cost - g.cash)} more in the box.` : '');
   // not only in the morning: the evening that meets the last goal says so too
+  const gift = nextCh && 'gift' in nextCh ? `<p class="goal">${mark('box')}<span>${nextCh.gift}</span></p>` : '';
   const moment = c.next && all.every((x) => x.done) ? `<p class="goal"><b>Chapter ${n} is finished.</b> Next is Chapter ${n + 1} · ${nextCh.name}.</p>` : '';
-  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><ul>${rows}</ul>${short ? `<p class="soft climb-missing">${short}</p>` : ''}${moment}</div>`;
+  return `<div class="note climb${ripe(g) ? ' ripe' : ''}"><ul>${rows}</ul>${short ? `<p class="soft climb-missing">${short}</p>` : ''}${moment}${gift}</div>`;
 }
 /** Whether the next Lahore part has both the money and the name behind it. */
 const canPayPart = (g: Game): boolean => {
@@ -1086,15 +1103,19 @@ function plan(v: View): string {
   const first = nextBuy(g), fresh = !!first && newToday(g)?.id === first.id, big = bigNext(g);
   // the newest chapter opens with a word on what has changed
   const began = g.since?.at(-1) === g.day ? CHAPTERS[chapterOf(g) - 1] : null;
-  const news = began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
+  const news = began && 'built' in began && !g.city ? `<div class="note mubarak"><h3>Mubarak ho! It’s a ${began.name.toLowerCase()}</h3><p>${began.built}</p><button class="quiet" data-tab="grow">See what’s new in the shop</button></div>`
+    : began && 'begins' in began ? `<div class="note story"><h3>${began.name}</h3><p>${g.city && 'cityBegins' in began ? began.cityBegins : began.begins}</p></div>` : '';
   const risen = ripe(g) ? `<button class="ripe-row" data-tab="goal">${canAdvance(g) || canMove(g) ? `Chapter ${chapterOf(g)} is done.` : 'The next step is within reach.'} <b>See Goal</b></button>` : '';
   const townNews = !townOpen(g) ? '' : g.works?.ready ? `<button class="ripe-row" data-tab="goal">${workById(g.works.ready).name} is ready. <b>See Goal</b></button>` : !g.works ? '<button class="ripe-row" data-tab="goal">The committee has left a register on your counter. <b>See Goal</b></button>' : '';
-  const feast = festive(g), on = festivalOn(g.day), deg = degAsked(g);
+  const feast = festive(g), on = festivalOn(g.day), deg = degAsked(g), today = newsOf(g);
   const waiting: Waiting[] = [
     ...(first && first.id !== g.saving ? [{ name: first.name, html: thingRow(g, first, fresh ? `New: ${first.name}` : `For your stall: ${first.name}`) }] : []),
     ...(big && big.id !== first?.id ? [{ name: `Save for ${big.name.charAt(0).toLowerCase()}${big.name.slice(1)}`, html: thingRow(g, big, `Save for: ${big.name}`) }] : []),
-    ...(on ? [{ name: on.festival.name, html: feast }] : []), ...choices(g),
-    { name: 'The wedding deg', html: deg ? wedding(g) : '' }, { name: 'Dada’s recipe book', html: fromCopy(g) }, ...stories(v), { name: 'A day off', html: dayOff(g) },
+    ...(on ? [{ name: on.festival.name, html: feast + choices(g).map((x) => x.html).join('') }] : choices(g)),
+    { name: 'The wedding deg', html: deg ? wedding(g) : '' },
+    // and of everything else, the one that has this morning
+    { name: 'Dada’s recipe book', html: today === 'book' ? fromCopy(g) : '' }, ...story(v), { name: 'The bazaar', html: today === 'shop' ? shopWord(g) : '' }, { name: 'Rafiq Darzi’s kameti', html: today === 'kameti' ? kameti(g, v.slip ?? null) : '' },
+    { name: 'A day off', html: today === 'leave' || lastChance(g) || g.crew?.wish?.today ? dayOff(g) : '' },
   ].filter((x) => x.html);
   const which = v.plan ?? 'recipe';
   const open = which === 'recipe' ? recipeTab(g) : which === 'menu' ? menuTab(g) : priceTab(g, ready);
@@ -1107,7 +1128,7 @@ function plan(v: View): string {
     ${iceRow(g)}
     ${register(g)}
     ${bazaar(g)}
-    ${kameti(g, v.slip ?? null)}
+    ${today !== 'kameti' && kametiMet(g) ? kameti(g, v.slip ?? null) : ''}
     ${khataRow(g)}
     ${known(g)}
     ${bus(g)}`;

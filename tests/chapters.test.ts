@@ -28,7 +28,9 @@ test('a chapter is left only when every goal is met and the player says so', () 
 test('the second chapter’s things all come as it begins, and not before', () => {
   assert.ok(!offered([], 60).some((t) => second().includes(t.id)));
   assert.ok(!offered([], 39, { since: [40] }).some((t) => second().includes(t.id)));
-  assert.ok(offered([], 40, { since: [40] }).some((t) => t.id === 'pakka'));
+  assert.ok(offered([], 40, { since: [40] }).some((t) => t.id === 'charpai2'));
+  // the brick room is built when the chapter begins, and is never for sale
+  assert.ok(!offered([], 40, { since: [40] }).some((t) => (t.id as string) === 'pakka'));
   // what needs the brick room waits for it
   assert.ok(!offered(['chhappar'], 50, { since: [40] }).some((t) => t.id === 'samovar'));
   assert.ok(offered(['pakka'], 50, { since: [40] }).some((t) => t.id === 'samovar'));

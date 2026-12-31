@@ -33,6 +33,8 @@ export function parse(text: string | null): Game | 'newer' | null {
     sweeten(g);
     mendKettle(g);
     fillPot(g);
+    // the brick room comes with the second chapter now, and a stall already there is given it
+    if (g.since?.length && !g.things.includes('pakka')) g.things.push('pakka');
     g.v = VERSION;
     return g;
   } catch {

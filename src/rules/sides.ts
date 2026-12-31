@@ -1,5 +1,5 @@
 // Everything sold beside the chai: what it takes from the shelf, what it fetches, and how likely a buyer is to want it.
-import { APPETITE, ASK, FOOD, KASHMIRI, LASSI, NAAN, NIMBU_BESIDE_LASSI, PAKORA, RUSK } from '../content/economy.ts';
+import { APPETITE, APPETITE_SEATED, ASK, FOOD, KASHMIRI, LASSI, NAAN, NIMBU_BESIDE_LASSI, PAKORA, RUSK } from '../content/economy.ts';
 import { DISHES, KINDS } from '../content/dishes.ts';
 import { dishPull, kinded, kindNow, type DishChoices, type DishId } from './dishes.ts';
 import { LIFT } from './dishstars.ts';
@@ -78,6 +78,24 @@ export function sideOdds(perks: Perks, s: DishChoices, weather: Weather, event: 
   }
   // Nasreen Apa's hands: on her best days more plates leave the kitchen, and her sister gets through about half
   if (perks.plates !== undefined) for (const id of HERS) if (out[id] !== undefined) out[id]! *= perks.plates;
+  return out;
+}
+
+/** The same chances for somebody this many times as hungry, who still eats one plate and drinks one glass at the most. */
+export function hungrier(odds: Partial<Record<DishId, number>>, many: number): Partial<Record<DishId, number>> {
+  const sum = (course: Course): number => SIDE_IDS.reduce((a, id) => a + (SIDES[id].course === course ? odds[id] ?? 0 : 0), 0);
+  const by = { rusk: many, sweet: many, plate: Math.max(1, Math.min(many, APPETITE_SEATED.plate / (sum('plate') || 1))), drink: Math.max(1, Math.min(many, APPETITE_SEATED.drink / (sum('drink') || 1))) };
+  return Object.fromEntries(SIDE_IDS.filter((id) => odds[id] !== undefined).map((id) => [id, odds[id]! * by[SIDES[id].course]]));
+}
+/** How many of a hundred buyers, as a share of one, end up with each: a buyer who has one plate does not look at the next. */
+export function takers(odds: Partial<Record<DishId, number>>): Partial<Record<DishId, number>> {
+  const left: Record<Course, number> = { rusk: 1, plate: 1, drink: 1, sweet: 1 }, out: Partial<Record<DishId, number>> = {};
+  for (const id of SIDE_IDS) {
+    if (odds[id] === undefined) continue;
+    const { course } = SIDES[id], p = Math.min(1, odds[id]!);
+    out[id] = left[course] * p;
+    left[course] *= 1 - p;
+  }
   return out;
 }
 

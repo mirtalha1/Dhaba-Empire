@@ -1,4 +1,5 @@
 // The register of those who work for you: days worked, their stories, the days off they ask for, and what each brings.
+import { risen } from './cup.ts';
 import { APART, ASKS, CREW_IDS, CREW_NAMES, LEAVE, LIFE, NAMED, SOFT, STORIES, TOLD, type Crew } from '../content/crew.ts';
 import { THINGS } from '../content/economy.ts';
 import type { Game } from './game.ts';
@@ -61,7 +62,7 @@ export function withCrew(perks: Perks, g: Game): Perks {
   if (settles) out.name = (out.name ?? 0) + settles;
   if (has.includes('bashir')) out.pour /= effort(g, 'bashir');
   // the cooking is what draws people, so a cook in good heart, or a sister standing in, shows in how many stop
-  if (has.includes('nasreen')) { out.more *= 1 + (effort(g, 'nasreen') - 1) * SHOWS; out.plates = effort(g, 'nasreen'); }
+  if (has.includes('nasreen')) { out.more *= 1 + (effort(g, 'nasreen') - 1) * SHOWS; out.plates = (out.plates ?? 1) * effort(g, 'nasreen'); }
   if (has.includes('guddu')) {
     const short = effort(g, 'guddu') - 1;
     out.pour /= 1 + short * CARRIES;
@@ -120,7 +121,7 @@ export function hear(g: Game, id: Crew, reply: 'yes' | 'no' | 'ok'): string | fa
   register.told = g.day;
   if (h.beat === TOLD.length) {
     said = STORIES[id].brings[h.kind === 'yes' ? 0 : 1];
-    g.stars = Math.min(5, g.stars + (NAMED[id]?.[h.kind === 'yes' ? 'yes' : 'no'] ?? 0));
+    g.stars = risen(g.stars, NAMED[id]?.[h.kind === 'yes' ? 'yes' : 'no'] ?? 0);
   }
   return said;
 }

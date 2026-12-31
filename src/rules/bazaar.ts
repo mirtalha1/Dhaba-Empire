@@ -1,4 +1,5 @@
 // The bazaar's account: which shops have a tray from you, what each thought of the last one, and what they owe.
+import { risen } from './cup.ts';
 import { SHOPS, SHOP_IDS, type ShopId } from '../content/bazaar.ts';
 import { isOff } from './crew.ts';
 import { dayOfWeek, PAYDAY } from './week.ts';
@@ -17,6 +18,8 @@ export interface Account {
   owed: number;
   /** All the cups they have had. */
   cups: number;
+  /** The morning they first sent word. */
+  came?: number;
   /** The day they will try again, after giving up. */
   back: number;
   last?: { day: number; n: number; of: number; mood: number; taste: number };
@@ -73,7 +76,7 @@ export function bookTrays(g: Game, sent: readonly Sent[]): { cups: number; worth
     if (good && ++k.good % STEADY === 0 && k.more < SHOPS[r.id].cups) {
       k.more = Math.min(SHOPS[r.id].cups, k.more + Math.ceil(SHOPS[r.id].cups / 4));
       out.notes.push(`${SHOPS[r.id].name} would like more cups from now on.`);
-      if (k.more === SHOPS[r.id].cups) { g.stars = Math.min(5, g.stars + HANGS); out.notes.push(`${SHOPS[r.id].name} now takes twice what they began with, and tells the whole bazaar.`); }
+      if (k.more === SHOPS[r.id].cups) { g.stars = risen(g.stars, HANGS); out.notes.push(`${SHOPS[r.id].name} now takes twice what they began with, and tells the whole bazaar.`); }
     }
     if (k.bad > 1) {
       Object.assign(k, { on: false, bad: 0, back: g.day + 1 + SULK });
@@ -86,15 +89,18 @@ export function bookTrays(g: Game, sent: readonly Sent[]): { cups: number; worth
   return out;
 }
 
-/** One new shop a day at most sends word, once the name is good enough. */
-export function newShop(g: Game): string | null {
-  // the shops send word from the second chapter on
-  if (!hasGuddu(g) || !g.since?.length) return null;
-  for (const k of Object.values(g.bazaar ?? {})) if (k.back && k.back <= g.day + 1) Object.assign(k, { back: 0, fresh: true });
-  const id = SHOP_IDS.find((x) => !g.bazaar?.[x] && g.stars >= SHOPS[x].stars);
-  if (!id) return null;
-  (g.bazaar ??= {})[id] = { on: false, fresh: true, more: 0, good: 0, bad: 0, owed: 0, cups: 0, back: 0 };
-  return `${SHOPS[id].name} has sent word, and would like chai every day.`;
+/** Shops that gave up may try again once they have had their sulk. */
+export function wakeShops(g: Game): void {
+  for (const k of Object.values(g.bazaar ?? {})) if (k.back && k.back <= g.day) Object.assign(k, { back: 0, fresh: true });
+}
+/** The next shop that would like chai: they send word from the second chapter on, once the name is good enough. */
+export const nextShop = (g: Game): ShopId | null =>
+  hasGuddu(g) && g.since?.length ? SHOP_IDS.find((x) => !g.bazaar?.[x] && g.stars >= SHOPS[x].stars) ?? null : null;
+/** It sends word, on the morning that is its own. */
+export function newShop(g: Game): ShopId | null {
+  const id = nextShop(g);
+  if (id) (g.bazaar ??= {})[id] = { on: false, fresh: true, more: 0, good: 0, bad: 0, owed: 0, cups: 0, back: 0, came: g.day };
+  return id;
 }
 
 /** What a shop thinks of its last tray: in plain words, and what they said. */

@@ -26,17 +26,22 @@ export interface GoalDay {
 }
 
 const KINDS: readonly GoalKind[] = ['cups', 'line', 'rusks', 'early', 'stock'];
+/** More than this leaving the line is a crowd, not something to be kept down. */
+const MANY = 25;
 const tens = (n: number) => Math.round(n / 10) * 10;
 
 /** The goal of this day. The first day is always a number of cups, the plainest thing to follow. */
 export function goalFor(seed: number, day: number, at: GoalDay): DayGoal {
   const turn = day <= 1 ? 0 : (day - 1 + Math.floor(makeRng(seed + 41)() * KINDS.length)) % KINDS.length;
   let kind = KINDS[turn];
-  if ((kind === 'rusks' && !at.rusk) || (kind === 'early' && at.evening)) kind = 'cups';
+  // where a crowd is bound to leave the line, keeping them all is no goal
+  if ((kind === 'rusks' && !at.rusk) || (kind === 'early' && at.evening) || (kind === 'line' && (at.giveUps ?? 0) > MANY)) kind = 'cups';
   // the first days ask for less, while the cup is still being found
-  const target = kind === 'cups' ? Math.max(10, Math.floor((at.likely * (day <= 3 ? 0.7 : 0.9)) / 5) * 5)
+  // a crowd that will not all be served is no reason to ask for more cups than can be sold
+  const sells = at.likely - Math.max(0, (at.giveUps ?? 0) - MANY / 2);
+  const target = kind === 'cups' ? Math.max(10, Math.floor((sells * (day <= 3 ? 0.7 : 0.85)) / 5) * 5)
     : kind === 'rusks' ? Math.max(3, Math.round(at.likely * at.rusk * 0.7))
-    : kind === 'line' ? Math.max(3, at.giveUps ?? Math.round(at.likely * 0.3))
+    : kind === 'line' ? Math.max(3, at.giveUps === undefined ? Math.round(at.likely * 0.3) : Math.round(at.giveUps * 1.3) + 2)
     : kind === 'early' ? Math.max(2, Math.round(at.likely * 0.12))
     : 0;
   return { kind, target, reward: Math.min(200, tens(40 + 5 * day)) };

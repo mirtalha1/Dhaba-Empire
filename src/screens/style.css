@@ -130,6 +130,10 @@ button.pack small { display: block; color: var(--soft); }
 #dock button[data-do="topup"] small { color: var(--dink); }
 .note { display: grid; gap: 6px; background: var(--card); padding: 8px 10px; border-left: 4px solid var(--gold); }
 .note .quiet { background: var(--well); }
+.note.mubarak { background: var(--red); border-left-color: var(--gold); }
+.note.mubarak h3 { margin: 0; color: var(--gold); }
+.note.mubarak p { margin: 0; }
+.note.mubarak .quiet { background: #8f0d1f; }
 .link { justify-self: center; min-height: 32px; padding: 0 12px; color: var(--soft); text-decoration: underline; font-size: 14px; }
 .danger { color: #ff9aa8; }
 .go:disabled { opacity: .5; }

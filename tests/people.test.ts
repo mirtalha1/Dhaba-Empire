@@ -132,7 +132,7 @@ test('once the later chapters are reached, all six stories can be heard to their
   }
 });
 
-test('an unread story for one person never blocks another, and a met card clears after its morning', () => {
+test('an unread story for one person never blocks another, and a met card is put away after a week unread', () => {
   const people = blankMemories();
   Object.assign(people.master, { met: 1, cups: 4, scene: 2, sceneDay: 2, pending: true });
   Object.assign(people.amma, { met: 1, cups: 0, scene: 0, sceneDay: 0 });
@@ -155,8 +155,10 @@ test('an unread story for one person never blocks another, and a met card clears
   Object.assign(met.painter, { met: 2, cups: 1, scene: 1, sceneDay: 2, pending: true });
   settle(met, [], 2);
   assert.equal(met.painter.pending, true, 'the met card is shown on the morning after');
-  settle(met, [], 3);
-  assert.equal(met.painter.pending, false, 'left unread after that morning, it is put away');
+  settle(met, [], 8);
+  assert.equal(met.painter.pending, true, 'it may have to wait for a morning of its own');
+  settle(met, [], 9);
+  assert.equal(met.painter.pending, false, 'left unread for a week, it is put away');
   assert.equal(cardOf('painter', met.painter), null);
 });
 
@@ -170,8 +172,10 @@ test('only a real question waits for an answer; an unread story is a compact row
   Object.assign(g.people.amma, { met: 1, cups: 2, scene: 2, sceneDay: 2, pending: true });
   const page = panelHtml(view(g));
   assert.match(page, /class="shelf story-row"/);
-  assert.match(page, /data-do="story\.master"/);
-  assert.match(page, /data-do="story\.amma"/);
+  // one of the two has this morning, and the other the next
+  assert.equal((page.match(/data-do="story\.(master|amma)"/g) ?? []).length, 1);
+  const next = panelHtml(view({ ...g, told: { day: 1, id: 'amma', had: { amma: 1, master: 0 } } }));
+  assert.match(next, /data-do="story\.amma"/);
   assert.match(page, /<b>Story<\/b>/);
   assert.match(page, /Go on/);
   assert.ok(page.indexOf('story-row') < page.indexOf('plan-tabs'), 'the story row sits above the recipe');

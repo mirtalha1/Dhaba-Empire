@@ -32,8 +32,14 @@ export const starCap = (served = 0): number => (SWELL.find(([at]) => served < at
 /** How much of the most a morning can add this one earned: none for a poor day, all of it for a very good one. */
 export const dayWorth = (happiness: number): number => Math.min(1, Math.max(0, (happiness - NAME.poorDay) / (NAME.fineDay - NAME.poorDay)));
 
+/** What a rise in a name comes to: above three stars it is well known already, and each good thing adds less. */
+export const risen = (stars: number, by: number): number => {
+  const free = Math.max(0, NAME.known - stars);
+  return Math.min(5, Math.max(0, stars + (by > free ? free + (by - free) * NAME.slows : by)));
+};
+
 export const starsAfter = (stars: number, happiness: number, name = 0, served = 0, seats = 0): number => {
   const target = Math.min(5, Math.max(0, happiness * 5.6 - 0.3 + name));
   const move = Math.min(starCap(served) * dayWorth(happiness) * (1 + seats * SEAT.known), Math.max(-NAME.mostPerMorning, (target - stars) * NAME.pace));
-  return Math.min(5, Math.max(0, stars + move));
+  return risen(stars, move);
 };

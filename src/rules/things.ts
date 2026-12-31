@@ -38,6 +38,10 @@ export interface Perks {
   wage: number;
   /** What is taken off the price of the market's goods. */
   cheaper: number;
+  /** The share more of people who take their cup away, and so need no place to drink it. */
+  togo?: number;
+  /** What is taken off the price of milk alone, for buying it by the big can. */
+  bulk?: number;
   /** There is a roof over the stall. */
   roof: boolean;
   /** There is a tarpal over it instead. */
@@ -67,6 +71,9 @@ export const inUse = (owned: readonly ThingId[], weather: Weather): ThingId[] =>
 /** How much more somebody who sits orders than somebody on their feet. */
 export const seatHungry = (p: Pick<Perks, 'table'>): number => (p.table ? SEAT.table : SEAT.hungry);
 
+/** The share of people who take their cup away with them, and so need nowhere to stand. */
+export const takesAway = (p: Pick<Perks, 'togo'>): number => MORNING.takeaway + (p.togo ?? 0);
+
 /** How many of the usual come out in this weather. */
 export function peopleIn(weather: Weather, perks: Perks): number {
   let many = weather === 'rain' ? perks.rain : weather === 'heat' ? perks.heat : WEATHER_PEOPLE[weather];
@@ -81,7 +88,7 @@ export function perksOf(owned: readonly ThingId[]): Perks {
   let quick = 1, staffed: number = MORNING.pour, kettle = 1;
   for (const thing of THINGS) {
     if (!owned.includes(thing.id)) continue;
-    const t = thing as { more?: number; patience?: number; tip?: number; pour?: number; quick?: number; sours?: number; gas?: number; rusk?: number; snacks?: number; rain?: number; pakora?: number; lassi?: number; kashmiri?: number; naan?: number; wage?: number; cheaper?: number; families?: boolean };
+    const t = thing as { togo?: number; bulk?: number; plates?: number; more?: number; patience?: number; tip?: number; pour?: number; quick?: number; sours?: number; gas?: number; rusk?: number; snacks?: number; rain?: number; pakora?: number; lassi?: number; kashmiri?: number; naan?: number; wage?: number; cheaper?: number; families?: boolean };
     if (t.families) out.families = true;
     out.more *= t.more ?? 1;
     out.patience += t.patience ?? 0;
@@ -106,6 +113,9 @@ export function perksOf(owned: readonly ThingId[]): Perks {
     out.naan += t.naan ?? 0;
     out.wage += t.wage ?? 0;
     out.cheaper += t.cheaper ?? 0;
+    if (t.togo) out.togo = (out.togo ?? 0) + t.togo;
+    if (t.bulk) out.bulk = t.bulk;
+    if (t.plates) out.plates = (out.plates ?? 1) * t.plates;
   }
   const seats = seatsOut(owned, false).flatMap((cot) => cot.spots as readonly number[]);
   if (seats.length) out.seats = seats;
@@ -160,8 +170,8 @@ export const stepsBy = (steps: readonly number[], cups: number, closed: number, 
   STEPS.slice(1).reduce<number[]>((all, s, i) => (i < all.length || i > all.length || cups < s.cups || closed < s.days ? all : [...all, morning]), [...steps]);
 const out = (t: Thing, day: number, came: Came): boolean => hasCome(t as { step?: number; ch?: number; day?: number }, day, came);
 /** What can be bought this morning. Some things hang from the roof, and wait for one. */
-export const offered = (owned: readonly ThingId[], day: number, came: Came = {}): Thing[] => THINGS.filter((t) => out(t, day, came) && !owned.includes(t.id) && ready(t, owned));
+export const offered = (owned: readonly ThingId[], day: number, came: Came = {}): Thing[] => THINGS.filter((t) => !('free' in t) && out(t, day, came) && !owned.includes(t.id) && ready(t, owned));
 /** What comes on offer the morning after this one. */
 export const comingNext = (owned: readonly ThingId[], day: number, came: Came = {}): Thing | undefined => offered(owned, day + 1, came).find((t) => !out(t, day, came));
 /** The first thing whose first morning this is, whether or not the stall already has it. */
-export const newThing = (owned: readonly ThingId[], day: number, came: Came = {}): Thing | undefined => THINGS.find((t) => out(t, day, came) && !out(t, day - 1, came) && ready(t, owned));
+export const newThing = (owned: readonly ThingId[], day: number, came: Came = {}): Thing | undefined => THINGS.find((t) => !('free' in t) && out(t, day, came) && !out(t, day - 1, came) && ready(t, owned));

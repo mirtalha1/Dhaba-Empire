@@ -537,7 +537,7 @@ function adopt(other: Game): void {
 let mine: Game | null = null;
 const PRACTICE_DAY = 60;
 /** How much faster than the clock the morning runs. */
-const pace = (): number => (hurry && held < 0 ? DAY.hurry : 1) * (mine && g.morning ? Math.max(1, spanOf(g.morning) / PRACTICE_DAY) : 1);
+const pace = (): number => (hurry && held < 0 ? DAY.hurry : 1) * (g.morning ? Math.max(1, spanOf(g.morning) / (mine ? PRACTICE_DAY : DAY.most)) : 1);
 function practise(on: boolean): void {
   if (on === !!mine) return;
   let next: Game;
@@ -793,7 +793,13 @@ function press(e: Event): void {
       visiting = null;
       clearOver();
     }
-    else if (act === 'advance') { if (advanceChapter(g)) sound.play('win'); }
+    else if (act === 'advance') {
+      if (advanceChapter(g)) {
+        sound.play('win');
+        // the brick room is seen going up, from close by, with the Plan open under it
+        if (g.since?.length === 1 && !g.city) roomGoesUp();
+      }
+    }
     else if (act === 'part') { if (payPart(g)) sound.play('buy'); }
     else if (act === 'moving') moving = { spot: 'anarkali', manager: managers(g)[0], take: TAKE[1] };
     else if (act === 'stay') moving = null;
@@ -935,6 +941,15 @@ function got(id: string): void {
 // A tap on the stall or the milestone comes closer, and a tap on the picture steps back. The button does the same
 // for the stall and can be seen.
 let focus: Focus = 'road';
+/** The brick room going up, seen from close by with the Plan open under it. */
+function roomGoesUp(): void {
+  tab = 'today';
+  document.getElementById('toast')?.remove();
+  look('stall');
+  street.cheer();
+  // and back to the road when the petals are down, unless the player has already gone
+  setTimeout(() => { if (focus === 'stall') look('road'); }, 7000);
+}
 function look(to: Focus): void {
   focus = to;
   $('closer').setAttribute('aria-pressed', String(to !== 'road'));

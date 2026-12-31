@@ -111,6 +111,8 @@ const KEEPER_SPEED = 62;
 /** How many glasses the stall owns, how long a wash takes, and how far into a new cup he may still be washing. */
 const GLASSES = 8, WASH = 0.65, WASHED_BY = 0.7;
 
+/** How long the petals fall for when the brick room goes up, and the dust before them. */
+const CHEER = { lasts: 6, dust: 1.5 } as const;
 /** How many times nearer the stall is when it is looked at closer. */
 const NEARER = 2;
 
@@ -134,6 +136,9 @@ export class Street extends Phaser.Scene {
   private holdTraffic = false;
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private steam!: Phaser.GameObjects.Graphics;
+  /** The dust and the petals when the brick room goes up, and when that began. */
+  private petals!: Phaser.GameObjects.Graphics;
+  private cheered: number | null = null;
   private bar!: Bar;
   private nextRide = { far: 2, near: 5 };
   private weather: Weather = 'clear';
@@ -736,6 +741,7 @@ export class Street extends Phaser.Scene {
     this.hireCook();
     this.hireHands();
     this.steam = this.add.graphics().setDepth(l.stall.base + 3);
+    this.petals = this.add.graphics().setDepth(l.road + 40);
     this.kites?.destroy();
     this.kites = this.add.graphics().setDepth(LAYER.sun + 0.5);
     this.tint?.destroy();
@@ -1733,16 +1739,44 @@ export class Street extends Phaser.Scene {
       const k = (this.clock * 0.45 + i / 12) % 1, x = x0 + Math.sin(k * 7 + i) * 2, y = y0 - k * 18;
       this.puff(x, y, 0.5 + k * 1.8, (1 - k) * 0.4);
     }
+    this.stepCheer();
     this.paintAhead();
   }
 
+  /** A big day for the stall: the builders' dust clears off it, and gende ke phool come down. */
+  cheer(): void {
+    this.cheered = this.clock;
+  }
+  private stepCheer(): void {
+    this.petals.clear();
+    if (this.cheered === null) return;
+    const l = this.place, t = this.clock - this.cheered;
+    if (t > CHEER.lasts) { this.cheered = null; return; }
+    const top = l.stall.base - 66, wide = l.stall.width + 24, left = l.stall.x - 12;
+    // the dust hides the stall for a moment, so that the new wall is there when it clears
+    // the farther clouds first, and each lets go of the wall a little after the last
+    for (let row = 0; t < CHEER.dust && row < 10; row++) for (let i = 0; i < 16; i++) {
+      const n = row * 16 + i, late = ((n * 0.618) % 1) * 0.35, k = Math.max(0, t / CHEER.dust - late) / 0.65;
+      if (k >= 1) continue;
+      const x = left + ((i + (row % 2) * 0.5) / 15.5) * wide + (i - 7.5) * k * 1.5, y = top + (row / 9) * 66 + ((n * 0.383) % 1) * 4 - k * 7;
+      this.puff(x, y, (5.5 + (n % 4)) * (1 - k * 0.5), 1 - k * k, [0xdcc79e, 0xd6bf95, 0xcfb68a][(n * 7) % 3], this.petals);
+    }
+    for (let i = 0; i < 54; i++) {
+      const from = 0.5 + ((i * 0.271) % 1) * 2.4, fall = (t - from) / 2.6;
+      if (fall < 0 || fall > 1) continue;
+      const x = left - 14 + ((i * 0.618) % 1) * (wide + 28) + Math.sin(fall * 9 + i) * 3, y = top - 16 + fall * 92;
+      this.petals.fillStyle([0xf4a81d, 0xffcf3f, 0xe8621a][i % 3], fall > 0.85 ? (1 - fall) / 0.15 : 1);
+      this.petals.fillRect(this.snap(x), this.snap(y), i % 2 ? 2 : 1.5, i % 2 ? 1.5 : 2);
+    }
+  }
+
   /** A round puff of steam made of whole drawn pixels. */
-  private puff(x: number, y: number, radius: number, alpha: number): void {
+  private puff(x: number, y: number, radius: number, alpha: number, colour = 0xffffff, on = this.steam): void {
     const px = 1 / this.fine, r = Math.max(1, Math.round(radius * this.fine)), cx = this.snap(x), cy = this.snap(y);
-    this.steam.fillStyle(0xffffff, alpha);
+    on.fillStyle(colour, alpha);
     for (let row = -r; row < r; row++) {
       const half = Math.round(Math.sqrt(r * r - (row + 0.5) * (row + 0.5)));
-      this.steam.fillRect(cx - half * px, cy + row * px, 2 * half * px, px);
+      on.fillRect(cx - half * px, cy + row * px, 2 * half * px, px);
     }
   }
 

@@ -66,10 +66,10 @@ export function settle(people: Memories, served: readonly GuestCup[], day: numbe
     m.wrongRun = off > 1 ? m.wrongRun + 1 : 0;
     m.last = { day, off, line };
   }
-  // a one-time "met" card left unread after the next morning is put away, not carried on
+  // a one-time "met" card that has gone a week without being read is put away, not carried on
   for (const who of WHO) {
     const m = people[who], seen = PEOPLE[who].scenes[m.scene - 1];
-    if (m.pending && seen?.id === 'met' && m.sceneDay < day) m.pending = false;
+    if (m.pending && seen?.id === 'met' && m.sceneDay < day - 6) m.pending = false;
   }
   // one new part a morning for the stall: an unread card for one person never stops another's
   for (const { who } of served) {

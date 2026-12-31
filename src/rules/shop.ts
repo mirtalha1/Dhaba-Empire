@@ -4,6 +4,7 @@ import { CREW_IDS } from '../content/crew.ts';
 import { DECOR_KINDS, PIECES, type DecorKind } from '../content/decor.ts';
 import { NAAN, STEPS, THINGS } from '../content/economy.ts';
 import { room } from './decor.ts';
+import { seasonOf } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { cashNow, chapterOf, newToday, offeredNow, piecesNow, priceOfThing, stallDay, stepsOf, stockQuote, expectedGiveUps, type Game } from './game.ts';
 
@@ -140,7 +141,7 @@ export function wares(g: Game): Ware[] {
   for (const t of THINGS) {
     // whoever minds the old stall is not there to be hired at the new one
     if (g.city && g.home && t.id.startsWith(g.home.manager)) continue;
-    const base = { id: t.id, of: 'thing' as const, group: GROUP_OF[t.id] ?? 'stall', name: t.name, bringer: t.bringer, does: t.does, price: priceOfThing(g, t.id) };
+    const base = { id: t.id, of: 'thing' as const, group: GROUP_OF[t.id] ?? 'stall', name: t.name, bringer: t.bringer, does: t.does, ...(!('free' in t) && { price: priceOfThing(g, t.id) }) };
     if (g.things.includes(t.id)) out.push({ ...base, state: 'yours' });
     else if (things.includes(t.id)) out.push({ ...base, state: 'buy' });
     else {
@@ -192,15 +193,24 @@ export const tryFocus = (id: string | null): 'road' | 'stall' => (id && !TRY_ROA
  * Nasreen Apa 700 for 3,000, electricity 1,500 for 6,000 and a roof. The benches bring stars. Hands come once people are
  * leaving the line: on a quiet stall their wage is more than they bring.
  */
-const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'packets', 'bench', 'charpai', 'nasreen', 'chhappar', 'meter', 'burner', 'mez', 'bench2', 'tin'];
+const BEST_FIRST: readonly string[] = ['slate', 'matka', 'sacking', 'rusks', 'board', 'packets', 'bench', 'charpai', 'nasreen', 'chhappar', 'meter', 'burner', 'mez', 'bench2', 'tawa', 'tin',
+  // the second chapter: what draws people, what they drink and eat, and then what saves money
+  'signboard', 'qehwa', 'samovar', 'charpai2', 'tandoor', 'store', 'nasreen2', 'samosa', 'tv', 'fridge', 'slate2',
+  // the third
+  'hall', 'parking', 'billboard', 'charpai3', 'kabab', 'generator'];
 const HANDS: readonly string[] = ['guddu', 'bashir', 'kettle'];
+/** Training pays its wage only where a good many are leaving the line, as they are once the signboard is up. */
+const TRAINED: readonly string[] = ['bashir2', 'guddu2', 'bashir3', 'guddu3'];
+/** Cold drinks bring next to nothing before the hot weather. */
+const COLD: readonly string[] = ['lassi', 'nimbu', 'kulfi'];
 /** This many leaving the line in a day are worth a pair of hands. */
-export const BUSY = 14;
+export const BUSY = 14, PACKED = 25;
 export function nextBuy(g: Game): ReturnType<typeof offeredNow>[number] | undefined {
   const all = offeredNow(g), today = newToday(g), left = g.cash - stockQuote(g).cost;
   // with rain today or tomorrow, a cover comes before anything else
   const wet = [g.day, g.day + 1].some((day) => weatherFor(day, g.seed) === 'rain');
-  const order = BEST_FIRST.flatMap((id) => (id === 'chhappar' && expectedGiveUps(g) >= BUSY ? [...HANDS, id] : [id]));
+  const line = expectedGiveUps(g), hot = seasonOf(g.day).id === 'garmi';
+  const order = BEST_FIRST.flatMap((id) => [...(id === 'chhappar' && line >= BUSY ? HANDS : []), ...(id === 'samovar' && line >= PACKED ? TRAINED : []), ...(id === 'tawa' && hot ? COLD : []), id]);
   const best = [...new Set([...(wet ? ['tarpal'] : []), ...order])].flatMap((id) => all.filter((t) => t.id === id));
   // the small thing that comes on each of the first mornings is that morning's news
   const cover = wet && best[0]?.id === 'tarpal' ? best[0] : undefined;
@@ -210,7 +220,8 @@ export function nextBuy(g: Game): ReturnType<typeof offeredNow>[number] | undefi
   // one that still leaves enough for today's stock; but nothing small is put before the big one once it is next
   for (const t of best) if (t.rupees <= left || t.id === 'meter') return t;
   const byPrice = [...all].sort((a, b) => a.rupees - b.rupees);
-  return best[0] ?? byPrice.filter((t) => t.rupees <= left).at(-1) ?? byPrice[0];
+  // when all that earns is there, the small pleasures come next, the cheapest first
+  return best[0] ?? byPrice[0];
 }
 
 /** The big thing worth saving for, from the morning it comes: beyond today's money, and not being saved for already. */

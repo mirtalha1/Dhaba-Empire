@@ -1,4 +1,5 @@
 // The choices a festival puts in front of you: what may be chosen this morning, and what choosing does.
+import { risen } from './cup.ts';
 import { CHAND_RAAT, CHECKS, CLASS, COW, EIDI, FED_FULL, FED_MOST, FLAGS, GLAD_FOR, GOATS, JHANDI, LOOKS, OFFER, PECHA_NAME, RIVALS, ROOF, SHARES, TABLES } from '../content/feasts.ts';
 import { THINGS } from '../content/economy.ts';
 import { festivalOn, mandiOn, moonOf } from './calendar.ts';
@@ -129,8 +130,8 @@ export function cards(g: Holder): Card[] {
 }
 
 const praise = (g: Holder, by: number): void => {
-  g.stars = Math.min(5, g.stars + by);
-  if (g.phase === 'open' && g.morning) g.morning.stars = Math.min(5, g.morning.stars + by);
+  g.stars = risen(g.stars, by);
+  if (g.phase === 'open' && g.morning) g.morning.stars = risen(g.morning.stars, by);
 };
 
 /** Chooses one option of a card. Most choices are made once and stand for the day. */

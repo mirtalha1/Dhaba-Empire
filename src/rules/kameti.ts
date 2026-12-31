@@ -1,5 +1,6 @@
 // The kameti: for eight evenings eight people put in the same, and each evening one of them takes it all home. Nobody
 // earns on it. An early turn is money sooner, a late one is money saved. What the others do with theirs shows at the stall.
+import { risen } from './cup.ts';
 import { WHO } from '../content/kameti.ts';
 import { babaStage } from './baba.ts';
 import type { Game } from './game.ts';
@@ -94,7 +95,7 @@ export function swap(g: Game, yes: boolean): boolean {
     const mine = myTurn(g), theirs = o.order.indexOf(ask.who);
     o.order[mine] = ask.who;
     o.order[theirs] = 'me';
-    g.stars = Math.min(5, g.stars + KIND);
+    g.stars = risen(g.stars, KIND);
   }
   return true;
 }
@@ -130,7 +131,7 @@ export function evening(g: Game, have: number): { paid: number; got: number; not
     const swapped = o.ask?.said === 'yes' && o.ask.who === who, page = WHO[who];
     const [text] = swapped ? [page.need[2]] : page.use[k.n % page.use.length];
     notes.push(`${page.name} had the kameti. ${text}`);
-    if (KIN[who].rep) g.stars = Math.min(5, g.stars + KIN[who].rep!);
+    if (KIN[who].rep) g.stars = risen(g.stars, KIN[who].rep!);
     else k.gifts.push({ who, till: g.day + GIFT_DAYS * (swapped ? 2 : 1) });
   }
   if (o.day >= TURNS) {
