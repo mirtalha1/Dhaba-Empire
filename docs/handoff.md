@@ -46,7 +46,7 @@ Nine days played in the page at phone and wide size, and 150 pretend stalls meas
 - The truck driver's debt is an evening row (`deeds`), and a passing line goes when the phase changes.
 - **Open question for Mir:** the best cup is one step from the hint, so most recipes are found on the first or second try. He may want it harder. Do not change it unasked.
 
-## Week 3 (days 15 to 21), 1 January, branch `week3-economy`, local only
+## Week 3 (days 15 to 21), 1 January, branch `week3-economy`, on GitHub, not merged
 
 Mir chose: the brick room comes free with chapter 2; stars slower above three; one new thing a day; a day of about seven minutes.
 
